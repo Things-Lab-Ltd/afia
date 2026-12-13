@@ -1,0 +1,243 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { safeNext } from "@/lib/config";
+import { ArrowLeft, BadgeCheck, MapPin, Package, ReceiptText } from "lucide-react";
+import { errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { localPhone } from "@/lib/format";
+import { useAuthOptions } from "@/lib/authOptions";
+import type { Session } from "@/lib/types";
+import OtpInput from "@/components/OtpInput";
+import GoogleButton from "@/components/GoogleButton";
+import EmailLogin from "@/components/auth/EmailLogin";
+import { Button } from "@/components/ui/Button";
+import { Segmented } from "@/components/ui/Field";
+import { useToast } from "@/components/ui/Toast";
+import Logo from "@/components/brand/Logo";
+
+const RESEND_AFTER = 30;
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <Login />
+    </Suspense>
+  );
+}
+
+function Login() {
+  const router = useRouter();
+  // Buyers arrive here from "Save", "Follow" or "My orders" with ?next= to come back to.
+  const next = safeNext(useSearchParams().get("next"));
+  // Set once a login here succeeds, so the "already signed in" card doesn't flash on the way out.
+  const [leaving, setLeaving] = useState(false);
+  const done = useCallback(() => {
+    setLeaving(true);
+    if (!next) router.replace("/dashboard");
+    else if (next.startsWith("/")) router.replace(next);
+    else window.location.replace(next);
+  }, [next, router]);
+  const { user, loading, requestCode, verifyCode, signIn, logout } = useAuth();
+  const options = useAuthOptions();
+  const toast = useToast();
+  const [method, setMethod] = useState<"phone" | "email">("phone");
+  const [step, setStep] = useState<"phone" | "code">("phone");
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  // Every email / Google login ends here. Errors go back to the form that started it.
+  const finish = async (pending: Promise<Session>) => {
+    const session = await pending.catch((err) => {
+      toast(errorMessage(err), "error");
+      throw err;
+    });
+    if (session.passwordRemoved) toast("Signed in. Your old password was removed because this email had never been confirmed. Set a new one under Account → Login & security.");
+    done();
+  };
+
+  const sendCode = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await requestCode(phone);
+      setStep("code");
+      setCode("");
+      setWait(RESEND_AFTER);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verify = async (value = code) => {
+    if (value.length !== 6) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await verifyCode(phone, value);
+      done();
+    } catch (err) {
+      setError(errorMessage(err));
+      setCode("");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="grid min-h-dvh lg:grid-cols-2">
+      {/* Brand panel */}
+      <section className="relative hidden overflow-hidden bg-brand-900 p-12 text-white lg:flex lg:flex-col">
+        <div className="absolute -right-24 -top-24 size-96 rounded-full bg-brand-700/50 blur-2xl" />
+        <div className="absolute -bottom-32 -left-16 size-96 rounded-full bg-marigold-500/20 blur-3xl" />
+        <Link href="/" className="relative font-display text-2xl font-bold">
+          <Logo tone="light" />
+        </Link>
+        <div className="relative mt-auto max-w-md">
+          <h2 className="text-4xl font-bold leading-tight">Run your shop from your phone. Get found by buyers next door.</h2>
+          <ul className="mt-8 space-y-4 text-brand-100">
+            {[
+              { icon: ReceiptText, text: "Invoices and receipts your customers get on WhatsApp" },
+              { icon: Package, text: "Stock that updates itself every time you sell" },
+              { icon: MapPin, text: "Your shop on the map for everyone searching nearby" },
+            ].map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-white/10">
+                  <Icon className="size-5" />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="relative mt-12 flex items-center gap-3 rounded-3xl bg-white/10 p-4 backdrop-blur">
+          <BadgeCheck className="size-6 text-marigold-400" />
+          <p className="text-sm text-brand-100">Free for shops in Enugu. No card needed.</p>
+        </div>
+      </section>
+
+      {/* Form */}
+      <section className="flex flex-col px-6 py-8 sm:px-12">
+        <Link href="/" className="font-display text-xl font-bold text-brand-800 lg:hidden">
+          <Logo />
+        </Link>
+        <div className="mx-auto my-auto w-full max-w-sm py-10">
+          {user && !leaving ? (
+            // Already signed in on this browser: say as whom, rather than jumping somewhere unexpected.
+            <div>
+              <h1 className="text-3xl font-bold">You&apos;re signed in</h1>
+              <p className="mt-2 text-stone-600">
+                as <span className="font-semibold text-ink">{user.name || (user.phone ? localPhone(user.phone) : user.email)}</span>
+                {user.name && <span className="block text-sm">{user.phone ? localPhone(user.phone) : user.email}</span>}
+              </p>
+              <Button size="lg" className="mt-8 w-full" onClick={done}>
+                Continue
+              </Button>
+              <Button variant="secondary" size="lg" className="mt-3 w-full" onClick={() => logout()}>
+                Use another account
+              </Button>
+            </div>
+          ) : loading && !leaving ? null : step === "phone" ? (
+            <>
+              <h1 className="text-3xl font-bold">{next ? "Sign in to Afia" : "Sign in to your shop"}</h1>
+              <p className="mt-2 text-stone-600">{next ? "Save shops, keep a wishlist and see your orders." : "New or returning, it's the same few steps."}</p>
+
+              {options?.google && (
+                <div className="mt-8 space-y-5">
+                  <GoogleButton clientId={options.google.clientId} onCredential={(credential) => finish(signIn("/api/auth/google", { credential }))} />
+                  <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-stone-400">
+                    <span className="h-px flex-1 bg-stone-200" /> or <span className="h-px flex-1 bg-stone-200" />
+                  </div>
+                </div>
+              )}
+
+              <Segmented
+                className={options?.google ? "mt-5" : "mt-8"}
+                value={method}
+                onChange={(m) => {
+                  setMethod(m);
+                  setError(null);
+                }}
+                options={[
+                  { value: "phone", label: "Phone number" },
+                  { value: "email", label: "Email" },
+                ]}
+              />
+
+              {method === "phone" ? (
+                <form onSubmit={sendCode} className="mt-5">
+                  <label htmlFor="phone" className="block text-sm font-semibold">
+                    Phone number
+                  </label>
+                  <div className="mt-1.5 flex h-14 items-center rounded-2xl bg-white ring-1 ring-inset ring-stone-200 focus-within:ring-2 focus-within:ring-brand-500">
+                    <span className="flex h-full items-center gap-1.5 border-r border-stone-200 px-4 font-semibold text-stone-600">
+                      <span aria-hidden>🇳🇬</span> +234
+                    </span>
+                    <input
+                      id="phone"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel-national"
+                      placeholder="803 123 4567"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="h-full min-w-0 flex-1 rounded-r-2xl bg-transparent px-4 text-lg font-semibold tracking-wide outline-none placeholder:font-normal placeholder:text-stone-300"
+                      required
+                      autoFocus
+                    />
+                  </div>
+                  {error && <p className="mt-3 text-sm font-medium text-red-700">{error}</p>}
+                  <Button type="submit" size="lg" className="mt-6 w-full" loading={busy}>
+                    Send code
+                  </Button>
+                  <p className="mt-4 text-center text-xs text-stone-500">We&apos;ll text you a 6-digit code. Standard SMS rates may apply.</p>
+                </form>
+              ) : (
+                <EmailLogin emailCodes={Boolean(options?.emailCodes)} finish={finish} />
+              )}
+            </>
+          ) : (
+            <div>
+              <button type="button" onClick={() => setStep("phone")} className="-ml-2 mb-6 flex items-center gap-1 rounded-full px-2 py-1 text-sm font-semibold text-stone-600 hover:bg-stone-100">
+                <ArrowLeft className="size-4" /> Change number
+              </button>
+              <h1 className="text-3xl font-bold">Enter the code</h1>
+              <p className="mt-2 text-stone-600">
+                We sent 6 digits to <span className="font-semibold text-ink">{phone}</span>
+              </p>
+              <div className="mt-8">
+                <OtpInput value={code} onChange={setCode} onComplete={verify} disabled={busy} />
+              </div>
+              {error && <p className="mt-3 text-sm font-medium text-red-700">{error}</p>}
+              <Button size="lg" className="mt-6 w-full" loading={busy} disabled={code.length !== 6} onClick={() => verify()}>
+                Continue
+              </Button>
+              <p className="mt-5 text-center text-sm text-stone-500">
+                {wait > 0 ? (
+                  <>Resend code in 0:{String(wait).padStart(2, "0")}</>
+                ) : (
+                  <button type="button" onClick={() => sendCode()} disabled={busy} className="font-semibold text-brand-700">
+                    Resend code
+                  </button>
+                )}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

@@ -1,0 +1,37 @@
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
+// Storefronts live at <subdomain>.<ROOT_DOMAIN>. In dev, name.localhost:3000 works in every browser.
+export const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";
+const STORE_PROTOCOL = ROOT_DOMAIN.startsWith("localhost") ? "http" : "https";
+
+// The link a seller shares. Falls back to the path link until they have a store name.
+export const storeUrl = (shop: { slug: string; subdomain?: string | null }) =>
+  shop.subdomain ? `${STORE_PROTOCOL}://${shop.subdomain}.${ROOT_DOMAIN}` : `${STORE_PROTOCOL}://${ROOT_DOMAIN}/s/${shop.slug}`;
+export const mainUrl = (path = "/") => `${STORE_PROTOCOL}://${ROOT_DOMAIN}${path}`;
+
+// Where to go after signing in: a path on this site, or a page on Afia or a store subdomain.
+// Anything else is ignored, so a crafted link can't send people to another site.
+export const safeNext = (next: string | null) => {
+  // Browsers drop tabs and newlines in URLs, which would turn "/\t/evil.com" into "//evil.com".
+  if (!next || /[\s\u0000-\u001f\\]/.test(next)) return null;
+  if (/^\/(?!\/)/.test(next)) return next;
+  try {
+    const url = new URL(next);
+    if (url.protocol === `${STORE_PROTOCOL}:` && (url.host === ROOT_DOMAIN || url.host.endsWith(`.${ROOT_DOMAIN}`)) && !url.username && !url.password) return url.toString();
+  } catch {
+    // Not a URL.
+  }
+  return null;
+};
+
+
+// Okpara Square, central Enugu.
+export const ENUGU_CENTER: [number, number] = [7.4988, 6.4413];
+
+export const RADIUS_OPTIONS = [
+  { value: "1", label: "1 km" },
+  { value: "3", label: "3 km" },
+  { value: "5", label: "5 km" },
+  { value: "10", label: "10 km" },
+  { value: "all", label: "All Enugu" },
+] as const;

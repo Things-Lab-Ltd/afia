@@ -1,0 +1,1783 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  ADMIN
+}
+
+enum ShopStatus {
+  UNVERIFIED
+  VERIFIED
+  SUSPENDED
+}
+
+enum PriceMode {
+  SHOWN
+  CALL_FOR_PRICE
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PAID
+  CANCELLED
+}
+
+enum DiscountKind {
+  PERCENT
+  AMOUNT
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  USED
+}
+
+// Where a sale started: the seller's app, or a buyer ordering from the storefront.
+enum InvoiceSource {
+  POS
+  STOREFRONT
+}
+
+enum Fulfillment {
+  PICKUP
+  DELIVERY
+}
+
+// Progress of a storefront order (separate from payment). Cancelling uses the invoice's own status.
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  ON_THE_WAY
+  READY_FOR_PICKUP
+  COMPLETED
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  POS
+  OTHER
+  // Card / bank / USSD through Paystack on the storefront.
+  ONLINE
+}
+
+enum StoreType {
+  PHYSICAL
+  ONLINE
+}
+
+enum MemberRole {
+  MANAGER
+  STAFF
+}
+
+enum MemberStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum ApprovalType {
+  SALE // a sale over the staff discount limit or below a minimum price
+  CANCEL_SALE
+  STOCK_CHANGE
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+// How an owner or manager hears about sales in one shop.
+enum ReportFrequency {
+  OFF
+  DAILY
+  WEEKLY
+}
+
+enum SaleAlertMode {
+  EVERY // each sale someone else records
+  OVER_AMOUNT // only sales at or over saleMinKobo
+  HOURLY // a summary each hour that had sales
+  EVENING // one summary a day at eveningHour
+  OFF
+}
+
+enum ExpenseCategory {
+  STOCK_TRANSPORT // carrying goods: okada, keke, bus, loading
+  RENT
+  STAFF_PAY
+  POWER // NEPA bill, fuel for the generator
+  LEVY // market, union and council levies, tax
+  PHONE_DATA
+  SHOP_SUPPLIES // nylon bags, receipt rolls, cleaning
+  FOOD
+  OTHER
+}
+
+enum StockCountStatus {
+  SUBMITTED // counted, waiting for the owner or a manager
+  APPLIED // differences moved into stock
+  DISCARDED
+}
+
+enum PushState {
+  NONE // nothing to push (no devices, or push is off)
+  PENDING
+  SENT
+  FAILED
+}
+
+enum StockReason {
+  SALE
+  SALE_CANCELLED
+  RESTOCK
+  ADJUSTMENT
+  COUNT // applied from a stock count
+  PURCHASE // bought from a supplier
+}
+
+// A person logs in with any of: phone (SMS code), email (password, or an emailed code once mail is
+// set up), Google. At least one is always set (database CHECK). A phone on an account was always
+// proven with an SMS code; an email is proven when emailVerifiedAt is set (Google, or an emailed code).
+model User {
+  id              String    @id @default(uuid())
+  phone           String?   @unique
+  email           String?   @unique // stored trimmed and lower-case
+  emailVerifiedAt DateTime?
+  // scrypt, with its settings inside the string so they can be raised later (see password.js).
+  passwordHash    String?
+  googleId        String?   @unique // Google's "sub": stable even if their email changes
+  name            String?
+  role            Role      @default(OWNER)
+  tokenVersion    Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  shops              Shop[]
+  memberships        ShopMember[]             @relation("MemberUser")
+  invitedMembers     ShopMember[]             @relation("MemberInviter")
+  createdInvoices    Invoice[]                @relation("InvoiceCreatedBy")
+  paidInvoices       Invoice[]                @relation("InvoicePaidBy")
+  cancelledInvoices  Invoice[]                @relation("InvoiceCancelledBy")
+  approvedInvoices   Invoice[]                @relation("InvoiceApprovedBy")
+  confirmedTransfers Invoice[]                @relation("InvoiceTransferConfirmedBy")
+  dayCloses          DayClose[]
+  stockCounts        StockCount[]             @relation("StockCountBy")
+  appliedStockCounts StockCount[]             @relation("StockCountAppliedBy")
+  shifts             Shift[]
+  shopPins           ShopPin[]
+  paymentsReceived   InvoicePayment[]
+  expenses           Expense[]
+  purchases          Purchase[]
+  supplierPayments   SupplierPayment[]
+  devicesCreated     ShopDevice[]
+  stockMovements     StockMovement[]
+  approvalRequests   ApprovalRequest[]        @relation("ApprovalRequestedBy")
+  approvalDecisions  ApprovalRequest[]        @relation("ApprovalDecidedBy")
+  notifications      Notification[]
+  pushSubscriptions  PushSubscription[]
+  notificationPrefs  NotificationPreference[]
+  savedShops         SavedShop[]
+  wishlist           WishlistItem[]
+  stockAlerts        StockAlert[]
+  questionsAsked     ProductQuestion[]
+  reviews            Review[]
+  disputes           Dispute[]
+  vendorReports      VendorReport[]
+  // Phase 5: growth.
+  referralCode       String?                  @unique
+  referralsMade      Referral[]               @relation("Referrer")
+  referredBy         Referral?                @relation("Referred")
+  agent              Agent?
+  onboardedShops     Shop[]                   @relation("ShopAgent")
+  marketRequests     MarketRequest[]
+}
+
+enum EmailCodePurpose {
+  LOGIN
+  VERIFY
+  RESET_PASSWORD
+}
+
+// Codes sent by email. Like OtpCode: stored as an HMAC, a few tries, short life, used once.
+model EmailCode {
+  id         String           @id @default(uuid())
+  email      String
+  purpose    EmailCodePurpose
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int              @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime         @default(now())
+
+  @@index([email, purpose, createdAt])
+}
+
+model OtpCode {
+  id         String    @id @default(uuid())
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model Category {
+  id       String     @id @default(uuid())
+  name     String
+  slug     String     @unique
+  parentId String?
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+
+  shops    Shop[]
+  products Product[]
+}
+
+// A shop is one branch. An owner can have several.
+// PHYSICAL shops have a map pin and can be visited; ONLINE shops have no location and are not on the map.
+model Shop {
+  id                  String                                 @id @default(uuid())
+  type                StoreType                              @default(PHYSICAL)
+  ownerId             String
+  owner               User                                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name                String
+  slug                String                                 @unique
+  // Fixed 4-character shop code used in document numbers (see Invoice.invoiceRef). Given by the
+  // database when the shop is created (afia_shop_code()), never changes, unlike the username.
+  code                String                                 @unique @default(dbgenerated("afia_shop_code()"))
+  // The shop's username, and its storefront address: <subdomain>.afia.ng. Chosen by the owner
+  // when the shop is created; see RetiredSubdomain.
+  subdomain           String                                 @unique
+  // Last time the owner changed it (null: never). Changes are limited, see subdomain.service.
+  subdomainChangedAt  DateTime?
+  // Storefront look and sections (see modules/shops/design.js). Null = defaults.
+  design              Json?
+  // Buyers can send orders from the storefront.
+  acceptsOrders       Boolean                                @default(true)
+  // Phase 4: online payments (needs a verified owner and a payout account), pay small small.
+  cardPayments        Boolean                                @default(false)
+  layaway             Boolean                                @default(false)
+  layawayDays         Int                                    @default(30)
+  layawayMinBps       Int                                    @default(2000)
+  kycStatus           KycStatus                              @default(NONE)
+  ratingCount         Int                                    @default(0)
+  ratingSum           Int                                    @default(0)
+  categoryId          String?
+  category            Category?                              @relation(fields: [categoryId], references: [id])
+  description         String?
+  phone               String
+  whatsapp            String?
+  logoUrl             String?
+  coverUrl            String?
+  latitude            Float?
+  longitude           Float?
+  // Generated from latitude/longitude in the migration; read only through raw SQL.
+  location            Unsupported("geography(Point, 4326)")? @default(dbgenerated("(st_setsrid(st_makepoint(longitude, latitude), 4326))::geography"))
+  addressLine         String?
+  building            String?
+  floor               String?
+  line                String?
+  shopNumber          String?
+  landmark            String?
+  area                String?
+  shopFrontUrl        String?
+  hours               Json?
+  // "Closed today" switch: the shop shows as closed until this moment, whatever its hours say.
+  closedUntil         DateTime?
+  closedNote          String?
+  status              ShopStatus                             @default(UNVERIFIED)
+  // Location check by the Afia team ("Visit in store" badge). Separate from suspension and,
+  // later, seller identity checks, so each can change without touching the others.
+  verifiedAt          DateTime?
+  rejectionReason     String?
+  suspendedAt         DateTime?
+  suspendedReason     String?
+  // Staff rules. Discount limit in basis points of the listed total (500 = 5%). Applies to roles
+  // without "sale.discount"; anything over it goes to the owner as an approval request.
+  staffMaxDiscountBps Int                                    @default(0)
+  // Per-shop counters behind INV-0001 and RCT-0001 numbers.
+  invoiceCounter      Int                                    @default(0)
+  receiptCounter      Int                                    @default(0)
+  createdAt           DateTime                               @default(now())
+  updatedAt           DateTime                               @updatedAt
+
+  products           Product[]
+  invoices           Invoice[]
+  customers          Customer[]
+  members            ShopMember[]
+  approvals          ApprovalRequest[]
+  notifications      Notification[]
+  notificationPrefs  NotificationPreference[]
+  dayCloses          DayClose[]
+  stockCounts        StockCount[]
+  shifts             Shift[]
+  devices            ShopDevice[]
+  pins               ShopPin[]
+  payments           InvoicePayment[]
+  expenses           Expense[]
+  suppliers          Supplier[]
+  purchases          Purchase[]
+  supplierPayments   SupplierPayment[]
+  barcodes           ShopBarcode[]
+  retiredSubdomains  RetiredSubdomain[]
+  docCounters        DocCounter[]
+  deliveryZones      DeliveryZone[]
+  discountCodes      DiscountCode[]
+  flashSales         FlashSale[]
+  bundles            Bundle[]
+  offers             Offer[]
+  savers             SavedShop[]
+  fanouts            Fanout[]
+  questions          ProductQuestion[]
+  stats              ShopStat[]
+  payout             ShopPayout?
+  kycChecks          ShopKyc[]
+  dedicatedAccount   DedicatedAccount?
+  incomingTransfers  IncomingTransfer[]
+  paymentAttempts    PaymentAttempt[]
+  reviews            Review[]
+  disputes           Dispute[]
+  reports            VendorReport[]
+  deliveries         Delivery[]
+  refunds            Refund[]
+  // Phase 5: loyalty stamp card (every Nth paid purchase earns the reward).
+  loyaltyEvery       Int?
+  loyaltyRewardBps   Int?
+  loyaltyMinKobo     BigInt                   @default(0)
+  loyaltyStartedAt   DateTime?
+  birthdayMessage    String?
+  // The field agent who signed the shop up.
+  agentId            String?
+  agent              User?                    @relation("ShopAgent", fields: [agentId], references: [id], onDelete: SetNull)
+  postPlan           PostPlan?
+  dailyPosts         DailyPost[]
+  loyaltyRedemptions LoyaltyRedemption[]
+  marketResponses    MarketResponse[]
+  agentCommission    AgentCommission?
+  purchaseCounter    Int                      @default(0)
+
+  @@index([ownerId])
+  @@index([type])
+  @@index([status])
+  @@index([location], map: "Shop_location_idx", type: Gist)
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "Shop_name_trgm_idx", type: Gin)
+}
+
+model Product {
+  id             String    @id @default(uuid())
+  shopId         String
+  shop           Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  categoryId     String?
+  category       Category? @relation(fields: [categoryId], references: [id])
+  name           String
+  description    String?
+  // Null when priceMode is CALL_FOR_PRICE.
+  priceKobo      BigInt?
+  priceMode      PriceMode @default(SHOWN)
+  // What the shop paid per unit. Only owners and managers see it.
+  costKobo       BigInt?
+  // Printed barcode (EAN/UPC or the shop's own). Unique within the shop via ShopBarcode.
+  barcode        String?
+  // Lowest unit price staff may sell at without approval. Hidden like cost.
+  minPriceKobo   BigInt?
+  // Bulk prices: [{ "minQty": 6, "priceKobo": 400000 }], lowest minQty first.
+  priceTiers     Json?
+  // For products with variants this is the sum of the variants' stock, kept in step by the API.
+  quantity       Int       @default(0)
+  // Option names and values, e.g. [{ "name": "Size", "values": ["41", "42"] }]. Null when there are no variants.
+  variantOptions Json?
+  isActive       Boolean   @default(true)
+  // Buyers may send an offer (Make an offer).
+  negotiable     Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  // Last time the price was set or confirmed (a trigger keeps it right on every price change).
+  priceUpdatedAt DateTime  @default(now())
+
+  images         ProductImage[]
+  variants       ProductVariant[]
+  invoiceItems   InvoiceItem[]
+  stockMovements StockMovement[]
+  approvals      ApprovalRequest[]
+  countLines     StockCountLine[]
+  purchaseItems  PurchaseItem[]
+  barcodes       ShopBarcode[]
+
+  flashItems      FlashSaleItem[]
+  bundleItems     BundleItem[]
+  offers          Offer[]
+  wishlisted      WishlistItem[]
+  stockAlerts     StockAlert[]
+  questions       ProductQuestion[]
+  stockHolds      StockHold[]
+  dailyPosts      DailyPost[]
+  marketResponses MarketResponse[]
+
+  @@index([shopId])
+  // Storefront pages: newest first, and by category.
+  @@index([shopId, isActive, createdAt(sort: Desc), id])
+  @@index([shopId, categoryId])
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "Product_name_trgm_idx", type: Gin)
+}
+
+// One sellable version of a product, e.g. "42 / Black". Null price means the product's price applies.
+model ProductVariant {
+  id           String   @id @default(uuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name         String
+  // { "Size": "42", "Colour": "Black" }
+  attributes   Json?
+  priceKobo    BigInt?
+  costKobo     BigInt?
+  barcode      String?
+  // Overrides the product's minimum price for this option.
+  minPriceKobo BigInt?
+  quantity     Int      @default(0)
+  position     Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  invoiceItems   InvoiceItem[]
+  stockMovements StockMovement[]
+  countLines     StockCountLine[]
+  purchaseItems  PurchaseItem[]
+  barcodes       ShopBarcode[]
+
+  stockAlerts StockAlert[]
+
+  @@index([productId])
+}
+
+model ProductImage {
+  id        String  @id @default(uuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  publicId  String?
+  position  Int     @default(0)
+
+  @@index([productId])
+}
+
+model Customer {
+  id                 String              @id @default(uuid())
+  shopId             String
+  shop               Shop                @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name               String
+  phone              String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  // Birthday without the year (people rarely want to give it).
+  birthMonth         Int?
+  birthDay           Int?
+  loyaltyRedemptions LoyaltyRedemption[]
+
+  invoices Invoice[]
+
+  @@unique([shopId, phone])
+  @@index([shopId, name])
+}
+
+// An invoice becomes a receipt when it is paid: receiptNumber and paidAt are set, stock goes down.
+model Invoice {
+  id                    String             @id @default(uuid())
+  shopId                String
+  shop                  Shop               @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customerId            String?
+  customer              Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  // Copied at the time of sale so old documents don't change if the customer is edited.
+  customerName          String?
+  customerPhone         String?
+  number                Int
+  // The number people see, e.g. IK7QM26121314012: I invoice / O online order, shop code, date and
+  // hour issued (Enugu time, YYMMDDHH), then the count for that shop that day. Assigned by the
+  // database trigger Invoice_refs when the row is inserted ("" here means "assign one").
+  invoiceRef            String             @unique @default("")
+  status                InvoiceStatus      @default(UNPAID)
+  subtotalKobo          BigInt
+  discountKobo          BigInt             @default(0)
+  deliveryKobo          BigInt             @default(0)
+  totalKobo             BigInt
+  note                  String?
+  publicToken           String             @unique
+  issuedAt              DateTime           @default(now())
+  dueAt                 DateTime?
+  paidAt                DateTime?
+  // Sold on credit: the customer took the goods (stock went out) at this time and pays later.
+  creditAt              DateTime?
+  // Set by the app for every sale; a sale made offline and sent twice is saved once.
+  clientRef             String?
+  // Money received so far, the sum of this invoice's payments. Equals totalKobo once PAID.
+  paidKobo              BigInt             @default(0)
+  // Last time someone sent the customer a reminder to pay.
+  remindedAt            DateTime?
+  // Storefront orders (source STOREFRONT). Null for sales made in the app.
+  source                InvoiceSource      @default(POS)
+  orderStatus           OrderStatus?
+  orderStatusAt         DateTime?
+  fulfillment           Fulfillment?
+  deliveryZone          String?
+  deliveryAddress       String?
+  buyerNote             String?
+  // "Reserve in store": the seller is asked to keep the goods until then. Not yet a stock lock.
+  holdUntil             DateTime?
+  // Promotions applied to a storefront order (copied, so later edits don't change old orders).
+  discountCode          String?
+  offerId               String?            @unique
+  offer                 Offer?             @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  // Paid online at checkout; until paid it isn't shown to the seller and its stock is held.
+  payOnline             Boolean            @default(false)
+  // Pay small small: the date the last instalment is due.
+  layawayDueAt          DateTime?
+  // Came from a Daily Post link (tracked results).
+  dailyPostId           String?
+  dailyPost             DailyPost?         @relation(fields: [dailyPostId], references: [id], onDelete: SetNull)
+  loyaltyRedemption     LoyaltyRedemption?
+  paymentAttempts       PaymentAttempt[]
+  stockHolds            StockHold[]
+  review                Review?
+  dispute               Dispute?
+  delivery              Delivery?
+  transfers             IncomingTransfer[]
+  refunds               Refund[]
+  paymentMethod         PaymentMethod?
+  receiptNumber         Int?
+  // The receipt's number, e.g. RK7QM26121314004, dated when it was paid. Assigned by the same
+  // trigger the moment receiptNumber is set. Never changes once given.
+  receiptRef            String?            @unique
+  cancelledAt           DateTime?
+  createdById           String?
+  createdBy             User?              @relation("InvoiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  paidById              String?
+  paidBy                User?              @relation("InvoicePaidBy", fields: [paidById], references: [id], onDelete: SetNull)
+  cancelledById         String?
+  cancelledBy           User?              @relation("InvoiceCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  // Bank transfers stay "unconfirmed" until an owner or manager sees the money arrive.
+  transferConfirmedAt   DateTime?
+  transferConfirmedById String?
+  transferConfirmedBy   User?              @relation("InvoiceTransferConfirmedBy", fields: [transferConfirmedById], references: [id], onDelete: SetNull)
+  // Set when the sale went over a staff limit and an owner or manager approved it.
+  approvedById          String?
+  approvedBy            User?              @relation("InvoiceApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  items          InvoiceItem[]
+  payments       InvoicePayment[]
+  stockMovements StockMovement[]
+  approvals      ApprovalRequest[]
+
+  @@unique([shopId, number])
+  @@unique([shopId, clientRef])
+  // Orders tab: open orders first, newest first.
+  @@index([shopId, source, orderStatus, createdAt])
+  @@index([shopId, status, issuedAt])
+  @@index([shopId, paidAt])
+  @@index([shopId, creditAt])
+  @@index([shopId, createdById, issuedAt])
+  @@index([shopId, cancelledAt])
+  // A signed-in buyer's receipts and orders, across shops (by the phone on the sale).
+  @@index([customerPhone, createdAt(sort: Desc)])
+}
+
+model InvoiceItem {
+  id            String          @id @default(uuid())
+  invoiceId     String
+  invoice       Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId     String?
+  product       Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variantId     String?
+  variant       ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  description   String
+  unitPriceKobo BigInt
+  // Cost per unit at the time of sale, for profit reports.
+  unitCostKobo  BigInt?
+  quantity      Int
+  lineTotalKobo BigInt
+  position      Int             @default(0)
+
+  @@index([invoiceId])
+}
+
+model StockMovement {
+  id          String          @id @default(uuid())
+  productId   String
+  product     Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId   String?
+  variant     ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  change      Int
+  reason      StockReason
+  createdById String?
+  createdBy   User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  invoiceId   String?
+  purchaseId  String?
+  purchase    Purchase?       @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  invoice     Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  note        String?
+  createdAt   DateTime        @default(now())
+
+  @@index([productId, createdAt])
+}
+
+// Someone other than the owner who works in a shop (branch). Invited by phone; linked to a user on login.
+model ShopMember {
+  id          String       @id @default(uuid())
+  shopId      String
+  shop        Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?        @relation("MemberUser", fields: [userId], references: [id], onDelete: SetNull)
+  phone       String
+  name        String
+  role        MemberRole   @default(STAFF)
+  status      MemberStatus @default(INVITED)
+  invitedById String?
+  invitedBy   User?        @relation("MemberInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  joinedAt    DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([shopId, phone])
+  @@index([userId])
+  @@index([phone])
+}
+
+// Who did what, when. Rows can't be changed or deleted (enforced by a database trigger),
+// and there are no foreign keys so history survives deleted shops and users.
+model ActivityLog {
+  id         String   @id @default(uuid())
+  shopId     String?
+  actorId    String?
+  actorName  String?
+  action     String
+  entityType String?
+  entityId   String?
+  summary    String
+  data       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([shopId, createdAt])
+  @@index([action, createdAt])
+}
+
+// Something a staff member asked an owner or manager to allow. Approving runs the normal action
+// (with every check except the staff limit) as the approver, in the same transaction that marks
+// the request approved, so a request can only ever take effect once.
+model ApprovalRequest {
+  id              String         @id @default(uuid())
+  shopId          String
+  shop            Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  type            ApprovalType
+  status          ApprovalStatus @default(PENDING)
+  requestedById   String?
+  requestedBy     User?          @relation("ApprovalRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  // Snapshot so the request still reads well if the account is removed.
+  requestedByName String
+  // The request body for the action, validated again when approved.
+  payload         Json
+  // Why approval was needed, as shown to the approver.
+  reasons         Json
+  summary         String
+  note            String?
+  amountKobo      BigInt?
+  // CANCEL_SALE: the invoice to cancel. SALE: the invoice created on approval.
+  invoiceId       String?
+  invoice         Invoice?       @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  // STOCK_CHANGE: the product.
+  productId       String?
+  product         Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  decidedById     String?
+  decidedBy       User?          @relation("ApprovalDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt       DateTime?
+  decisionNote    String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([shopId, status, createdAt])
+  @@index([requestedById, createdAt])
+}
+
+// One alert for one person. The inbox is the source of truth; the live stream and phone push are
+// only ways of saying "look now", so nothing is lost if someone is offline.
+model Notification {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shopId       String?
+  shop         Shop?     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  // e.g. "approval.requested", "sale.paid". Clients switch on this.
+  type         String
+  title        String
+  body         String
+  // Where tapping it goes, as an app path ("/dashboard/approvals").
+  url          String?
+  data         Json?
+  readAt       DateTime?
+  pushState    PushState @default(PENDING)
+  pushAttempts Int       @default(0)
+  // Not before this time: a retry delay, or a lease while one server is sending it.
+  pushNextAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([pushState, createdAt])
+}
+
+// A browser or phone that agreed to receive push messages (Web Push, VAPID).
+model PushSubscription {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  failures   Int      @default(0)
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// One person's alert settings for one shop. No row means the defaults below.
+model NotificationPreference {
+  id          String          @id @default(uuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shopId      String
+  shop        Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  saleMode    SaleAlertMode   @default(EVERY)
+  saleMinKobo BigInt?
+  // Hour of the evening summary in Enugu time (17 to 23).
+  eveningHour Int             @default(20)
+  // Approval requests from staff (owners and managers only).
+  approvals   Boolean         @default(true)
+  // Owner report (to send on WhatsApp): off, daily or weekly (Monday), at reportHour Enugu time.
+  report      ReportFrequency @default(OFF)
+  reportHour  Int             @default(20)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([userId, shopId])
+  @@index([shopId])
+  @@index([saleMode, eveningHour])
+}
+
+// Marks a summary as sent, so each hour or evening goes out once even with several servers.
+model DigestRun {
+  userId      String
+  shopId      String
+  kind        String
+  periodStart DateTime
+  createdAt   DateTime @default(now())
+
+  @@id([userId, shopId, kind, periodStart])
+  @@index([createdAt])
+}
+
+// End-of-day cash count for one shop and one Enugu calendar day. The expected figures are
+// worked out by the server when the count is saved, so later edits to sales don't rewrite history.
+model DayClose {
+  id                   String   @id @default(uuid())
+  shopId               String
+  shop                 Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  // The business day, as a date in Enugu time.
+  businessDate         DateTime @db.Date
+  closedById           String?
+  closedBy             User?    @relation(fields: [closedById], references: [id], onDelete: SetNull)
+  closedByName         String
+  openingCashKobo      BigInt   @default(0)
+  countedCashKobo      BigInt
+  // Opening cash + cash sales - cash refunds for the day.
+  expectedCashKobo     BigInt
+  // counted - expected: negative means cash is missing.
+  differenceKobo       BigInt
+  cashSalesKobo        BigInt
+  cashRefundsKobo      BigInt
+  cashExpensesKobo     BigInt   @default(0)
+  cashSuppliersKobo    BigInt   @default(0)
+  transferKobo         BigInt
+  posKobo              BigInt
+  otherKobo            BigInt
+  salesCount           Int
+  // Transfers recorded that day that nobody had confirmed when the day was closed.
+  unconfirmedTransfers Int      @default(0)
+  note                 String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([shopId, businessDate])
+}
+
+// A spot check: someone counts some products and the differences go to the owner. Applying moves
+// stock by (counted - expected at the time of counting), so sales made since the count still count.
+model StockCount {
+  id            String           @id @default(uuid())
+  shopId        String
+  shop          Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  status        StockCountStatus @default(SUBMITTED)
+  countedById   String?
+  countedBy     User?            @relation("StockCountBy", fields: [countedById], references: [id], onDelete: SetNull)
+  countedByName String
+  note          String?
+  // Lines whose count differs from what the system expected.
+  differences   Int              @default(0)
+  appliedById   String?
+  appliedBy     User?            @relation("StockCountAppliedBy", fields: [appliedById], references: [id], onDelete: SetNull)
+  decidedAt     DateTime?
+  createdAt     DateTime         @default(now())
+
+  lines StockCountLine[]
+
+  @@index([shopId, status, createdAt])
+}
+
+model StockCountLine {
+  id          String          @id @default(uuid())
+  countId     String
+  count       StockCount      @relation(fields: [countId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variantId   String?
+  variant     ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  // Snapshot, so the count still reads well if the product is renamed or deleted.
+  name        String
+  expectedQty Int
+  countedQty  Int
+
+  @@index([countId])
+}
+
+// One stretch of work: clocked in, clocked out. Location is read only at those two moments.
+model Shift {
+  id                String    @id @default(uuid())
+  shopId            String
+  shop              Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clockInAt         DateTime  @default(now())
+  clockInLat        Float?
+  clockInLng        Float?
+  clockInAccuracyM  Int?
+  // Metres from the shop pin; null when there was no location or the shop has no pin.
+  clockInDistanceM  Int?
+  clockOutAt        DateTime?
+  clockOutLat       Float?
+  clockOutLng       Float?
+  clockOutAccuracyM Int?
+  clockOutDistanceM Int?
+  // Set when the shift was closed by the system (e.g. access suspended), not by the person.
+  closedReason      String?
+
+  @@index([shopId, clockInAt])
+  @@index([userId, clockInAt])
+}
+
+// A phone or tablet set up as the shop's shared device. Staff switch onto it with a PIN.
+// Only a hash of the device secret is stored; the secret lives in an httpOnly cookie on the device.
+model ShopDevice {
+  id          String    @id @default(uuid())
+  shopId      String
+  shop        Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name        String
+  secretHash  String    @unique
+  createdById String?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  // Wrong PINs on this device across everyone, so guessing can't hop between names.
+  failedPins  Int       @default(0)
+  lockedUntil DateTime?
+  lastUsedAt  DateTime  @default(now())
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([shopId])
+}
+
+// A person's 4-digit PIN for one shop's shared device (scrypt hash, never the PIN itself).
+model ShopPin {
+  shopId         String
+  shop           Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pinHash        String
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@id([shopId, userId])
+}
+
+// Every sum of money received against an invoice: the full amount at once, or part payments on a
+// credit sale. Cash-in-drawer and money-received reports read from here.
+model InvoicePayment {
+  id           String        @id @default(uuid())
+  shopId       String
+  shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  invoiceId    String
+  invoice      Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amountKobo   BigInt
+  method       PaymentMethod
+  receivedAt   DateTime      @default(now())
+  receivedById String?
+  receivedBy   User?         @relation(fields: [receivedById], references: [id], onDelete: SetNull)
+  note         String?
+
+  @@index([shopId, receivedAt])
+  @@index([invoiceId])
+}
+
+// Money spent running the shop. Cash expenses come out of the drawer at close of day.
+model Expense {
+  id          String          @id @default(uuid())
+  shopId      String
+  shop        Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  category    ExpenseCategory
+  amountKobo  BigInt
+  method      PaymentMethod
+  note        String?
+  spentAt     DateTime        @default(now())
+  createdById String?
+  createdBy   User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+
+  @@index([shopId, spentAt])
+}
+
+// Someone the shop buys stock from.
+model Supplier {
+  id        String   @id @default(uuid())
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String?
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  purchases Purchase[]
+
+  @@unique([shopId, phone])
+  @@index([shopId, name])
+}
+
+// Stock bought in. Recording it adds the items to stock and, if not paid in full, the shop owes
+// the supplier the difference.
+model Purchase {
+  id           String    @id @default(uuid())
+  shopId       String
+  shop         Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  number       Int
+  supplierId   String?
+  supplier     Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  // Copied so the record still reads well if the supplier is removed.
+  supplierName String?
+  totalKobo    BigInt
+  paidKobo     BigInt    @default(0)
+  note         String?
+  purchasedAt  DateTime  @default(now())
+  createdById  String?
+  createdBy    User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+
+  items          PurchaseItem[]
+  payments       SupplierPayment[]
+  stockMovements StockMovement[]
+
+  @@unique([shopId, number])
+  @@index([shopId, purchasedAt])
+  @@index([supplierId])
+}
+
+model PurchaseItem {
+  id            String          @id @default(uuid())
+  purchaseId    String
+  purchase      Purchase        @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId     String?
+  product       Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variantId     String?
+  variant       ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  name          String
+  quantity      Int
+  unitCostKobo  BigInt
+  lineTotalKobo BigInt
+
+  @@index([purchaseId])
+}
+
+// Money paid to a supplier against a purchase. Cash ones come out of the drawer.
+model SupplierPayment {
+  id         String        @id @default(uuid())
+  shopId     String
+  shop       Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  purchaseId String
+  purchase   Purchase      @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  amountKobo BigInt
+  method     PaymentMethod
+  note       String?
+  paidAt     DateTime      @default(now())
+  paidById   String?
+  paidBy     User?         @relation(fields: [paidById], references: [id], onDelete: SetNull)
+
+  @@index([shopId, paidAt])
+  @@index([purchaseId])
+}
+
+// Which product (and option) a barcode belongs to in a shop. Kept in step with Product.barcode and
+// ProductVariant.barcode in the same transaction; the primary key stops one code meaning two things.
+model ShopBarcode {
+  shopId    String
+  shop      Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  code      String
+  productId String
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId String?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@id([shopId, code])
+  @@index([productId])
+}
+
+// A shop's previous username. Old links stop working straight away, but the name can't be claimed
+// by another shop for a while, so nobody can pick it up to pose as the shop.
+model RetiredSubdomain {
+  name      String   @id
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  retiredAt DateTime @default(now())
+
+  @@index([shopId])
+}
+
+// Where a shop delivers and what it charges. A delivery order copies the name and fee at the time.
+model DeliveryZone {
+  id       String @id @default(uuid())
+  shopId   String
+  shop     Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name     String
+  feeKobo  BigInt
+  position Int    @default(0)
+
+  @@unique([shopId, name])
+  @@index([shopId, position])
+}
+
+// Fixed-window request counters for public endpoints, shared by every server. Keys are hashed.
+model RateLimitBucket {
+  key         String
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}
+
+// A code buyers type at checkout. Percent (basis points) or a fixed amount off the items.
+model DiscountCode {
+  id              String       @id @default(uuid())
+  shopId          String
+  shop            Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  code            String
+  kind            DiscountKind
+  percentBps      Int?
+  amountKobo      BigInt?
+  minSubtotalKobo BigInt       @default(0)
+  maxUses         Int?
+  usedCount       Int          @default(0)
+  startsAt        DateTime?
+  endsAt          DateTime?
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+
+  @@unique([shopId, code])
+}
+
+// Percent off chosen products for a time window. Applies everywhere the shop sells.
+model FlashSale {
+  id         String          @id @default(uuid())
+  shopId     String
+  shop       Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name       String
+  percentBps Int
+  startsAt   DateTime
+  endsAt     DateTime
+  createdAt  DateTime        @default(now())
+  items      FlashSaleItem[]
+
+  @@index([shopId, endsAt])
+}
+
+model FlashSaleItem {
+  saleId    String
+  sale      FlashSale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([saleId, productId])
+  @@index([productId])
+}
+
+// Several products sold together for one price. The saving shows as a discount on the order.
+model Bundle {
+  id          String       @id @default(uuid())
+  shopId      String
+  shop        Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  priceKobo   BigInt
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  items       BundleItem[]
+
+  @@index([shopId, isActive])
+}
+
+model BundleItem {
+  id        String  @id @default(uuid())
+  bundleId  String
+  bundle    Bundle  @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId String?
+  quantity  Int
+
+  @@index([bundleId])
+}
+
+// A buyer's price offer on a negotiable product. Once accepted it can be used for one order
+// (at that unit price) until it expires.
+model Offer {
+  id          String      @id @default(uuid())
+  shopId      String
+  shop        Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId   String?
+  quantity    Int
+  amountKobo  BigInt
+  buyerName   String
+  buyerPhone  String
+  message     String?
+  status      OfferStatus @default(PENDING)
+  // Secret link the buyer uses to check the answer and to buy at the agreed price.
+  token       String      @unique
+  expiresAt   DateTime?
+  decidedAt   DateTime?
+  decidedById String?
+  createdAt   DateTime    @default(now())
+  invoice     Invoice?
+
+  @@index([shopId, status, createdAt])
+}
+
+// A shop a buyer saved. With follow on, they're told about the shop's flash sales.
+model SavedShop {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  follow    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@id([userId, shopId])
+  @@index([shopId, follow, userId])
+  @@index([userId, createdAt])
+}
+
+model WishlistItem {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, productId])
+  @@index([userId, createdAt])
+}
+
+// A message to all of a shop's followers, sent by the background worker in batches
+// (cursorUserId is how far it got), so a shop with many followers never slows a request.
+model Fanout {
+  id           String    @id @default(uuid())
+  shopId       String
+  shop         Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  type         String
+  title        String
+  body         String
+  url          String?
+  cursorUserId String?
+  doneAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([doneAt, createdAt])
+  @@index([shopId, createdAt])
+}
+
+// "Tell me when it's back". A database trigger sets readyAt when the item comes back in stock
+// (whichever way stock changed); the worker then sends the alert and deletes it.
+model StockAlert {
+  id         String          @id @default(uuid())
+  userId     String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId  String?
+  variant    ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  // variantId or "", so one alert per person per item (NULLs would never clash in a unique index).
+  variantKey String          @default("")
+  readyAt    DateTime?
+  createdAt  DateTime        @default(now())
+
+  @@unique([userId, productId, variantKey])
+  @@index([productId])
+  @@index([readyAt])
+  @@index([userId, createdAt])
+}
+
+// A buyer's public question on a product, answered by the shop.
+model ProductQuestion {
+  id           String    @id @default(uuid())
+  shopId       String
+  shop         Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // First name only is shown publicly.
+  askerName    String
+  question     String
+  answer       String?
+  answeredAt   DateTime?
+  answeredById String?
+  // Hidden by the shop (spam, rude). Never shown publicly.
+  hiddenAt     DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([productId, answeredAt])
+  @@index([shopId, answeredAt, createdAt])
+  @@index([userId, createdAt])
+}
+
+enum StatKind {
+  STORE_VIEW
+  PRODUCT_VIEW
+  WHATSAPP_TAP
+  CALL_TAP
+  DIRECTIONS_TAP
+  SHARE
+  SEARCH
+  // A visit that came from a Daily Post link (key = the post's code).
+  POST_VISIT
+}
+
+// Daily counters for a shop (Enugu calendar day). key is the product id for PRODUCT_VIEW, the
+// search words for SEARCH, "" otherwise. One row per day per thing, not one per event, so it stays small.
+model ShopStat {
+  shopId String
+  shop   Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  day    DateTime @db.Date
+  kind   StatKind
+  key    String   @default("")
+  count  Int      @default(0)
+
+  @@id([shopId, day, kind, key])
+  @@index([shopId, kind, day])
+}
+
+// What people search for on the map, per day; zeroCount = searches that found nothing.
+model SearchStat {
+  day       DateTime @db.Date
+  term      String
+  count     Int      @default(0)
+  zeroCount Int      @default(0)
+
+  @@id([day, term])
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  ABANDONED
+}
+
+enum KycStatus {
+  NONE
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum KycKind {
+  BVN
+  NIN
+  CAC
+}
+
+enum DeliveryStatus {
+  ASSIGNED
+  PICKED_UP
+  DELIVERED
+}
+
+enum DisputeStatus {
+  OPEN
+  SELLER_REPLIED
+  ESCALATED
+  RESOLVED
+}
+
+enum DisputeReason {
+  NOT_RECEIVED
+  NOT_AS_DESCRIBED
+  DAMAGED
+  WRONG_ITEM
+  OTHER
+}
+
+enum DisputeOutcome {
+  REFUND
+  PARTIAL_REFUND
+  REPLACEMENT
+  REJECTED
+  WITHDRAWN
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+// Where a shop's online payments settle (a Paystack subaccount).
+model ShopPayout {
+  shopId         String   @id
+  shop           Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  bankCode       String
+  bankName       String
+  accountNumber  String
+  accountName    String
+  subaccountCode String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// An identity check on the owner (BVN or NIN) or the business (CAC). The full number is never
+// stored, only its last 4 digits.
+model ShopKyc {
+  id            String    @id @default(uuid())
+  shopId        String
+  shop          Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  kind          KycKind
+  status        KycStatus
+  idLast4       String
+  // HMAC of the number (KYC_HASH_SECRET): spots one ID used across many shops, can't be reversed.
+  idHash        String?
+  nameOnRecord  String?
+  providerRef   String?
+  failureReason String?
+  createdAt     DateTime  @default(now())
+  decidedAt     DateTime?
+
+  @@index([shopId, createdAt])
+  @@index([idHash])
+}
+
+// The shop's own bank account number (Paystack dedicated account); transfers into it arrive by webhook.
+model DedicatedAccount {
+  shopId        String   @id
+  shop          Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customerCode  String   @unique
+  accountNumber String?  @unique
+  accountName   String?
+  bankName      String?
+  active        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// Money that arrived in the shop's dedicated account. Matched to a sale automatically when the
+// amount fits exactly one waiting transfer sale, otherwise by the seller.
+model IncomingTransfer {
+  id          String    @id @default(uuid())
+  shopId      String
+  shop        Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  providerRef String    @unique
+  amountKobo  BigInt
+  senderName  String?
+  senderBank  String?
+  narration   String?
+  receivedAt  DateTime
+  invoiceId   String?
+  invoice     Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  matchedAt   DateTime?
+  matchedById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([shopId, matchedAt, receivedAt])
+}
+
+// One try at paying online. The webhook (or a verify call) settles it; reference is what Paystack knows.
+model PaymentAttempt {
+  id               String        @id @default(uuid())
+  shopId           String
+  shop             Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  invoiceId        String
+  invoice          Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  reference        String        @unique
+  amountKobo       BigInt
+  status           PaymentStatus @default(PENDING)
+  provider         String
+  channel          String?
+  authorizationUrl String?
+  failureReason    String?
+  paidAt           DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([invoiceId])
+  @@index([status, createdAt])
+}
+
+// Stock kept aside for an order (paying online, pay small small, or reserved in store) until expiresAt.
+model StockHold {
+  id        String   @id @default(uuid())
+  invoiceId String
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId String?
+  quantity  Int
+  expiresAt DateTime
+
+  @@index([productId, expiresAt])
+  @@index([invoiceId])
+}
+
+// A star rating from a buyer who really bought (one per sale).
+model Review {
+  id        String    @id @default(uuid())
+  shopId    String
+  shop      Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  invoiceId String    @unique
+  invoice   Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int
+  body      String?
+  reply     String?
+  repliedAt DateTime?
+  // Hidden by Afia (abuse). Hidden reviews don't count in the rating.
+  hiddenAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([shopId, createdAt])
+}
+
+// A problem with a sale, raised by the buyer. The shop answers; either side can ask Afia to decide.
+model Dispute {
+  id           String           @id @default(uuid())
+  shopId       String
+  shop         Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  invoiceId    String           @unique
+  invoice      Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason       DisputeReason
+  status       DisputeStatus    @default(OPEN)
+  outcome      DisputeOutcome?
+  refundKobo   BigInt?
+  escalatedAt  DateTime?
+  resolvedAt   DateTime?
+  resolvedById String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  messages     DisputeMessage[]
+  refunds      Refund[]
+
+  @@index([status, updatedAt])
+  @@index([shopId, status])
+  @@index([userId, createdAt])
+}
+
+model DisputeMessage {
+  id        String   @id @default(uuid())
+  disputeId String
+  dispute   Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  authorId  String?
+  // BUYER, SELLER or ADMIN.
+  role      String
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([disputeId, createdAt])
+}
+
+// Money sent back to a buyer through Paystack.
+model Refund {
+  id          String       @id @default(uuid())
+  shopId      String
+  shop        Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  invoiceId   String
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  disputeId   String?
+  dispute     Dispute?     @relation(fields: [disputeId], references: [id], onDelete: SetNull)
+  amountKobo  BigInt
+  reference   String
+  providerRef String?
+  status      RefundStatus @default(PENDING)
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([invoiceId])
+}
+
+// "Report this vendor" from a store or product page; reviewed by Afia.
+model VendorReport {
+  id           String       @id @default(uuid())
+  shopId       String
+  shop         Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reason       String
+  details      String?
+  status       ReportStatus @default(OPEN)
+  adminNote    String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  @@index([status, createdAt])
+  @@index([shopId, createdAt])
+}
+
+// A rider taking an order to the buyer. The rider updates it from a private link (no account).
+model Delivery {
+  id          String         @id @default(uuid())
+  shopId      String
+  shop        Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  invoiceId   String         @unique
+  invoice     Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  riderName   String
+  riderPhone  String
+  status      DeliveryStatus @default(ASSIGNED)
+  riderToken  String         @unique
+  assignedAt  DateTime       @default(now())
+  pickedUpAt  DateTime?
+  deliveredAt DateTime?
+  updatedAt   DateTime       @updatedAt
+}
+
+enum PostMode {
+  FIXED
+  ROTATE
+}
+
+// Daily Post: when to remind the seller to post their WhatsApp Status, and what to post.
+model PostPlan {
+  shopId          String   @id
+  shop            Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  active          Boolean  @default(true)
+  mode            PostMode @default(ROTATE)
+  // FIXED: these products in turn. ROTATE: any in-stock product, least recently posted first.
+  productIds      String[] @default([])
+  // Minutes after midnight, Enugu time.
+  minuteOfDay     Int      @default(960)
+  // Days of the week, Monday = 0.
+  days            Int[]    @default([0, 1, 2, 3, 4, 5, 6])
+  captionTemplate String
+  createdById     String?
+  updatedAt       DateTime @updatedAt
+  createdAt       DateTime @default(now())
+
+  @@index([active, minuteOfDay])
+}
+
+// One day's post, made at the planned time. `code` tags the link so visits and orders are counted.
+model DailyPost {
+  id        String    @id @default(uuid())
+  shopId    String
+  shop      Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  day       DateTime  @db.Date
+  productId String?
+  product   Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  caption   String
+  code      String    @unique
+  sharedAt  DateTime?
+  createdAt DateTime  @default(now())
+  invoices  Invoice[]
+
+  @@unique([shopId, day])
+  @@index([shopId, day(sort: Desc)])
+}
+
+// A loyalty reward used on a sale.
+model LoyaltyRedemption {
+  id           String   @id @default(uuid())
+  shopId       String
+  shop         Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  invoiceId    String?  @unique
+  invoice      Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  discountKobo BigInt   @default(0)
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@index([customerId])
+}
+
+// Map searches by area (about 2 km squares), so sellers see what people nearby look for.
+model SearchAreaStat {
+  day       DateTime @db.Date
+  cell      String
+  term      String
+  count     Int      @default(0)
+  zeroCount Int      @default(0)
+
+  @@id([day, cell, term])
+  @@index([cell, day])
+}
+
+enum MarketRequestStatus {
+  OPEN
+  CLOSED
+}
+
+// "Ask the market": a buyer asks who has something; nearby shops answer.
+model MarketRequest {
+  id           String              @id @default(uuid())
+  userId       String
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text         String
+  categoryId   String?
+  area         String?
+  latitude     Float?
+  longitude    Float?
+  maxPriceKobo BigInt?
+  status       MarketRequestStatus @default(OPEN)
+  notified     Int                 @default(0)
+  expiresAt    DateTime
+  createdAt    DateTime            @default(now())
+  responses    MarketResponse[]
+
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+}
+
+model MarketResponse {
+  id        String        @id @default(uuid())
+  requestId String
+  request   MarketRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  shopId    String
+  shop      Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  priceKobo BigInt?
+  message   String
+  createdAt DateTime      @default(now())
+
+  @@unique([requestId, shopId])
+}
+
+// Which shops were told about a request (so they can see it and answer, and nobody else can).
+model MarketRequestShop {
+  requestId String
+  shopId    String
+  createdAt DateTime @default(now())
+
+  @@id([requestId, shopId])
+  @@index([shopId, createdAt])
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+}
+
+// A seller who joined with someone's invite. Qualifies once their shop is really trading.
+model Referral {
+  id             String         @id @default(uuid())
+  referrerId     String
+  referrer       User           @relation("Referrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referredUserId String         @unique
+  referredUser   User           @relation("Referred", fields: [referredUserId], references: [id], onDelete: Cascade)
+  status         ReferralStatus @default(PENDING)
+  // Free months of Pro owed to the referrer (applied when a paid plan exists).
+  rewardMonths   Int            @default(0)
+  qualifiedAt    DateTime?
+  createdAt      DateTime       @default(now())
+
+  @@index([referrerId, createdAt])
+  @@index([status, createdAt])
+}
+
+// An Afia field agent.
+model Agent {
+  userId         String            @id
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  active         Boolean           @default(true)
+  // Paid per shop that qualifies (trading for real).
+  commissionKobo BigInt
+  area           String?
+  createdById    String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  commissions    AgentCommission[]
+}
+
+enum CommissionStatus {
+  EARNED
+  PAID
+}
+
+model AgentCommission {
+  id         String           @id @default(uuid())
+  agentId    String
+  agent      Agent            @relation(fields: [agentId], references: [userId], onDelete: Cascade)
+  shopId     String           @unique
+  shop       Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  amountKobo BigInt
+  status     CommissionStatus @default(EARNED)
+  earnedAt   DateTime         @default(now())
+  paidAt     DateTime?
+  paidById   String?
+
+  @@index([agentId, status])
+}
+
+// Per shop, per kind (I invoice, O online order, R receipt), per day in Enugu: the last count
+// used in document numbers. Only the Invoice_refs trigger writes here.
+model DocCounter {
+  shopId String
+  shop   Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  kind   String   @db.Char(1)
+  day    DateTime @db.Date
+  value  Int
+
+  @@id([shopId, kind, day])
+}

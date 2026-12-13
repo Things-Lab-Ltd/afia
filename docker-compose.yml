@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: afia
+      POSTGRES_PASSWORD: afia
+      POSTGRES_DB: afiaenugu
+    ports:
+      - "5433:5432"
+    volumes:
+      - afia-db:/var/lib/postgresql/data
+
+volumes:
+  afia-db:

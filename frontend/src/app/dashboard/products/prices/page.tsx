@@ -1,0 +1,62 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { CheckCheck, Tag } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
+import { ageLabel, money } from "@/lib/format";
+import { useSeller } from "@/lib/seller";
+import PageHeader from "@/components/seller/PageHeader";
+import { Button } from "@/components/ui/Button";
+import { Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
+import { useToast } from "@/components/ui/Toast";
+
+interface Stale { id: string; name: string; priceKobo: number | null; priceUpdatedAt: string; images: { url: string }[] }
+
+// Prices nobody has touched for 30 days. Buyers see "price updated X ago" on each product.
+export default function StalePricesPage() {
+  const { shop, shopPath } = useSeller();
+  const toast = useToast();
+  const [rows, setRows] = useState<Stale[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    if (shop) api<{ products: Stale[] }>(shopPath("/products/stale-prices"), { auth: true }).then((d) => setRows(d.products)).catch((err) => setError(errorMessage(err)));
+  }, [shop, shopPath]);
+  if (!shop) return null;
+  const confirm = async (id: string) => {
+    setBusy(id);
+    try {
+      await api(shopPath(`/products/${id}/confirm-price`), { method: "POST", auth: true });
+      setRows((r) => r!.filter((p) => p.id !== id));
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+      <PageHeader title="Check your prices" subtitle="Not updated in 30 days. Buyers trust fresh prices." back="/dashboard/products" />
+      {!rows ? (
+        error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-40" />
+      ) : !rows.length ? (
+        <EmptyState icon={<Tag className="size-7" />} title="All prices are fresh" body="We'll list products here when their price hasn't changed for 30 days." />
+      ) : (
+        <Card className="divide-y divide-stone-100">
+          {rows.map((p) => (
+            <div key={p.id} className="flex items-center gap-3 px-4 py-3">
+              <ProductThumb src={p.images[0]?.url} name={p.name} className="size-10" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{p.name}</p>
+                <p className="text-sm text-stone-500">{p.priceKobo != null ? money(Number(p.priceKobo)) : ""} · set {ageLabel(p.priceUpdatedAt)}</p>
+              </div>
+              <Link href={`/dashboard/products/${p.id}`} className="text-sm font-semibold text-stone-600">Change</Link>
+              <Button size="sm" variant="secondary" icon={<CheckCheck className="size-4" />} loading={busy === p.id} onClick={() => confirm(p.id)}>Still right</Button>
+            </div>
+          ))}
+        </Card>
+      )}
+    </div>
+  );
+}

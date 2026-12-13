@@ -1,0 +1,312 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { ArrowDownLeft, BadgeCheck, Banknote, Building2, Copy, CreditCard, Landmark, ShieldAlert, ShieldCheck } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
+import { formatDateTime, money } from "@/lib/format";
+import { useSeller } from "@/lib/seller";
+import type { IncomingTransfer, PaymentSettings } from "@/lib/types";
+import NoAccess from "@/components/seller/NoAccess";
+import PageHeader from "@/components/seller/PageHeader";
+import { Button } from "@/components/ui/Button";
+import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
+import { Field, Input, Segmented, Select, Toggle } from "@/components/ui/Field";
+import { useToast } from "@/components/ui/Toast";
+
+type Bank = { code: string; name: string };
+type Waiting = { id: string; receiptRef: string; totalKobo: number; customerName: string | null; paidAt: string };
+
+// Online payments: who you are (ID check), where money goes (payout account), what buyers can do
+// (pay now, pay small small), your shop's own account number, and transfers to match to sales.
+export default function PaymentsPage() {
+  const { shop, shopPath, can } = useSeller();
+  const [settings, setSettings] = useState<PaymentSettings | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const owner = can("shop.edit");
+  const load = useCallback(() => {
+    api<PaymentSettings>(shopPath("/payments"), { auth: true })
+      .then(setSettings)
+      .catch((err) => setError(errorMessage(err)));
+  }, [shopPath]);
+  useEffect(() => {
+    if (shop && owner) load();
+  }, [shop, owner, load]);
+
+  if (!shop) return null;
+  if (!can("sale.confirmTransfer")) return <NoAccess />;
+  return (
+    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+      <PageHeader title="Payments" subtitle="Get paid online, safely" />
+      {owner &&
+        (!settings ? (
+          error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-64" />
+        ) : !settings.available ? (
+          <EmptyState icon={<CreditCard className="size-7" />} title="Online payments are coming" body="Afia is finishing its payment set-up. You can still take orders paid on delivery." />
+        ) : (
+          <>
+            <Identity settings={settings} onDone={load} />
+            <Payout settings={settings} onDone={load} />
+            <Options settings={settings} onDone={load} />
+            <ShopAccount settings={settings} onDone={load} />
+          </>
+        ))}
+      <Transfers />
+    </div>
+  );
+}
+
+function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
+  return (
+    <Card className="space-y-3 p-4">
+      <div className="flex items-center gap-3">
+        <span className={`grid size-8 place-items-center rounded-full text-sm font-bold ${done ? "bg-brand-600 text-white" : "bg-stone-200 text-stone-600"}`}>{done ? "✓" : n}</span>
+        <h2 className="font-semibold">{title}</h2>
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+function Identity({ settings, onDone }: { settings: PaymentSettings; onDone: () => void }) {
+  const { shopPath } = useSeller();
+  const toast = useToast();
+  const [kind, setKind] = useState<"BVN" | "NIN" | "CAC">("NIN");
+  const [number, setNumber] = useState("");
+  const [busy, setBusy] = useState(false);
+  const verified = settings.kycStatus === "VERIFIED";
+  const check = async () => {
+    setBusy(true);
+    try {
+      const { check } = await api<{ check: { status: string; failureReason: string | null } }>(shopPath("/payments/verify"), { method: "POST", auth: true, body: { kind, number: number.trim() } });
+      toast(check.status === "VERIFIED" ? "Verified. Buyers will see the Verified seller badge." : check.failureReason ?? "Not verified", check.status === "VERIFIED" ? "success" : "error");
+      setNumber("");
+      onDone();
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Step n={1} title="Verify who you are" done={verified}>
+      {verified ? (
+        <p className="flex items-center gap-2 text-sm text-brand-800">
+          <BadgeCheck className="size-5" /> Verified seller{settings.lastCheck ? ` (${settings.lastCheck.kind} ····${settings.lastCheck.idLast4})` : ""}
+        </p>
+      ) : settings.kycStatus === "PENDING" ? (
+        <p className="flex items-center gap-2 text-sm text-amber-800"><ShieldAlert className="size-5" /> Afia is checking this by hand. We&apos;ll tell you soon.</p>
+      ) : (
+        <>
+          <p className="text-sm text-stone-600">Buyers pay you before they see you, so Afia checks the owner first. Your number is checked once and never stored; only its last 4 digits are kept.</p>
+          {settings.lastCheck?.status === "FAILED" && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Last try: {settings.lastCheck.failureReason}</p>}
+          <Segmented value={kind} onChange={setKind} options={[{ value: "NIN", label: "NIN" }, { value: "BVN", label: "BVN" }, { value: "CAC", label: "CAC" }]} />
+          <Field label={kind === "CAC" ? "RC or BN number" : `Your ${kind}`} hint={kind === "CAC" ? "As on your CAC certificate, like RC123456" : "11 digits. The name on it must match your Afia profile name."}>
+            <Input value={number} inputMode={kind === "CAC" ? "text" : "numeric"} maxLength={kind === "CAC" ? 11 : 11} autoComplete="off" onChange={(e) => setNumber(e.target.value)} />
+          </Field>
+          <Button loading={busy} disabled={number.trim().length < 6} icon={<ShieldCheck className="size-4.5" />} onClick={check}>Verify</Button>
+        </>
+      )}
+    </Step>
+  );
+}
+
+function Payout({ settings, onDone }: { settings: PaymentSettings; onDone: () => void }) {
+  const { shopPath } = useSeller();
+  const toast = useToast();
+  const [editing, setEditing] = useState(!settings.payout);
+  const [banks, setBanks] = useState<Bank[] | null>(null);
+  const [bankCode, setBankCode] = useState(settings.payout?.bankCode ?? "");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (editing && !banks) api<{ banks: Bank[] }>(shopPath("/payments/banks"), { auth: true }).then((d) => setBanks(d.banks)).catch(() => setBanks([]));
+  }, [editing, banks, shopPath]);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { payout } = await api<{ payout: PaymentSettings["payout"] }>(shopPath("/payments/payout"), { method: "PUT", auth: true, body: { bankCode, accountNumber } });
+      toast(`Payments will go to ${payout!.accountName}`);
+      setEditing(false);
+      onDone();
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Step n={2} title="Where we pay you" done={Boolean(settings.payout)}>
+      {settings.payout && !editing ? (
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Landmark className="size-5 text-stone-500" />
+            <div>
+              <p className="font-semibold">{settings.payout.accountName}</p>
+              <p className="text-sm text-stone-500">{settings.payout.bankName} ····{settings.payout.accountNumber.slice(-4)}</p>
+            </div>
+          </div>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>Change</Button>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-stone-600">Money buyers pay online settles straight into this account (Paystack pays out daily).{settings.feeBps ? ` Afia keeps ${settings.feeBps / 100}% of each online payment.` : ""}</p>
+          <Field label="Bank">
+            <Select value={bankCode} onChange={(e) => setBankCode(e.target.value)} disabled={!banks}>
+              <option value="">{banks ? "Choose your bank" : "Loading banks…"}</option>
+              {banks?.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Account number" hint="We check the name with your bank before saving.">
+            <Input value={accountNumber} inputMode="numeric" maxLength={10} onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ""))} />
+          </Field>
+          <div className="flex gap-2">
+            <Button loading={busy} disabled={!bankCode || accountNumber.length !== 10} onClick={save}>Save account</Button>
+            {settings.payout && <Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
+          </div>
+        </>
+      )}
+    </Step>
+  );
+}
+
+function Options({ settings, onDone }: { settings: PaymentSettings; onDone: () => void }) {
+  const { shopPath } = useSeller();
+  const toast = useToast();
+  const ready = settings.kycStatus === "VERIFIED" && Boolean(settings.payout);
+  const change = async (body: object) => {
+    try {
+      await api(shopPath("/payments/options"), { method: "PATCH", auth: true, body });
+      onDone();
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    }
+  };
+  return (
+    <Step n={3} title="What buyers can do" done={settings.cardPayments}>
+      {!ready && <p className="text-sm text-stone-500">Finish steps 1 and 2 first.</p>}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-semibold">Pay now online</p>
+          <p className="text-sm text-stone-500">Card, bank transfer or USSD at checkout. You&apos;re told when the money is in.</p>
+        </div>
+        <Toggle checked={settings.cardPayments} onChange={(v) => ready && change({ cardPayments: v })} label="Pay now online" />
+      </div>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-semibold">Pay small small</p>
+          <p className="text-sm text-stone-500">Buyers pay part now and the rest later. You keep the item for them until it&apos;s fully paid.</p>
+        </div>
+        <Toggle checked={settings.layaway} onChange={(v) => settings.cardPayments && change({ layaway: v })} label="Pay small small" />
+      </div>
+      {settings.layaway && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="First payment at least">
+            <Select value={settings.layawayMinBps} onChange={(e) => change({ layawayMinBps: Number(e.target.value) })}>
+              {[1000, 2000, 2500, 3000, 4000, 5000].map((b) => <option key={b} value={b}>{b / 100}%</option>)}
+            </Select>
+          </Field>
+          <Field label="Rest paid within">
+            <Select value={settings.layawayDays} onChange={(e) => change({ layawayDays: Number(e.target.value) })}>
+              {[7, 14, 30, 60, 90].map((d) => <option key={d} value={d}>{d} days</option>)}
+            </Select>
+          </Field>
+        </div>
+      )}
+    </Step>
+  );
+}
+
+function ShopAccount({ settings, onDone }: { settings: PaymentSettings; onDone: () => void }) {
+  const { shopPath } = useSeller();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const acct = settings.dedicatedAccount;
+  const create = async () => {
+    setBusy(true);
+    try {
+      await api(shopPath("/payments/account"), { method: "POST", auth: true });
+      onDone();
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="space-y-3 p-4">
+      <div className="flex items-center gap-3">
+        <Building2 className="size-5 text-stone-500" />
+        <h2 className="font-semibold">Your shop&apos;s account number</h2>
+      </div>
+      {acct?.accountNumber ? (
+        <>
+          <div className="flex items-center justify-between rounded-2xl bg-stone-50 p-3">
+            <div>
+              <p className="text-2xl font-bold tracking-wider tabular">{acct.accountNumber}</p>
+              <p className="text-sm text-stone-500">{acct.bankName} · {acct.accountName}</p>
+            </div>
+            <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={() => navigator.clipboard?.writeText(acct.accountNumber!).then(() => toast("Copied"))}>Copy</Button>
+          </div>
+          <p className="text-sm text-stone-600">Give this to customers who pay by transfer. When money arrives, Afia ticks the matching transfer sale as received for you.</p>
+        </>
+      ) : acct ? (
+        <p className="text-sm text-stone-600">Your account number is being created. Check back in a few minutes.</p>
+      ) : (
+        <>
+          <p className="text-sm text-stone-600">Get an account number just for this shop. Transfers into it are confirmed automatically, so nobody has to check your bank app.</p>
+          <Button loading={busy} disabled={settings.kycStatus !== "VERIFIED" || !settings.payout} icon={<Banknote className="size-4.5" />} onClick={create}>Get an account number</Button>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Transfers() {
+  const { shopPath } = useSeller();
+  const toast = useToast();
+  const [data, setData] = useState<{ transfers: IncomingTransfer[]; waiting: Waiting[] } | null>(null);
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const load = useCallback(() => {
+    api<{ transfers: IncomingTransfer[]; waiting: Waiting[] }>(shopPath("/transfers"), { auth: true }).then(setData).catch(() => {});
+  }, [shopPath]);
+  useEffect(load, [load]);
+  if (!data || !data.transfers.length) return null;
+  const match = async (t: IncomingTransfer) => {
+    try {
+      await api(shopPath(`/transfers/${t.id}/match`), { method: "POST", auth: true, body: { invoiceId: pick[t.id] } });
+      toast("Matched. The sale is confirmed.");
+      load();
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    }
+  };
+  return (
+    <Card className="space-y-3 p-4">
+      <div className="flex items-center gap-3">
+        <ArrowDownLeft className="size-5 text-brand-600" />
+        <h2 className="font-semibold">Money in, not yet matched</h2>
+        <Badge tone="amber">{data.transfers.length}</Badge>
+      </div>
+      {data.transfers.map((t) => {
+        const fits = data.waiting.filter((w) => w.totalKobo === t.amountKobo);
+        return (
+          <div key={t.id} className="space-y-2 rounded-2xl bg-stone-50 p-3">
+            <p className="font-semibold tabular">{money(t.amountKobo)} <span className="font-normal text-stone-500">from {t.senderName ?? "someone"}{t.senderBank ? ` (${t.senderBank})` : ""}</span></p>
+            <p className="text-xs text-stone-500">{formatDateTime(t.receivedAt)}{t.narration ? ` · “${t.narration}”` : ""}</p>
+            {fits.length ? (
+              <div className="flex gap-2">
+                <Select value={pick[t.id] ?? ""} onChange={(e) => setPick({ ...pick, [t.id]: e.target.value })}>
+                  <option value="">Which sale is it for?</option>
+                  {fits.map((w) => <option key={w.id} value={w.id}>{w.receiptRef} · {w.customerName ?? "Walk-in"} · {formatDateTime(w.paidAt)}</option>)}
+                </Select>
+                <Button size="sm" disabled={!pick[t.id]} onClick={() => match(t)}>Match</Button>
+              </div>
+            ) : (
+              <p className="text-sm text-stone-600">No transfer sale of this amount is waiting. Record the sale as paid by transfer, then match it here.</p>
+            )}
+          </div>
+        );
+      })}
+    </Card>
+  );
+}

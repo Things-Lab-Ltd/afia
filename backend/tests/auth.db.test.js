@@ -1,0 +1,186 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("crypto");
+const prisma = require("../src/config/prismaClient");
+const { startServer } = require("./helpers");
+const { signAccessToken } = require("../src/modules/auth/token.service");
+const google = require("../src/modules/auth/google");
+const { hashEmailCode } = require("../src/modules/auth/emailCode.service");
+const { hashCode } = require("../src/modules/auth/otp.service");
+const { hashPassword, verifyPassword, needsRehash, passwordProblem } = require("../src/modules/auth/password");
+
+// Own emails and phones: test files run in parallel and each cleans up its own users.
+const EMAILS = ["zz-auth-a@example.com", "zz-auth-b@example.com", "zz-auth-c@example.com"];
+const PHONES = ["+2348000099961", "+2348000099962"];
+
+const cleanup = async () => {
+  const users = await prisma.user.findMany({ where: { OR: [{ email: { in: EMAILS } }, { phone: { in: PHONES } }, { googleId: { startsWith: "zz-google-" } }] }, select: { id: true } });
+  const ids = users.map((u) => u.id);
+  const shopIds = (await prisma.shop.findMany({ where: { ownerId: { in: ids } }, select: { id: true } })).map((s) => s.id);
+  await prisma.activityLog.deleteMany({ where: { shopId: { in: shopIds } } }).catch(() => {});
+  await prisma.invoice.deleteMany({ where: { shopId: { in: shopIds } } });
+  await prisma.shop.deleteMany({ where: { id: { in: shopIds } } });
+  await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  await prisma.emailCode.deleteMany({ where: { email: { in: EMAILS } } });
+  await prisma.otpCode.deleteMany({ where: { phone: { in: PHONES } } });
+};
+
+const ready = async (t) => {
+  try {
+    await prisma.$queryRaw`SELECT 1 FROM "EmailCode" LIMIT 1`;
+    return true;
+  } catch {
+    t.skip("database with migrations not available");
+    return false;
+  }
+};
+
+const setup = async (t) => {
+  await cleanup();
+  await prisma.rateLimitBucket.deleteMany({});
+  const server = await startServer();
+  const realVerify = google.verify;
+  t.after(async () => {
+    google.verify = realVerify;
+    await server.close();
+    await cleanup();
+  });
+  const call = async (method, path, body, token) => {
+    const res = await fetch(`${server.base}/api${path}`, {
+      method,
+      headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  };
+  return { server, call };
+};
+
+// Put a known code in place of the last one sent (the real one only goes to the console).
+const knownEmailCode = async (email, purpose) => {
+  await prisma.emailCode.updateMany({ where: { email, purpose, consumedAt: null }, data: { codeHash: hashEmailCode(email, purpose, "123456") } });
+  return "123456";
+};
+
+test("passwords: scrypt hashes, checks and plain-language rules", async () => {
+  const h = await hashPassword("a long sentence i remember");
+  assert.match(h, /^scrypt\$15\$8\$3\$/);
+  assert.equal(await verifyPassword("a long sentence i remember", h), true);
+  assert.equal(await verifyPassword("a long sentence i rememberX", h), false);
+  assert.equal(needsRehash(h), false);
+  assert.equal(needsRehash("scrypt$14$8$1$abc$def"), true);
+  assert.match(passwordProblem("short"), /at least 8/);
+  assert.match(passwordProblem("password123"), /too easy/);
+  assert.match(passwordProblem("aaaaaaaaaa"), /too easy/);
+  assert.match(passwordProblem("chiomaokafor!!", { email: "chiomaokafor@gmail.com" }), /email/);
+  assert.equal(passwordProblem("mama put sells the best rice"), null);
+});
+
+test("email + password: sign up, log in, wrong details, one account per email", async (t) => {
+  if (!(await ready(t))) return;
+  const { call } = await setup(t);
+  const weak = await call("POST", "/auth/signup", { email: EMAILS[0], password: "12345678" });
+  assert.equal(weak.status, 400);
+  assert.match(weak.body.message, /too easy/);
+
+  const made = await call("POST", "/auth/signup", { email: `  ${EMAILS[0].toUpperCase()} `, password: "plantain and egg sauce", name: "Ada" });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.deepEqual([made.body.user.email, made.body.user.phone, made.body.user.hasPassword, made.body.user.emailVerified], [EMAILS[0], null, true, false]);
+  assert.ok(!("passwordHash" in made.body.user));
+  assert.equal((await call("POST", "/auth/signup", { email: EMAILS[0], password: "another good password" })).status, 409);
+
+  const ok = await call("POST", "/auth/password/login", { email: EMAILS[0].toUpperCase(), password: "plantain and egg sauce" });
+  assert.equal(ok.status, 200);
+  assert.ok(ok.body.accessToken);
+  const wrong = await call("POST", "/auth/password/login", { email: EMAILS[0], password: "plantain and egg saucE" });
+  const nobody = await call("POST", "/auth/password/login", { email: "zz-nobody@example.com", password: "plantain and egg sauce" });
+  assert.deepEqual([wrong.status, nobody.status], [401, 401]);
+  assert.equal(wrong.body.message, nobody.body.message, "same answer: doesn't reveal who has an account");
+  const bad = await call("POST", "/auth/password/login", { email: "not-an-email", password: "x" });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.message, /valid email/);
+
+  // The database refuses an account with no way to log in, and un-normalised emails.
+  await assert.rejects(prisma.user.create({ data: { name: "Nobody" } }));
+  await assert.rejects(prisma.user.create({ data: { email: "Zz-Auth-C@Example.com" } }));
+});
+
+test("Google: new account, and taking over an unconfirmed email signed up by someone else", async (t) => {
+  if (!(await ready(t))) return;
+  const { call } = await setup(t);
+  google.verify = async (credential) => {
+    const [sub, email, verified] = credential.split("|");
+    return { sub, email, emailVerified: verified === "yes", name: "Google Person" };
+  };
+  const cred = (sub, email, verified = "yes") => `${sub}|${email}|${verified}`.padEnd(24, ".");
+
+  // Someone signs up with B's email first and sets a password B doesn't know.
+  const squat = await call("POST", "/auth/signup", { email: EMAILS[1], password: "the squatters password" });
+  const squatToken = squat.body.accessToken;
+  const g = await call("POST", "/auth/google", { credential: cred("zz-google-b", EMAILS[1]) });
+  assert.equal(g.status, 200, JSON.stringify(g.body));
+  assert.deepEqual([g.body.user.id, g.body.user.google, g.body.user.emailVerified, g.body.user.hasPassword, g.body.passwordRemoved], [squat.body.user.id, true, true, false, true]);
+  assert.equal((await call("POST", "/auth/password/login", { email: EMAILS[1], password: "the squatters password" })).status, 401, "old password gone");
+  assert.equal((await call("GET", "/auth/me", null, squatToken)).status, 401, "old sessions ended");
+  // Next time, found by Google's id.
+  assert.equal((await call("POST", "/auth/google", { credential: cred("zz-google-b", EMAILS[1]) })).body.user.id, squat.body.user.id);
+
+  // A new person: account made, email confirmed, name from Google.
+  const fresh = await call("POST", "/auth/google", { credential: cred("zz-google-c", EMAILS[2]) });
+  assert.deepEqual([fresh.body.user.email, fresh.body.user.emailVerified, fresh.body.user.name, fresh.body.user.phone], [EMAILS[2], true, "Google Person", null]);
+  // Google says the email isn't confirmed: refused.
+  assert.equal((await call("POST", "/auth/google", { credential: cred("zz-google-x", "zz-x@example.com", "no") })).status, 400);
+  // Can't connect a Google account that another Afia account uses.
+  assert.equal((await call("POST", "/auth/me/google", { credential: cred("zz-google-b", EMAILS[1]) }, fresh.body.accessToken)).status, 409);
+  // Can't disconnect Google when it's the only way in.
+  assert.equal((await call("DELETE", "/auth/me/google", null, fresh.body.accessToken)).status, 400);
+});
+
+test("email codes, password reset, adding a phone, and no-phone accounts own no orders", async (t) => {
+  if (!(await ready(t))) return;
+  const { call } = await setup(t);
+  assert.equal((await call("GET", "/auth/options")).body.emailCodes, true, "console mail in development");
+
+  // Log in with an emailed code: makes the account, confirmed.
+  assert.equal((await call("POST", "/auth/email/code", { email: EMAILS[0] })).status, 200);
+  assert.equal((await call("POST", "/auth/email/verify", { email: EMAILS[0], code: "000000" })).status, 400);
+  const code = await knownEmailCode(EMAILS[0], "LOGIN");
+  const s = await call("POST", "/auth/email/verify", { email: EMAILS[0], code });
+  assert.equal(s.status, 200, JSON.stringify(s.body));
+  assert.deepEqual([s.body.user.emailVerified, s.body.user.hasPassword], [true, false]);
+  assert.equal((await call("POST", "/auth/email/verify", { email: EMAILS[0], code })).status, 400, "a code works once");
+  const token = s.body.accessToken;
+
+  // Set a password, then reset it with an emailed code (other sessions end).
+  assert.equal((await call("POST", "/auth/me/email-login", { email: EMAILS[0], password: "first good password" }, token)).status, 200);
+  assert.equal((await call("PUT", "/auth/me/password", { currentPassword: "not it", password: "second good password" }, token)).status, 400);
+  const forgot = await call("POST", "/auth/password/forgot", { email: "zz-nobody@example.com" });
+  assert.equal(forgot.status, 200, "same answer for unknown emails");
+  await call("POST", "/auth/password/forgot", { email: EMAILS[0] });
+  const reset = await call("POST", "/auth/password/reset", { email: EMAILS[0], code: await knownEmailCode(EMAILS[0], "RESET_PASSWORD"), password: "brand new password" });
+  assert.equal(reset.status, 200, JSON.stringify(reset.body));
+  assert.equal((await call("GET", "/auth/me", null, token)).status, 401, "old session ended");
+  const t2 = reset.body.accessToken;
+  assert.equal((await call("POST", "/auth/password/login", { email: EMAILS[0], password: "brand new password" })).status, 200);
+
+  // No phone: owns no orders, even walk-in sales that have no phone.
+  const owner = await prisma.user.create({ data: { phone: PHONES[1], name: "Shop owner" } });
+  const shop = (await call("POST", "/shops", { name: "Zz Auth Shop", phone: "08000099962", type: "ONLINE" }, signAccessToken(owner))).body.shop;
+  const walkIn = await prisma.invoice.create({ data: { shopId: shop.id, number: 1, subtotalKobo: 1000, totalKobo: 1000, paidKobo: 1000, status: "PAID", paidAt: new Date(), publicToken: crypto.randomBytes(16).toString("hex"), createdById: owner.id } });
+  const orders = (await call("GET", "/me/orders", null, t2)).body;
+  assert.deepEqual([orders.orders.length, orders.needsPhone], [0, true]);
+  assert.equal((await call("POST", "/me/reviews", { token: walkIn.publicToken, rating: 5 }, t2)).status, 404);
+  assert.equal((await call("POST", "/me/disputes", { token: walkIn.publicToken, reason: "OTHER", message: "Never came at all" }, t2)).status, 404);
+
+  // Add a phone with an SMS code. Someone else's number is refused.
+  assert.equal((await call("POST", "/auth/me/phone/code", { phone: "08000099962" }, t2)).status, 409);
+  assert.equal((await call("POST", "/auth/me/phone/code", { phone: "08000099961" }, t2)).status, 200);
+  await prisma.otpCode.updateMany({ where: { phone: PHONES[0], consumedAt: null }, data: { codeHash: hashCode(PHONES[0], "654321") } });
+  const withPhone = await call("POST", "/auth/me/phone", { phone: "08000099961", code: "654321" }, t2);
+  assert.equal(withPhone.body.user.phone, PHONES[0]);
+  // Now the same person logs in by phone too and lands on the same account.
+  await prisma.otpCode.create({ data: { phone: PHONES[0], codeHash: hashCode(PHONES[0], "111111"), expiresAt: new Date(Date.now() + 60_000) } });
+  const byPhone = await call("POST", "/auth/otp/verify", { phone: "08000099961", code: "111111" });
+  assert.equal(byPhone.body.user.email, EMAILS[0]);
+});
