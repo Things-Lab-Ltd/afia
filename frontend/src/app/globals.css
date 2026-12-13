@@ -100,7 +100,7 @@ body {
 }
 
 /* Bottom padding that also clears the iPhone home bar. pb-safe-4 = 1rem, or the home bar's height
-   if that's bigger; never less. Use it instead of pb-*/py-*/p-* bottom padding (it replaces it). */
+   if that's bigger; never less. Use it instead of other bottom padding classes (it replaces them). */
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }

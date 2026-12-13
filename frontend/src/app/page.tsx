@@ -11,14 +11,18 @@ import { BRAND, TAGLINE } from "@/lib/brand";
 
 export const metadata: Metadata = { title: { absolute: `${BRAND} — ${TAGLINE}` } };
 
-// Category tiles. If the API is down the page still renders, just without them.
+// Category tiles, cached so the page can be prerendered. If the API is down or unreachable (e.g.
+// during a build on the host), the page still renders without them, and tries again in minutes.
 async function getCategories(): Promise<Category[]> {
+  "use cache";
   try {
-    const res = await fetch(`${API_URL}/api/categories`, { next: { revalidate: 3600 } });
-    if (!res.ok) return [];
+    const res = await fetch(`${process.env.INTERNAL_API_URL || API_URL}/api/categories`, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`categories ${res.status}`);
     const data: { categories: Category[] } = await res.json();
+    cacheLife("hours");
     return data.categories;
   } catch {
+    cacheLife("minutes");
     return [];
   }
 }
