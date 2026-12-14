@@ -15,7 +15,8 @@
     "db:reset": "bash scripts/dev-db.sh reset",
     "db:seed:demo": "node prisma/seed-demo.js",
     "setup": "npm run db:start && prisma migrate deploy && npm run db:seed && npm run db:seed:demo",
-    "admin:grant": "node scripts/make-admin.js"
+    "admin:grant": "node scripts/make-admin.js",
+    "db:categories-sql": "node scripts/categories-sql.js"
   },
   "license": "UNLICENSED",
   "type": "commonjs",
