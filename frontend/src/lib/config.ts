@@ -1,4 +1,7 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+// For server-side reads only (link previews, the home page): the API directly, not through the web
+// app's own /api forwarding. Private settings are empty in the browser, so don't use this there.
+export const SERVER_API_URL = process.env.INTERNAL_API_URL || process.env.API_PROXY_TARGET || API_URL;
 
 // Storefronts live at <subdomain>.<ROOT_DOMAIN>. In dev, name.localhost:3000 works in every browser.
 export const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";

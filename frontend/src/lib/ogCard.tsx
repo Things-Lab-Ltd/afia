@@ -12,7 +12,7 @@ export const OG_SIZE = { width: 1200, height: 630 };
 
 // Photos are fetched here (not by the renderer) and only from where Afia stores uploads, with a time
 // and size limit, so a stored URL can't make this server fetch anything else.
-const API = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const API = process.env.INTERNAL_API_URL || process.env.API_PROXY_TARGET || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const PUBLIC_API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const MAX_BYTES = 4 * 1024 * 1024;
 const trusted = (url: string) => {

@@ -7,7 +7,7 @@ import { priceLabel } from "./productPrice";
 import type { PublicProduct, PublicShop } from "./types";
 
 // Inside the server network in production (e.g. http://api:4000); the public URL otherwise.
-const API = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const API = process.env.INTERNAL_API_URL || process.env.API_PROXY_TARGET || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 const getJson = async <T,>(path: string): Promise<T | null> => {
   try {

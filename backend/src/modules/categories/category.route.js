@@ -15,7 +15,9 @@ router.get("/", async (req, res) => {
       children: { orderBy: { name: "asc" }, select: { id: true, name: true, slug: true } },
     },
   });
-  res.set("Cache-Control", "public, max-age=3600");
+  // Short, and never for an empty list: browsers that loaded it before categories were added would
+  // otherwise keep showing none.
+  res.set("Cache-Control", categories.length ? "public, max-age=300" : "no-store");
   res.json({ categories });
 });
 

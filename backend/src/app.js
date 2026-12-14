@@ -23,7 +23,11 @@ BigInt.prototype.toJSON = function toJSON() {
 
 const app = express();
 
-app.set("trust proxy", 1);
+// How many proxies sit in front of the API, so req.ip (used by rate limits) is the visitor's address.
+// 1 = the host's own load balancer. 2 when the web app forwards /api to us (API_PROXY_TARGET on Vercel).
+// Too low and every visitor shares the proxy's address (and its rate limits); too high and visitors
+// can fake their address.
+app.set("trust proxy", Math.max(0, Number(process.env.TRUST_PROXY ?? 1)));
 app.disable("x-powered-by");
 // Standard security headers. Uploaded images are loaded by the web app on another origin.
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cacheLife } from "next/cache";
 import { ArrowRight, BadgeCheck, CheckCircle2, MapPin, Navigation, Package, Phone, ReceiptText, Search, ShieldCheck, Store, TrendingUp } from "lucide-react";
-import { API_URL } from "@/lib/config";
+import { SERVER_API_URL } from "@/lib/config";
 import { CategoryIcon, SHORT_NAMES } from "@/lib/categoryIcons";
 import type { Category } from "@/lib/types";
 import Logo from "@/components/brand/Logo";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: { absolute: `${BRAND} — ${TAGLINE}`
 async function getCategories(): Promise<Category[]> {
   "use cache";
   try {
-    const res = await fetch(`${process.env.INTERNAL_API_URL || API_URL}/api/categories`, { signal: AbortSignal.timeout(5000) });
+    const res = await fetch(`${SERVER_API_URL}/api/categories`, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error(`categories ${res.status}`);
     const data: { categories: Category[] } = await res.json();
     cacheLife("hours");
