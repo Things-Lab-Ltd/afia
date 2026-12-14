@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { api } from "@/lib/api";
-import { ROOT_DOMAIN } from "@/lib/config";
+import { ROOT_DOMAIN, STORE_SUBDOMAINS, storeLinkText } from "@/lib/config";
 import { Field } from "@/components/ui/Field";
 import { cn } from "@/components/ui/cn";
 
@@ -66,7 +66,7 @@ export default function UsernameField({
   const shown = error ?? problem ?? (status && !status.available ? status.reason : null);
 
   return (
-    <Field label="Shop username" htmlFor="username" error={shown} hint="Your store link. Letters, numbers and hyphens.">
+    <Field label="Shop username" htmlFor="username" error={shown} hint={STORE_SUBDOMAINS ? "Your store link. Letters, numbers and hyphens." : `Your store link: ${storeLinkText(value || "username")}. Letters, numbers and hyphens.`}>
       <div
         className={cn(
           "flex h-12 items-center rounded-2xl bg-white pr-3 ring-1 ring-stone-200 focus-within:ring-2 focus-within:ring-brand-500",
@@ -85,7 +85,7 @@ export default function UsernameField({
           placeholder="adafabrics"
           className="h-full min-w-0 flex-1 rounded-2xl bg-transparent pl-4 text-[15px] font-semibold focus:outline-none"
         />
-        <span className="shrink-0 text-[15px] text-stone-400">.{ROOT_DOMAIN}</span>
+        {STORE_SUBDOMAINS && <span className="shrink-0 text-[15px] text-stone-400">.{ROOT_DOMAIN}</span>}
         <span className="ml-2 flex size-5 shrink-0 items-center justify-center">
           {checking ? (
             <Loader2 className="size-4 animate-spin text-stone-400" />

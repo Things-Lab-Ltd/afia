@@ -4,9 +4,17 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000
 export const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";
 const STORE_PROTOCOL = ROOT_DOMAIN.startsWith("localhost") ? "http" : "https";
 
+// Store links as <username>.<root domain> (needs our own domain with wildcard DNS), or, when
+// NEXT_PUBLIC_STORE_SUBDOMAINS=false (e.g. on a free *.vercel.app address), <root domain>/store/<username>.
+// Must match the backend's STORE_SUBDOMAINS.
+export const STORE_SUBDOMAINS = process.env.NEXT_PUBLIC_STORE_SUBDOMAINS !== "false";
+
+// A username's store link without "https://", for showing: "adafabrics.afia.ng" or "afia.vercel.app/store/adafabrics".
+export const storeLinkText = (username: string) => (STORE_SUBDOMAINS ? `${username}.${ROOT_DOMAIN}` : `${ROOT_DOMAIN}/store/${username}`);
+
 // The link a seller shares. Falls back to the path link until they have a store name.
 export const storeUrl = (shop: { slug: string; subdomain?: string | null }) =>
-  shop.subdomain ? `${STORE_PROTOCOL}://${shop.subdomain}.${ROOT_DOMAIN}` : `${STORE_PROTOCOL}://${ROOT_DOMAIN}/s/${shop.slug}`;
+  shop.subdomain ? `${STORE_PROTOCOL}://${storeLinkText(shop.subdomain)}` : `${STORE_PROTOCOL}://${ROOT_DOMAIN}/s/${shop.slug}`;
 export const mainUrl = (path = "/") => `${STORE_PROTOCOL}://${ROOT_DOMAIN}${path}`;
 
 // Where to go after signing in: a path on this site, or a page on Afia or a store subdomain.

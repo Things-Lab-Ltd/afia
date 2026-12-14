@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // Maps <name>.<root domain> to that seller's storefront. Kept self-contained (no shared modules), as
 // the Next docs advise for proxy code.
 const ROOT = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000").toLowerCase();
+// Off on an address without wildcard subdomains (stores are then at /store/<name>; nothing to map).
+const SUBDOMAINS = process.env.NEXT_PUBLIC_STORE_SUBDOMAINS !== "false";
 const NAME = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
 // Seller and account screens belong on the main domain only.
 const MAIN_ONLY = ["/dashboard", "/admin", "/login", "/shop-phone", "/explore", "/account", "/pay", "/r", "/agent", "/join"];
@@ -21,6 +23,7 @@ const toMain = (request: NextRequest) => {
 };
 
 export function proxy(request: NextRequest) {
+  if (!SUBDOMAINS) return NextResponse.next();
   const host = (request.headers.get("host") || "").toLowerCase();
   if (!host.endsWith(`.${ROOT}`)) return NextResponse.next();
   const sub = host.slice(0, -(ROOT.length + 1));

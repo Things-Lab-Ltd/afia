@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, TriangleAlert } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
-import { ROOT_DOMAIN } from "@/lib/config";
+import { storeLinkText } from "@/lib/config";
 import { formatDate } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import { Button } from "@/components/ui/Button";
@@ -43,7 +43,7 @@ export default function StoreLinkEditor({ open, onClose }: { open: boolean; onCl
     try {
       await api(shopPath("/subdomain"), { method: "PUT", auth: true, body: { name } });
       await refresh();
-      toast(`Username changed. Your store link is now ${name}.${ROOT_DOMAIN}`);
+      toast(`Username changed. Your store link is now ${storeLinkText(name)}`);
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -67,7 +67,7 @@ export default function StoreLinkEditor({ open, onClose }: { open: boolean; onCl
       }
     >
       <p className="text-sm text-stone-600">
-        Now: <span className="font-semibold text-ink">{current}.{ROOT_DOMAIN}</span>
+        Now: <span className="font-semibold text-ink">{storeLinkText(current)}</span>
       </p>
 
       {locked ? (
@@ -101,7 +101,7 @@ export default function StoreLinkEditor({ open, onClose }: { open: boolean; onCl
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>
-                <span className="font-semibold">{current}.{ROOT_DOMAIN}</span> will no longer open your store, straight away. Buyers who use it will see
+                <span className="font-semibold">{storeLinkText(current)}</span> will no longer open your store, straight away. Buyers who use it will see
                 &ldquo;store not found&rdquo;.
               </li>
               <li>Update it everywhere you shared it: WhatsApp status, Instagram bio, flyers and stickers.</li>
