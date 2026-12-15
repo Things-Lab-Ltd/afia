@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
-import { mainUrl } from "@/lib/config";
+import NotFoundView from "@/components/brand/NotFoundView";
 import PageLoading from "@/components/PageLoading";
 import PublicShopPage from "@/app/s/[slug]/PublicShopPage";
 
@@ -45,13 +44,10 @@ export default function Storefront() {
   }
   if (!state.found) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
-        <h1 className="text-2xl font-bold">Store not found</h1>
-        <p className="max-w-sm text-stone-600">No store uses this link. The shop may have changed its username: ask them for their new link, or search for them on Afia.</p>
-        <Link href={mainUrl("/explore")} className="font-semibold text-brand-700">
-          Search shops on Afia
-        </Link>
-      </div>
+      <NotFoundView
+        title="Store not found"
+        message="No store uses this link. The shop may have changed its username: ask them for their new link, or search for them on Afia."
+      />
     );
   }
   return <PublicShopPage slug={state.found.slug} />;
