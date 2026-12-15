@@ -9,8 +9,9 @@ const provider = () => {
 
 const mailAvailable = () => provider() !== null;
 
-// replyTo: where answers go (MAIL_FROM is often a no-reply address).
-const sendMail = async ({ to, subject, text, replyTo }) => {
+// text is always sent; html (optional) is the designed version. replyTo: where answers go (MAIL_FROM
+// is often a no-reply address).
+const sendMail = async ({ to, subject, text, html, replyTo }) => {
   const via = provider();
   if (!via) throw new Error("Email isn't set up (MAIL_PROVIDER)");
 
@@ -22,7 +23,7 @@ const sendMail = async ({ to, subject, text, replyTo }) => {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.MAIL_FROM, to: [to], subject, text, ...(replyTo && { reply_to: replyTo }) }),
+    body: JSON.stringify({ from: process.env.MAIL_FROM, to: [to], subject, text, ...(html && { html }), ...(replyTo && { reply_to: replyTo }) }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Resend send failed (${res.status}): ${await res.text()}`);

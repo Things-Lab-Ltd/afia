@@ -4,16 +4,52 @@ const AppError = require("../../utils/AppError");
 const { OTP } = require("../../config/constants");
 const { generateCode, codesMatch } = require("./otp.service");
 const { mailAvailable, sendMail } = require("./mail.service");
+const { renderEmail } = require("../../services/emailTemplate");
 
 // Codes sent by email: same rules as SMS codes (6 digits, 5 minutes, 5 tries, 5 sends an hour).
 // The purpose is part of the hash, so a login code can't be used to reset a password.
 const hashEmailCode = (email, purpose, code) => crypto.createHmac("sha256", process.env.OTP_SECRET).update(`email:${purpose}:${email}:${code}`).digest("hex");
 
 const MESSAGES = {
-  LOGIN: { subject: "Your Afia login code", line: "Use this code to log in to Afia" },
-  VERIFY: { subject: "Confirm your email for Afia", line: "Use this code to confirm your email on Afia" },
-  RESET_PASSWORD: { subject: "Reset your Afia password", line: "Use this code to set a new Afia password" },
-  SIGNUP: { subject: "Confirm your email for Afia", line: "Use this code to confirm your email and open your Afia account" },
+  LOGIN: {
+    subject: "Your Afia login code",
+    line: "Use this code to log in to Afia",
+    heading: "Here's your login code",
+    intro: "Enter this code on Afia to log in.",
+  },
+  VERIFY: {
+    subject: "Confirm your email for Afia",
+    line: "Use this code to confirm your email on Afia",
+    heading: "Confirm your email",
+    intro: "Enter this code on Afia to confirm this is your email.",
+  },
+  RESET_PASSWORD: {
+    subject: "Reset your Afia password",
+    line: "Use this code to set a new Afia password",
+    heading: "Reset your password",
+    intro: "Enter this code on Afia, then choose your new password.",
+  },
+  SIGNUP: {
+    subject: "Confirm your email for Afia",
+    line: "Use this code to confirm your email and open your Afia account",
+    heading: "Welcome to Afia!",
+    intro: "You're one step away. Enter this code to confirm your email and open your account.",
+  },
+};
+
+const codeEmail = (purpose, code) => {
+  const m = MESSAGES[purpose];
+  const expiry = `It expires in ${OTP.ttlMinutes} minutes, and works once.`;
+  const ignore = "If you didn't ask for it, you can ignore this email: nothing changes without the code. Never share it with anyone, including people who say they're from Afia.";
+  return renderEmail({
+    preheader: `Your code is ${code}. ${expiry}`,
+    heading: m.heading,
+    paragraphs: [m.intro],
+    code,
+    after: [expiry, ignore],
+    reason: "You got this email because someone entered this address on Afia.",
+    text: `${m.line}: ${code}\n\n${expiry} If you didn't ask for it, you can ignore this email.`,
+  });
 };
 
 const requireMail = () => {
@@ -37,8 +73,7 @@ const requestEmailCode = async (email, purpose, pending) => {
       ...(pending && { pendingPasswordHash: pending.passwordHash, pendingName: pending.name ?? null }),
     },
   });
-  const { subject, line } = MESSAGES[purpose];
-  await sendMail({ to: email, subject, text: `${line}: ${code}\n\nIt expires in ${OTP.ttlMinutes} minutes. If you didn't ask for it, you can ignore this email.` });
+  await sendMail({ to: email, subject: MESSAGES[purpose].subject, ...codeEmail(purpose, code) });
 };
 
 // Checks the latest unused code for this email and purpose, and uses it up. Throws if wrong.
@@ -58,4 +93,4 @@ const verifyEmailCode = async (email, purpose, code) => {
   return row;
 };
 
-module.exports = { requestEmailCode, verifyEmailCode, hashEmailCode };
+module.exports = { requestEmailCode, verifyEmailCode, hashEmailCode, codeEmail };
