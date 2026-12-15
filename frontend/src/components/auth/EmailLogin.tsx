@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -11,10 +11,12 @@ import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 
-type Mode = "login" | "signup" | "forgot" | "reset" | "code" | "codeEnter";
+type Mode = "login" | "signup" | "confirm" | "forgot" | "reset" | "code" | "codeEnter";
 
-// Email on the login page: log in with a password, make an account, reset a forgotten password,
-// or (once email sending is set up) get a code by email instead.
+const RESEND_AFTER = 30;
+
+// Email on the login page: log in with a password, make an account (opened only once the code we
+// email is entered), reset a forgotten password, or get a code by email instead.
 export default function EmailLogin({ emailCodes, finish }: { emailCodes: boolean; finish: (pending: Promise<Session>) => Promise<void> }) {
   const { signIn } = useAuth();
   const toast = useToast();
@@ -26,6 +28,14 @@ export default function EmailLogin({ emailCodes, finish }: { emailCodes: boolean
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  // Seconds until another sign-up code can be asked for.
+  const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
 
   const go = (next: Mode) => {
     setMode(next);
@@ -56,6 +66,40 @@ export default function EmailLogin({ emailCodes, finish }: { emailCodes: boolean
 
   // finish() shows its own toast on failure.
   const login = (path: string, body: unknown) => run(() => finish(signIn(path, body)));
+
+  // The code that opens a new account (or one whose email was never confirmed) is on its way.
+  const toConfirm = (message: string) => {
+    toast(message);
+    go("confirm");
+    setWait(RESEND_AFTER);
+  };
+
+  const passwordLogin = () =>
+    run(async () => {
+      const pending = signIn("/api/auth/password/login", { email, password });
+      try {
+        await pending;
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "EMAIL_UNVERIFIED") return toConfirm(err.message);
+      }
+      await finish(pending);
+    });
+
+  const signup = () =>
+    run(async () => {
+      await api("/api/auth/signup", { method: "POST", body: { email, password, ...(name.trim() && { name: name.trim() }) } });
+      toConfirm("We sent a 6-digit code to your email.");
+    });
+
+  const resendSignup = () =>
+    run(async () => {
+      await api("/api/auth/signup/resend", { method: "POST", body: { email } });
+      toast("New code sent. Check your email.");
+      setCode("");
+      setWait(RESEND_AFTER);
+    });
+
+  const confirmSignup = (c: string) => login("/api/auth/signup/verify", { email, code: c });
   const send = (path: string, then: Mode, message: string) =>
     run(async () => {
       await api(path, { method: "POST", body: { email } });
@@ -82,7 +126,7 @@ export default function EmailLogin({ emailCodes, finish }: { emailCodes: boolean
 
   if (mode === "login")
     return (
-      <form className="mt-5 space-y-4" onSubmit={(e) => (e.preventDefault(), login("/api/auth/password/login", { email, password }))}>
+      <form className="mt-5 space-y-4" onSubmit={(e) => (e.preventDefault(), passwordLogin())}>
         {emailBox}
         <Field label="Password" htmlFor="password" error={fields.password}>
           <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="current-password" invalid={Boolean(fields.password)} />
@@ -103,7 +147,7 @@ export default function EmailLogin({ emailCodes, finish }: { emailCodes: boolean
 
   if (mode === "signup")
     return (
-      <form className="mt-5 space-y-4" onSubmit={(e) => (e.preventDefault(), login("/api/auth/signup", { email, password, ...(name.trim() && { name: name.trim() }) }))}>
+      <form className="mt-5 space-y-4" onSubmit={(e) => (e.preventDefault(), signup())}>
         <Field label="Your name" htmlFor="name" optional>
           <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
         </Field>
@@ -117,6 +161,34 @@ export default function EmailLogin({ emailCodes, finish }: { emailCodes: boolean
         </Button>
         <p className="text-center text-sm text-stone-600">Already have an account? {link("Log in", "login")}</p>
       </form>
+    );
+
+  if (mode === "confirm")
+    return (
+      <div className="mt-5 space-y-4">
+        {back("signup", "Use another email")}
+        <div>
+          <h2 className="font-display text-lg font-bold">Check your email</h2>
+          <p className="mt-1 text-stone-600">
+            Enter the 6-digit code we sent to <span className="break-all font-semibold text-ink">{email}</span> to open your account. Can&apos;t see it? Look in your spam folder.
+          </p>
+        </div>
+        <OtpInput value={code} onChange={setCode} onComplete={confirmSignup} disabled={busy} />
+        {problem}
+        <Button size="lg" className="w-full" loading={busy} disabled={code.length !== 6} onClick={() => confirmSignup(code)}>
+          Confirm and continue
+        </Button>
+        <p className="text-center text-sm text-stone-600">
+          Didn&apos;t get it?{" "}
+          {wait > 0 ? (
+            <span>Send a new code in {wait}s</span>
+          ) : (
+            <button type="button" onClick={resendSignup} disabled={busy} className="font-semibold text-brand-700 disabled:opacity-50">
+              Send a new code
+            </button>
+          )}
+        </p>
+      </div>
     );
 
   if (mode === "forgot")

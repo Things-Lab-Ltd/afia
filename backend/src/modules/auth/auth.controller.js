@@ -94,10 +94,16 @@ const self = (fn, { withSession = false } = {}) => async (req, res) => {
 
 const accountHandlers = {
   options: (req, res) => res.json(account.options()),
+  // No session yet: the account opens once the emailed code is entered (verifySignup).
   signup: async (req, res) => {
-    const { user } = await account.signup(req.body, req.ip);
-    res.status(201).json(issueSession(res, user));
+    await account.signup(req.body, req.ip);
+    res.status(202).json({ pending: true, message: "We sent a 6-digit code to your email." });
   },
+  resendSignupCode: async (req, res) => {
+    await account.resendSignupCode(req.body.email, req.ip);
+    res.json({ message: "If you started signing up with that email, we sent it a new code." });
+  },
+  verifySignup: login(account.verifySignup),
   passwordLogin: login(account.passwordLogin),
   codeLogin: login(account.codeLogin),
   resetPassword: login(account.resetPassword),

@@ -68,23 +68,87 @@ const provenEmailAccount = async (email, extra = {}) => {
 
 // ---- Email + password ----
 
+const DAY = 24 * 60 * MINUTE;
+const MAIL_OFF_SIGNUP = "Signing up with email isn't available yet. Use your phone number or Google instead.";
+
+// A sign-up waits in its emailed code until the code is entered. Keeps only the newest pending copy
+// per email, and clears any left more than a day ago (the sign-up has to start again after that).
+const tidyPendingSignups = async (email) => {
+  const newest = await prisma.emailCode.findFirst({ where: { email, purpose: "SIGNUP" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  const clear = { pendingPasswordHash: null, pendingName: null };
+  if (newest) await prisma.emailCode.updateMany({ where: { email, purpose: "SIGNUP", pendingPasswordHash: { not: null }, createdAt: { lt: newest.createdAt } }, data: clear });
+  prisma.emailCode.updateMany({ where: { purpose: "SIGNUP", pendingPasswordHash: { not: null }, createdAt: { lt: new Date(Date.now() - DAY) } }, data: clear }).catch(() => {});
+};
+
+const sendSignupCode = async (email, pending) => {
+  await requestEmailCode(email, "SIGNUP", pending);
+  await tidyPendingSignups(email);
+};
+
+// Nothing is made until the emailed code is entered (verifySignup), so a typed email proves nothing.
+// An email whose account was never confirmed can be signed up again: the person who enters the code
+// is its owner (see openSignupAccount).
 const signup = async ({ email, password, name }, ip) => {
   await limit(`signup:ip:${ip}`, 10, 60 * MINUTE, "Too many accounts made from here. Try again in an hour.");
+  if (!mailAvailable()) throw new AppError(503, MAIL_OFF_SIGNUP, undefined, "MAIL_OFF");
   checkPassword(password, email);
-  if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) {
-    throw new AppError(409, "There's already an account with this email. Log in instead.", undefined, "EMAIL_TAKEN");
+  const existing = await prisma.user.findUnique({ where: { email }, select: { emailVerifiedAt: true } });
+  if (existing?.emailVerifiedAt) throw new AppError(409, "There's already an account with this email. Log in instead.", undefined, "EMAIL_TAKEN");
+  await sendSignupCode(email, { passwordHash: await hashPassword(password), name: name || null });
+};
+
+// Always answers the same way, so it can't be used to find out who is signing up.
+const resendSignupCode = async (email, ip) => {
+  await limit(`signup:ip:${ip}`, 10, 60 * MINUTE, "Too many codes requested from here. Try again in an hour.");
+  if (!mailAvailable()) throw new AppError(503, MAIL_OFF_SIGNUP, undefined, "MAIL_OFF");
+  const last = await prisma.emailCode.findFirst({
+    where: { email, purpose: "SIGNUP", consumedAt: null, pendingPasswordHash: { not: null }, createdAt: { gte: new Date(Date.now() - DAY) } },
+    orderBy: { createdAt: "desc" },
+  });
+  if (last) await sendSignupCode(email, { passwordHash: last.pendingPasswordHash, name: last.pendingName });
+};
+
+// The code proved the email. Makes the account, or confirms the one already using this email:
+// - same password (someone who signed up before codes were required): confirmed as it is;
+// - an account only this email can open (never confirmed, no phone or Google): taken over, with the
+//   new password, and its other sessions end (stops "sign up with someone's email first");
+// - an account someone opens by phone or Google that merely listed this email, unconfirmed: it keeps
+//   its owner and loses the email, and the new person gets an account of their own.
+const openSignupAccount = async (email, pending) => {
+  const fresh = { email, emailVerifiedAt: new Date(), passwordHash: pending.passwordHash, name: pending.name };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const existing = await prisma.user.findUnique({ where: { email } });
+      if (!existing) return await prisma.user.create({ data: fresh });
+      const samePassword = existing.passwordHash === pending.passwordHash;
+      if (!existing.emailVerifiedAt && !samePassword && (existing.phone || existing.googleId)) {
+        return await prisma.$transaction(async (tx) => {
+          await tx.user.update({ where: { id: existing.id }, data: { email: null, emailVerifiedAt: null, passwordHash: null } });
+          return tx.user.create({ data: fresh });
+        });
+      }
+      return await prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          emailVerifiedAt: existing.emailVerifiedAt ?? new Date(),
+          passwordHash: pending.passwordHash,
+          name: existing.name ?? pending.name,
+          ...(existing.passwordHash && !samePassword && { tokenVersion: { increment: 1 } }),
+        },
+      });
+    } catch (err) {
+      // Two confirmations for the same new email at once: the second finds the first's account.
+      if (!isUniqueClash(err) || attempt) throw err;
+    }
   }
-  const passwordHash = await hashPassword(password);
-  let user;
-  try {
-    user = await prisma.user.create({ data: { email, passwordHash, name: name || null } });
-  } catch (err) {
-    if (isUniqueClash(err)) throw new AppError(409, "There's already an account with this email. Log in instead.", undefined, "EMAIL_TAKEN");
-    throw err;
-  }
-  // Once email is set up, ask them to confirm it (not required to use the app).
-  if (mailAvailable()) requestEmailCode(email, "VERIFY").catch((err) => console.error("verify email send failed", err.message));
-  return { user };
+};
+
+const verifySignup = async ({ email, code }) => {
+  const row = await verifyEmailCode(email, "SIGNUP", code);
+  if (!row.pendingPasswordHash) throw new AppError(400, "That sign-up has expired. Please sign up again.");
+  await prisma.emailCode.updateMany({ where: { email, purpose: "SIGNUP", pendingPasswordHash: { not: null } }, data: { pendingPasswordHash: null, pendingName: null } });
+  const user = await openSignupAccount(email, { passwordHash: row.pendingPasswordHash, name: row.pendingName });
+  return { user: await afterLogin(user) };
 };
 
 const passwordLogin = async ({ email, password }, ip) => {
@@ -96,6 +160,12 @@ const passwordLogin = async ({ email, password }, ip) => {
     throw new AppError(401, WRONG_LOGIN);
   }
   if (!(await verifyPassword(password, user.passwordHash))) throw new AppError(401, WRONG_LOGIN);
+  // Right password, email never confirmed: no way in until the emailed code is entered.
+  if (!user.emailVerifiedAt) {
+    if (!mailAvailable()) throw new AppError(503, "Your email isn't confirmed, and email isn't available yet. Log in with your phone number or Google instead.", undefined, "MAIL_OFF");
+    await sendSignupCode(email, { passwordHash: user.passwordHash, name: user.name });
+    throw new AppError(403, `Confirm your email first. We sent a 6-digit code to ${email}.`, undefined, "EMAIL_UNVERIFIED");
+  }
   if (needsRehash(user.passwordHash)) await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password) } });
   return { user: await afterLogin(user) };
 };
@@ -263,6 +333,8 @@ module.exports = {
   publicUser,
   options,
   signup,
+  resendSignupCode,
+  verifySignup,
   passwordLogin,
   sendLoginCode,
   codeLogin,

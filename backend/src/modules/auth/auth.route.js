@@ -12,6 +12,8 @@ router.post("/otp/verify", validateRequest(verifyOtpSchema), controller.verifyCo
 // Which ways to log in are switched on (Google needs GOOGLE_CLIENT_ID; email codes need email set up).
 router.get("/options", controller.options);
 router.post("/signup", validateRequest(schemas.signupSchema), controller.signup);
+router.post("/signup/resend", validateRequest(schemas.emailOnlySchema), controller.resendSignupCode);
+router.post("/signup/verify", validateRequest(schemas.emailCodeLoginSchema), controller.verifySignup);
 router.post("/password/login", validateRequest(schemas.passwordLoginSchema), controller.passwordLogin);
 router.post("/password/forgot", validateRequest(schemas.emailOnlySchema), controller.sendResetCode);
 router.post("/password/reset", validateRequest(schemas.resetPasswordSchema), controller.resetPassword);

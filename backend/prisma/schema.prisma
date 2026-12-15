@@ -208,18 +208,23 @@ enum EmailCodePurpose {
   LOGIN
   VERIFY
   RESET_PASSWORD
+  SIGNUP
 }
 
 // Codes sent by email. Like OtpCode: stored as an HMAC, a few tries, short life, used once.
 model EmailCode {
-  id         String           @id @default(uuid())
-  email      String
-  purpose    EmailCodePurpose
-  codeHash   String
-  expiresAt  DateTime
-  attempts   Int              @default(0)
-  consumedAt DateTime?
-  createdAt  DateTime         @default(now())
+  id                  String           @id @default(uuid())
+  email               String
+  purpose             EmailCodePurpose
+  codeHash            String
+  expiresAt           DateTime
+  attempts            Int              @default(0)
+  consumedAt          DateTime?
+  createdAt           DateTime         @default(now())
+  // SIGNUP only: the account to make once the code is entered (nothing exists until then).
+  // Cleared when used or a day later.
+  pendingPasswordHash String?
+  pendingName         String?
 
   @@index([email, purpose, createdAt])
 }
@@ -1388,9 +1393,9 @@ model ShopPayout {
 // An identity check on the owner (BVN or NIN) or the business (CAC). The full number is never
 // stored, only its last 4 digits.
 model ShopKyc {
-  id            String    @id @default(uuid())
+  id            String          @id @default(uuid())
   shopId        String
-  shop          Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shop          Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
   kind          KycKind
   // CAC only: the kind of registration (RC company, BN business name, IT trustees).
   companyType   CacCompanyType?
@@ -1403,7 +1408,7 @@ model ShopKyc {
   failureReason String?
   // When the owner agreed to this check (NDPA 2023). Every check made since the consent step was added has one.
   consentAt     DateTime?
-  createdAt     DateTime  @default(now())
+  createdAt     DateTime        @default(now())
   decidedAt     DateTime?
 
   @@index([shopId, createdAt])
