@@ -71,14 +71,20 @@ test("phase 4: seller ID check and payout before card payments", async (t) => {
 
   // Not yet verified / no payout: can't switch on.
   assert.equal((await api("PATCH", `/shops/${shop.id}/payments/options`, { cardPayments: true })).status, 400);
-  assert.equal((await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "BVN", number: "1234" })).status, 400, "bad format");
-  const failed = (await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "BVN", number: "11111111111" })).body.check;
+  assert.equal((await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "BVN", number: "1234", consent: true })).status, 400, "bad format");
+  // No check without the owner's consent, and CAC needs the type of registration.
+  assert.equal((await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222" })).status, 400, "no consent");
+  assert.equal((await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222", consent: false })).status, 400, "consent refused");
+  assert.equal((await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "CAC", number: "RC1261103", consent: true })).status, 400, "no company type");
+  const failed = (await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "BVN", number: "11111111111", consent: true })).body.check;
   assert.deepEqual([failed.status, failed.idLast4], ["FAILED", "1111"]);
-  const ok = (await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222" })).body.check;
+  const ok = (await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222", consent: true })).body.check;
   assert.equal(ok.status, "VERIFIED");
   // A later failure never undoes a success.
-  await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "BVN", number: "33333333333" });
+  await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "BVN", number: "33333333333", consent: true });
   assert.equal((await prisma.shop.findUnique({ where: { id: shop.id } })).kycStatus, "VERIFIED");
+  // Every check records when the owner agreed to it.
+  assert.ok((await prisma.shopKyc.findMany({ where: { shopId: shop.id } })).every((r) => r.consentAt));
   // The full number is never stored.
   const rows = await prisma.shopKyc.findMany({ where: { shopId: shop.id } });
   assert.ok(rows.every((r) => !JSON.stringify(r).includes("22222222222")));
@@ -114,7 +120,7 @@ test("phase 4: paying online holds stock, settles once, abandoned checkouts are 
 
   // Not set up yet: refused, pay on delivery still works.
   assert.equal((await order({ items: [{ productId: rice.id, quantity: 1 }], payment: "ONLINE" })).status, 400);
-  await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222" });
+  await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222", consent: true });
   await api("PUT", `/shops/${shop.id}/payments/payout`, { bankCode: "058", accountNumber: "0123456789" });
   await api("PATCH", `/shops/${shop.id}/payments/options`, { cardPayments: true });
 
@@ -186,7 +192,7 @@ test("phase 4: pay small small", async (t) => {
   const { api, shop } = await onlineShop(server);
   const pub = client(server, null);
   const tv = await prisma.product.create({ data: { shopId: shop.id, name: "TV", priceKobo: 10_000_000, quantity: 1 } });
-  await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222" });
+  await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222", consent: true });
   await api("PUT", `/shops/${shop.id}/payments/payout`, { bankCode: "058", accountNumber: "0123456789" });
   await api("PATCH", `/shops/${shop.id}/payments/options`, { cardPayments: true });
   const body = { items: [{ productId: tv.id, quantity: 1 }], buyer: { name: "Ngozi", phone: "08035550101" }, fulfillment: "DELIVERY", address: "12 Chime Avenue", payment: "LAYAWAY" };
@@ -233,7 +239,7 @@ test("phase 4: shop account number confirms transfers", async (t) => {
   const { testGateway } = require("../src/modules/payments/gateway");
   const rice = await prisma.product.create({ data: { shopId: shop.id, name: "Rice", priceKobo: 100_000, quantity: 50 } });
   assert.equal((await api("POST", `/shops/${shop.id}/payments/account`)).status, 400, "verify first");
-  await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222" });
+  await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222", consent: true });
   await api("PUT", `/shops/${shop.id}/payments/payout`, { bankCode: "058", accountNumber: "0123456789" });
   const account = (await api("POST", `/shops/${shop.id}/payments/account`)).body.account;
   assert.match(account.accountNumber, /^\d{10}$/);
@@ -340,7 +346,7 @@ test("phase 4: disputes, refunds and delivery tracking", async (t) => {
   const me = client(server, buyer);
   const admin = client(server, adminUser);
   const pub = client(server, null);
-  await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222" });
+  await api("POST", `/shops/${shop.id}/payments/verify`, { kind: "NIN", number: "22222222222", consent: true });
   await api("PUT", `/shops/${shop.id}/payments/payout`, { bankCode: "058", accountNumber: "0123456789" });
   await api("PATCH", `/shops/${shop.id}/payments/options`, { cardPayments: true });
   const shoes = await prisma.product.create({ data: { shopId: shop.id, name: "Shoes", priceKobo: 1_000_000, quantity: 5 } });
@@ -388,4 +394,15 @@ test("phase 4: disputes, refunds and delivery tracking", async (t) => {
   const refund = await prisma.refund.findFirst({ where: { disputeId: id } });
   assert.deepEqual([refund.amountKobo, refund.status], [500_000n, "PROCESSED"]);
   assert.equal((await me("POST", `/me/disputes/${id}/messages`, { body: "thanks" })).status, 400, "closed");
+});
+
+test("ID checks: CAC by registration type, BVN by Dojah's name match", async (t) => {
+  const { kycProvider } = require("../src/modules/payments/kycProvider");
+  const provider = kycProvider();
+  if (!provider || provider.name !== "test") return t.skip("test provider only");
+  // Dojah's sandbox numbers: CAC 1261103 is a business; others aren't found.
+  assert.deepEqual(await provider.lookup({ kind: "CAC", number: "1261103", companyType: "COMPANY", shopName: "Zz Ltd" }), { found: true, businessName: "Zz Ltd", providerRef: "test_1103" });
+  assert.deepEqual(await provider.lookup({ kind: "CAC", number: "999999", companyType: "BUSINESS_NAME" }), { found: false });
+  assert.equal((await provider.lookup({ kind: "BVN", number: "22222222222", firstName: "Ada", lastName: "Obi" })).nameMatched, true);
+  assert.equal((await provider.lookup({ kind: "NIN", number: "70123456789", firstName: "Ada", lastName: "Obi" })).lastName, "Obi");
 });

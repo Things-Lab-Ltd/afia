@@ -67,17 +67,26 @@ function Step({ n, title, done, children }: { n: number; title: string; done: bo
   );
 }
 
+type CompanyType = "COMPANY" | "BUSINESS_NAME" | "INCORPORATED_TRUSTEES";
+const COMPANY_TYPES: { value: CompanyType; label: string; example: string }[] = [
+  { value: "COMPANY", label: "Company (RC number)", example: "RC123456" },
+  { value: "BUSINESS_NAME", label: "Business name (BN number)", example: "BN1234567" },
+  { value: "INCORPORATED_TRUSTEES", label: "Incorporated trustees (IT number)", example: "IT12345" },
+];
+
 function Identity({ settings, onDone }: { settings: PaymentSettings; onDone: () => void }) {
   const { shopPath } = useSeller();
   const toast = useToast();
   const [kind, setKind] = useState<"BVN" | "NIN" | "CAC">("NIN");
   const [number, setNumber] = useState("");
+  const [companyType, setCompanyType] = useState<CompanyType>("COMPANY");
+  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const verified = settings.kycStatus === "VERIFIED";
   const check = async () => {
     setBusy(true);
     try {
-      const { check } = await api<{ check: { status: string; failureReason: string | null } }>(shopPath("/payments/verify"), { method: "POST", auth: true, body: { kind, number: number.trim() } });
+      const { check } = await api<{ check: { status: string; failureReason: string | null } }>(shopPath("/payments/verify"), { method: "POST", auth: true, body: { kind, number: number.trim(), consent, ...(kind === "CAC" && { companyType }) } });
       toast(check.status === "VERIFIED" ? "Verified. Buyers will see the Verified seller badge." : check.failureReason ?? "Not verified", check.status === "VERIFIED" ? "success" : "error");
       setNumber("");
       onDone();
@@ -100,10 +109,28 @@ function Identity({ settings, onDone }: { settings: PaymentSettings; onDone: () 
           <p className="text-sm text-stone-600">Buyers pay you before they see you, so Afia checks the owner first. Your number is checked once and never stored; only its last 4 digits are kept.</p>
           {settings.lastCheck?.status === "FAILED" && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Last try: {settings.lastCheck.failureReason}</p>}
           <Segmented value={kind} onChange={setKind} options={[{ value: "NIN", label: "NIN" }, { value: "BVN", label: "BVN" }, { value: "CAC", label: "CAC" }]} />
-          <Field label={kind === "CAC" ? "RC or BN number" : `Your ${kind}`} hint={kind === "CAC" ? "As on your CAC certificate, like RC123456" : "11 digits. The name on it must match your Afia profile name."}>
-            <Input value={number} inputMode={kind === "CAC" ? "text" : "numeric"} maxLength={kind === "CAC" ? 11 : 11} autoComplete="off" onChange={(e) => setNumber(e.target.value)} />
+          {kind === "CAC" && (
+            <Field label="Type of registration" htmlFor="cac-type">
+              <Select id="cac-type" value={companyType} onChange={(e) => setCompanyType(e.target.value as CompanyType)}>
+                {COMPANY_TYPES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <Field label={kind === "CAC" ? "Registration number" : `Your ${kind}`} hint={kind === "CAC" ? `As on your CAC certificate, like ${COMPANY_TYPES.find((c) => c.value === companyType)!.example}` : "11 digits. The name on it must match your Afia profile name."}>
+            <Input value={number} inputMode={kind === "CAC" ? "text" : "numeric"} maxLength={kind === "CAC" ? 12 : 11} autoComplete="off" onChange={(e) => setNumber(e.target.value)} />
           </Field>
-          <Button loading={busy} disabled={number.trim().length < 6} icon={<ShieldCheck className="size-4.5" />} onClick={check}>Verify</Button>
+          {/* Consent before any lookup (Nigeria Data Protection Act 2023). Recorded with each check. */}
+          <label className="flex items-start gap-2.5 text-sm text-stone-700">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4.5 shrink-0 accent-brand-600" />
+            <span>
+              I agree that Afia may check this {kind === "CAC" ? "registration" : kind} against the official records ({kind === "CAC" ? "CAC" : kind === "BVN" ? "the BVN records" : "NIMC"}) through its verification partner, to confirm who runs this shop.
+            </span>
+          </label>
+          <Button loading={busy} disabled={number.trim().length < 6 || !consent} icon={<ShieldCheck className="size-4.5" />} onClick={check}>Verify</Button>
         </>
       )}
     </Step>

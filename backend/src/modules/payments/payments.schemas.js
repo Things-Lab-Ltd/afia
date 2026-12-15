@@ -5,15 +5,22 @@ const payoutSchema = z.object({
   accountNumber: z.string().trim().regex(/^\d{10}$/, "Enter the 10-digit account number"),
 });
 
+// CAC registrations: RC = company, BN = business name, IT = incorporated trustees.
+const COMPANY_TYPES = ["COMPANY", "BUSINESS_NAME", "INCORPORATED_TRUSTEES"];
+
 const kycSchema = z
   .object({
     kind: z.enum(["BVN", "NIN", "CAC"]),
-    number: z.string().trim().toUpperCase().max(20),
+    number: z.string().trim().toUpperCase().overwrite((s) => s.replace(/[\s-]/g, "")).max(20),
+    companyType: z.enum(COMPANY_TYPES).optional(),
+    // The owner agreed, on this screen, to the number being checked against official records (NDPA 2023).
+    consent: z.literal(true, { error: "Tick the box to agree to the check first" }),
   })
   .refine((d) => (d.kind === "CAC" ? /^(RC|BN|IT)?\d{4,9}$/.test(d.number) : /^\d{11}$/.test(d.number)), {
-    message: "Check the number. BVN and NIN are 11 digits; CAC is like RC123456.",
+    message: "Check the number. BVN and NIN are 11 digits; CAC is like RC123456 or BN1234567.",
     path: ["number"],
-  });
+  })
+  .refine((d) => d.kind !== "CAC" || d.companyType, { message: "Choose the type of registration", path: ["companyType"] });
 
 const optionsSchema = z
   .object({
@@ -29,4 +36,4 @@ const testResultSchema = z.object({ success: z.boolean() });
 const matchSchema = z.object({ invoiceId: z.uuid() });
 const adminKycSchema = z.object({ status: z.enum(["VERIFIED", "FAILED"]), reason: z.string().trim().max(300).optional() });
 
-module.exports = { payoutSchema, kycSchema, optionsSchema, payOrderSchema, testResultSchema, adminKycSchema, matchSchema };
+module.exports = { COMPANY_TYPES, payoutSchema, kycSchema, optionsSchema, payOrderSchema, testResultSchema, adminKycSchema, matchSchema };

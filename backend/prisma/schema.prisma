@@ -1392,6 +1392,8 @@ model ShopKyc {
   shopId        String
   shop          Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
   kind          KycKind
+  // CAC only: the kind of registration (RC company, BN business name, IT trustees).
+  companyType   CacCompanyType?
   status        KycStatus
   idLast4       String
   // HMAC of the number (KYC_HASH_SECRET): spots one ID used across many shops, can't be reversed.
@@ -1399,11 +1401,19 @@ model ShopKyc {
   nameOnRecord  String?
   providerRef   String?
   failureReason String?
+  // When the owner agreed to this check (NDPA 2023). Every check made since the consent step was added has one.
+  consentAt     DateTime?
   createdAt     DateTime  @default(now())
   decidedAt     DateTime?
 
   @@index([shopId, createdAt])
   @@index([idHash])
+}
+
+enum CacCompanyType {
+  COMPANY
+  BUSINESS_NAME
+  INCORPORATED_TRUSTEES
 }
 
 // The shop's own bank account number (Paystack dedicated account); transfers into it arrive by webhook.

@@ -95,31 +95,42 @@ const idHash = (kind, number) => {
   return crypto.createHmac("sha256", key).update(`${kind}:${number.toUpperCase()}`).digest("hex");
 };
 
-const verifyIdentity = async (shopId, user, { kind, number }) => {
+// The first and last words of the profile name, as Dojah's BVN check compares names itself.
+const splitName = (name) => {
+  const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
+  return { firstName: parts[0] ?? "", lastName: parts.length > 1 ? parts[parts.length - 1] : "" };
+};
+
+const verifyIdentity = async (shopId, user, { kind, number: typed, companyType }) => {
+  // CAC numbers go to the records as digits only; the RC/BN/IT prefix is the companyType.
+  const number = kind === "CAC" ? typed.replace(/^(RC|BN|IT)/, "") : typed;
   const { shop } = await getShopAccess(shopId, user.id, "shop.edit");
   await limit(`kyc:${shopId}`, 5, 86_400_000, "Too many ID checks today. Try again tomorrow.");
   const provider = kycProvider();
   if (!provider) throw new AppError(503, "ID checks aren't available yet");
   const owner = await prisma.user.findUnique({ where: { id: user.id }, select: { name: true } });
-  if (kind !== "CAC" && !owner.name) throw new AppError(400, "Add your full name to your profile first, as it is on your ID");
+  const names = splitName(owner.name);
+  if (kind !== "CAC" && (!names.firstName || !names.lastName)) throw new AppError(400, "Add your full name (first and last) to your profile first, as it is on your ID");
   const full = await prisma.shop.findUnique({ where: { id: shopId }, select: { name: true } });
-  const hash = idHash(kind, number);
+  // RC 1234 and BN 1234 are different registrations, so the type is part of a CAC's fingerprint.
+  const hash = idHash(kind === "CAC" ? `CAC:${companyType}` : kind, number);
 
   // The same ID on a suspended shop isn't accepted again without Afia looking at it.
   const reused = await prisma.shopKyc.findFirst({ where: { idHash: hash, status: "VERIFIED", shop: { status: "SUSPENDED" } }, select: { id: true } });
-  const record = await provider.lookup({ kind, number, ownerName: owner.name, shopName: full.name });
+  const record = await provider.lookup({ kind, number, companyType, ...names, shopName: full.name });
   let status = "VERIFIED";
   let reason = null;
   if (!record.found) [status, reason] = ["FAILED", `That ${kind} wasn't found`];
   else if (kind === "CAC") {
     if (!record.businessName) [status, reason] = ["FAILED", "That business wasn't found"];
-  } else if (!namesMatch(record, owner.name)) [status, reason] = ["FAILED", `The name on the ${kind} doesn't match your profile name`];
+  } else if (!(record.nameMatched ?? namesMatch(record, owner.name))) [status, reason] = ["FAILED", `The name on the ${kind} doesn't match your profile name`];
   if (status === "VERIFIED" && reused) [status, reason] = ["PENDING", "Afia will check this one by hand"];
 
-  const nameOnRecord = kind === "CAC" ? record.businessName : [record.firstName, record.lastName].filter(Boolean).join(" ") || null;
+  // BVN checks only say match or no match, so there's no name to keep for them.
+  const nameOnRecord = kind === "CAC" ? record.businessName ?? null : [record.firstName, record.lastName].filter(Boolean).join(" ") || null;
   return prisma.$transaction(async (tx) => {
     const check = await tx.shopKyc.create({
-      data: { shopId, kind, status, idLast4: number.slice(-4), idHash: hash, nameOnRecord, providerRef: record.providerRef ?? null, failureReason: reason, decidedAt: status === "PENDING" ? null : new Date() },
+      data: { shopId, kind, companyType: kind === "CAC" ? companyType : null, consentAt: new Date(), status, idLast4: number.slice(-4), idHash: hash, nameOnRecord, providerRef: record.providerRef ?? null, failureReason: reason, decidedAt: status === "PENDING" ? null : new Date() },
       select: { kind: true, status: true, idLast4: true, failureReason: true, createdAt: true },
     });
     // A failed try never undoes an earlier success.
