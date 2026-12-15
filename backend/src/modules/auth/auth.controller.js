@@ -1,6 +1,7 @@
 const prisma = require("../../config/prismaClient");
 const { requestOtp, verifyOtp } = require("./otp.service");
 const account = require("./account.service");
+const { sendSecurityEmail } = require("./securityEmail");
 const {
   REFRESH_COOKIE,
   signAccessToken,
@@ -60,7 +61,8 @@ const logout = async (req, res) => {
 
 // Ends every session on every device.
 const logoutAll = async (req, res) => {
-  await prisma.user.update({ where: { id: req.user.id }, data: { tokenVersion: { increment: 1 } } });
+  const user = await prisma.user.update({ where: { id: req.user.id }, data: { tokenVersion: { increment: 1 } } });
+  await sendSecurityEmail(user, "loggedOutEverywhere");
   res.clearCookie(REFRESH_COOKIE, { ...refreshCookieOptions(), maxAge: undefined });
   res.json({ message: "Logged out everywhere" });
 };

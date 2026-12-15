@@ -7,6 +7,7 @@ const { requestOtp, verifyOtp } = require("./otp.service");
 const { mailAvailable } = require("./mail.service");
 const google = require("./google");
 const { linkInvites } = require("../members/member.service");
+const { sendSecurityEmail } = require("./securityEmail");
 
 const MINUTE = 60_000;
 const WRONG_LOGIN = "That email and password don't match. Check them and try again.";
@@ -119,23 +120,27 @@ const openSignupAccount = async (email, pending) => {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const existing = await prisma.user.findUnique({ where: { email } });
-      if (!existing) return await prisma.user.create({ data: fresh });
+      if (!existing) return { user: await prisma.user.create({ data: fresh }) };
       const samePassword = existing.passwordHash === pending.passwordHash;
       if (!existing.emailVerifiedAt && !samePassword && (existing.phone || existing.googleId)) {
-        return await prisma.$transaction(async (tx) => {
+        const user = await prisma.$transaction(async (tx) => {
           await tx.user.update({ where: { id: existing.id }, data: { email: null, emailVerifiedAt: null, passwordHash: null } });
           return tx.user.create({ data: fresh });
         });
+        return { user };
       }
-      return await prisma.user.update({
+      const replaced = existing.passwordHash && !samePassword;
+      const user = await prisma.user.update({
         where: { id: existing.id },
         data: {
           emailVerifiedAt: existing.emailVerifiedAt ?? new Date(),
           passwordHash: pending.passwordHash,
           name: existing.name ?? pending.name,
-          ...(existing.passwordHash && !samePassword && { tokenVersion: { increment: 1 } }),
+          ...(replaced && { tokenVersion: { increment: 1 } }),
         },
       });
+      // Someone else's password (never confirmed) is gone; or, rarely, a confirmed account's password changed.
+      return { user, replaced: replaced ? (existing.emailVerifiedAt ? "passwordChanged" : "passwordRemoved") : null };
     } catch (err) {
       // Two confirmations for the same new email at once: the second finds the first's account.
       if (!isUniqueClash(err) || attempt) throw err;
@@ -147,7 +152,8 @@ const verifySignup = async ({ email, code }) => {
   const row = await verifyEmailCode(email, "SIGNUP", code);
   if (!row.pendingPasswordHash) throw new AppError(400, "That sign-up has expired. Please sign up again.");
   await prisma.emailCode.updateMany({ where: { email, purpose: "SIGNUP", pendingPasswordHash: { not: null } }, data: { pendingPasswordHash: null, pendingName: null } });
-  const user = await openSignupAccount(email, { passwordHash: row.pendingPasswordHash, name: row.pendingName });
+  const { user, replaced } = await openSignupAccount(email, { passwordHash: row.pendingPasswordHash, name: row.pendingName });
+  if (replaced) await sendSecurityEmail(user, replaced);
   return { user: await afterLogin(user) };
 };
 
@@ -180,6 +186,7 @@ const sendLoginCode = async (email, ip) => {
 const codeLogin = async ({ email, code }) => {
   await verifyEmailCode(email, "LOGIN", code);
   const { user, passwordRemoved } = await provenEmailAccount(email);
+  if (passwordRemoved) await sendSecurityEmail(user, "passwordRemoved");
   return { user: await afterLogin(user), passwordRemoved };
 };
 
@@ -201,6 +208,7 @@ const resetPassword = async ({ email, code, password }) => {
     where: { id: existing.id },
     data: { passwordHash: await hashPassword(password), emailVerifiedAt: existing.emailVerifiedAt ?? new Date(), tokenVersion: { increment: 1 } },
   });
+  await sendSecurityEmail(user, "passwordReset");
   return { user: await afterLogin(user) };
 };
 
@@ -213,6 +221,7 @@ const googleLogin = async ({ credential }, ip) => {
   if (linked) return { user: await afterLogin(linked), passwordRemoved: false };
   if (!g.email || !g.emailVerified) throw new AppError(400, "Your Google account's email isn't confirmed by Google. Use another way to log in.");
   const { user, passwordRemoved } = await provenEmailAccount(g.email, { googleId: g.sub });
+  if (passwordRemoved) await sendSecurityEmail(user, "passwordRemoved");
   if (!user.name && g.name) await prisma.user.update({ where: { id: user.id }, data: { name: g.name.slice(0, 80) } });
   return { user: await afterLogin(user), passwordRemoved };
 };
@@ -228,18 +237,23 @@ const linkGoogle = async (user, { credential }) => {
     if (user.email === g.email) data.emailVerifiedAt = user.emailVerifiedAt ?? new Date();
     else if (!user.email && !(await prisma.user.findUnique({ where: { email: g.email }, select: { id: true } }))) Object.assign(data, { email: g.email, emailVerifiedAt: new Date() });
   }
+  let updated;
   try {
-    return { user: await prisma.user.update({ where: { id: user.id }, data }) };
+    updated = await prisma.user.update({ where: { id: user.id }, data });
   } catch (err) {
     if (isUniqueClash(err)) throw new AppError(409, "That Google account is already used by another Afia account.");
     throw err;
   }
+  if (user.googleId !== g.sub) await sendSecurityEmail(updated, "googleConnected");
+  return { user: updated };
 };
 
 const unlinkGoogle = async (user) => {
   if (!user.googleId) return { user };
   if (!user.phone && !user.passwordHash) throw new AppError(400, "Add a phone number or a password first, so you can still log in.");
-  return { user: await prisma.user.update({ where: { id: user.id }, data: { googleId: null } }) };
+  const updated = await prisma.user.update({ where: { id: user.id }, data: { googleId: null } });
+  await sendSecurityEmail(updated, "googleDisconnected");
+  return { user: updated };
 };
 
 const emailTaken = async (email, userId) => {
@@ -281,6 +295,7 @@ const changeEmail = async (user, { email, currentPassword }) => {
   try {
     const updated = await prisma.user.update({ where: { id: user.id }, data: { email, emailVerifiedAt: null } });
     if (mailAvailable()) requestEmailCode(email, "VERIFY").catch((err) => console.error("verify email send failed", err.message));
+    await sendSecurityEmail(user, "emailChanged", { newEmail: email });
     return { user: updated };
   } catch (err) {
     if (isUniqueClash(err)) throw new AppError(409, "That email is used by another Afia account.", undefined, "EMAIL_TAKEN");
@@ -293,7 +308,9 @@ const changePassword = async (user, { currentPassword, password }) => {
   if (!user.passwordHash) throw new AppError(400, "Add an email and password first.");
   await requireCurrentPassword(user, currentPassword);
   checkPassword(password, user.email);
-  return { user: await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password), tokenVersion: { increment: 1 } } }) };
+  const updated = await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password), tokenVersion: { increment: 1 } } });
+  await sendSecurityEmail(updated, "passwordChanged");
+  return { user: updated };
 };
 
 const sendVerifyCode = async (user) => {
@@ -322,6 +339,7 @@ const addPhone = async (user, { phone, code }) => {
   await verifyOtp(phone, code);
   try {
     const updated = await prisma.user.update({ where: { id: user.id }, data: { phone } });
+    await sendSecurityEmail(updated, "phoneAdded", { phone });
     return { user: await afterLogin(updated) };
   } catch (err) {
     if (isUniqueClash(err)) throw new AppError(409, "That number is on another Afia account.", undefined, "PHONE_TAKEN");

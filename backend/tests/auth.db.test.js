@@ -235,3 +235,77 @@ test("email sign-up: unconfirmed accounts must enter a code, and can't be squatt
   assert.deepEqual([kept.phone, kept.email, kept.passwordHash], [PHONES[0], null, null]);
   assert.equal((await call("GET", "/auth/me", null, signAccessToken(kept))).status, 200, "phone owner still signed in");
 });
+
+test("security emails: sent to the confirmed email on account changes, never to unconfirmed ones", async (t) => {
+  if (!(await ready(t))) return;
+  const { call } = await setup(t);
+  const sent = [];
+  const realLog = console.log;
+  console.log = (...args) => {
+    const m = typeof args[0] === "string" && args[0].match(/^\[email\] to (\S+): ([^\n]+)/);
+    if (m) sent.push({ to: m[1], subject: m[2], text: args[0] });
+    else realLog(...args);
+  };
+  t.after(() => (console.log = realLog));
+  const subjects = (to) => sent.filter((m) => m.to === to).map((m) => m.subject);
+  google.verify = async (credential) => ({ sub: credential.split("|")[0], email: EMAILS[0], emailVerified: true, name: "G" });
+
+  const me = await prisma.user.create({ data: { email: EMAILS[0], emailVerifiedAt: new Date(), passwordHash: await hashPassword("first good password"), phone: PHONES[1] } });
+  let token = signAccessToken(me);
+
+  // Password changed.
+  const changed = await call("PUT", "/auth/me/password", { currentPassword: "first good password", password: "second good password" }, token);
+  assert.equal(changed.status, 200, JSON.stringify(changed.body));
+  token = changed.body.accessToken;
+  assert.match(sent.at(-1).text, /password was changed[\s\S]*Nigeria time[\s\S]*Forgot password/);
+
+  // Google connected (once), then disconnected.
+  assert.equal((await call("POST", "/auth/me/google", { credential: "zz-google-s|x".padEnd(24, ".") }, token)).status, 200);
+  assert.equal((await call("POST", "/auth/me/google", { credential: "zz-google-s|x".padEnd(24, ".") }, token)).status, 200);
+  assert.equal((await call("DELETE", "/auth/me/google", null, token)).status, 200);
+
+  // Phone number changed (the code proves the new number).
+  assert.equal((await call("POST", "/auth/me/phone/code", { phone: "08000099961" }, token)).status, 200);
+  await prisma.otpCode.updateMany({ where: { phone: PHONES[0], consumedAt: null }, data: { codeHash: hashCode(PHONES[0], "654321") } });
+  assert.equal((await call("POST", "/auth/me/phone", { phone: "08000099961", code: "654321" }, token)).status, 200);
+  assert.match(sent.at(-1).text, /ending 9961/);
+
+  // Password reset by code.
+  await call("POST", "/auth/password/forgot", { email: EMAILS[0] });
+  const reset = await call("POST", "/auth/password/reset", { email: EMAILS[0], code: await knownEmailCode(EMAILS[0], "RESET_PASSWORD"), password: "third good password" });
+  token = reset.body.accessToken;
+
+  // Logged out everywhere.
+  assert.equal((await call("POST", "/auth/logout-all", null, token)).status, 200);
+
+  assert.deepEqual(
+    subjects(EMAILS[0]).filter((s) => !/code|Reset your Afia password/i.test(s)),
+    [
+      "Your Afia password was changed",
+      "Google sign-in was added to your Afia account",
+      "Google sign-in was removed from your Afia account",
+      "A phone number was added to your Afia account",
+      "Your Afia password was reset",
+      "You were logged out of Afia everywhere",
+    ]
+  );
+
+  // Email changed: the old (confirmed) address is told, with the new one partly hidden.
+  token = signAccessToken(await prisma.user.findUnique({ where: { id: me.id } }));
+  assert.equal((await call("PUT", "/auth/me/email", { email: EMAILS[1], currentPassword: "third good password" }, token)).status, 200);
+  const notice = sent.find((m) => m.to === EMAILS[0] && /email on your Afia account was changed/.test(m.subject));
+  assert.ok(notice);
+  assert.match(notice.text, /zz\*+@example\.com/);
+  assert.ok(!notice.text.includes(EMAILS[1]), "new address not shown in full");
+
+  // The new address isn't confirmed yet: no account news goes to it.
+  token = signAccessToken(await prisma.user.findUnique({ where: { id: me.id } }));
+  assert.equal((await call("POST", "/auth/logout-all", null, token)).status, 200);
+  assert.deepEqual(subjects(EMAILS[1]).filter((s) => !/^Confirm your email/.test(s)), [], "only the confirm-code email");
+
+  // Someone set a password on an email they don't own; the owner confirms it: told the old password is gone.
+  await prisma.user.create({ data: { email: EMAILS[2], passwordHash: await hashPassword("the squatters password") } });
+  await call("POST", "/auth/email/code", { email: EMAILS[2] });
+  assert.equal((await call("POST", "/auth/email/verify", { email: EMAILS[2], code: await knownEmailCode(EMAILS[2], "LOGIN") })).status, 200);
+  assert.ok(subjects(EMAILS[2]).includes("Your Afia email is confirmed"));
+});
