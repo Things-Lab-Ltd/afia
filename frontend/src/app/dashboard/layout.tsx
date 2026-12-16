@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Loader2, MapPin } from "lucide-react";
@@ -14,7 +15,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { user, loading, shopPhone } = useAuth();
 
   useEffect(() => {
-    if (!loading && !user) router.replace(shopPhone ? "/shop-phone" : "/login");
+    if (!loading && !user) router.replace(shopPhone ? "/shop-phone" : "/login?as=seller&next=%2Fdashboard");
   }, [loading, user, shopPhone, router]);
 
   if (loading || !user) return <FullScreenLoader />;
@@ -63,6 +64,9 @@ function Welcome() {
       <ButtonLink href="/dashboard/shops/new" size="lg" className="mt-8 w-full max-w-xs">
         Set up my shop
       </ButtonLink>
+      <Link href="/account" className="mt-4 text-sm font-semibold text-stone-600 hover:text-ink">
+        Just shopping? Go to your account
+      </Link>
     </div>
   );
 }

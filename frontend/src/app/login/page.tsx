@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { safeNext } from "@/lib/config";
-import { ArrowLeft, BadgeCheck, MapPin, Package, ReceiptText } from "lucide-react";
-import { errorMessage } from "@/lib/api";
+import { ArrowLeft, BadgeCheck, Bell, MapPin, Package, ReceiptText, ShoppingBag } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { localPhone } from "@/lib/format";
 import { useAuthOptions } from "@/lib/authOptions";
@@ -30,16 +30,24 @@ export default function LoginPage() {
 
 function Login() {
   const router = useRouter();
+  const params = useSearchParams();
   // Buyers arrive here from "Save", "Follow" or "My orders" with ?next= to come back to.
-  const next = safeNext(useSearchParams().get("next"));
+  const next = safeNext(params.get("next"));
+  // "Start selling" and "List your shop" links add ?as=seller: the page talks about running a shop.
+  const asSeller = params.get("as") === "seller";
   // Set once a login here succeeds, so the "already signed in" card doesn't flash on the way out.
   const [leaving, setLeaving] = useState(false);
-  const done = useCallback(() => {
+  const done = useCallback(async () => {
     setLeaving(true);
-    if (!next) router.replace("/dashboard");
-    else if (next.startsWith("/")) router.replace(next);
-    else window.location.replace(next);
-  }, [next, router]);
+    if (next) return next.startsWith("/") ? router.replace(next) : window.location.replace(next);
+    if (asSeller) return router.replace("/dashboard");
+    // No place to go back to: people with a shop (theirs, or one they work at) go to it; shoppers
+    // go to their account. If the check fails, the account page links to the dashboard anyway.
+    const shops = await api<{ shops: unknown[] }>("/api/shops", { auth: true })
+      .then((d) => d.shops.length)
+      .catch(() => 0);
+    router.replace(shops > 0 ? "/dashboard" : "/account");
+  }, [next, asSeller, router]);
   const { user, loading, requestCode, verifyCode, signIn, logout } = useAuth();
   const options = useAuthOptions();
   const toast = useToast();
@@ -107,13 +115,20 @@ function Login() {
           <Logo tone="light" />
         </Link>
         <div className="relative mt-auto max-w-md">
-          <h2 className="text-4xl font-bold leading-tight">Run your shop from your phone. Get found by buyers next door.</h2>
+          <h2 className="text-4xl font-bold leading-tight">{asSeller ? "Run your shop from your phone. Get found by buyers next door." : "Find it in Enugu. Keep it in your cart."}</h2>
           <ul className="mt-8 space-y-4 text-brand-100">
-            {[
-              { icon: ReceiptText, text: "Invoices and receipts your customers get on WhatsApp" },
-              { icon: Package, text: "Stock that updates itself every time you sell" },
-              { icon: MapPin, text: "Your shop on the map for everyone searching nearby" },
-            ].map(({ icon: Icon, text }) => (
+            {(asSeller
+              ? [
+                  { icon: ReceiptText, text: "Invoices and receipts your customers get on WhatsApp" },
+                  { icon: Package, text: "Stock that updates itself every time you sell" },
+                  { icon: MapPin, text: "Your shop on the map for everyone searching nearby" },
+                ]
+              : [
+                  { icon: ShoppingBag, text: "Your cart, saved on any phone you sign in on" },
+                  { icon: Bell, text: "Follow shops and hear about their sales first" },
+                  { icon: ReceiptText, text: "Your orders and receipts in one place" },
+                ]
+            ).map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-white/10">
                   <Icon className="size-5" />
@@ -125,7 +140,7 @@ function Login() {
         </div>
         <div className="relative mt-12 flex items-center gap-3 rounded-3xl bg-white/10 p-4 backdrop-blur">
           <BadgeCheck className="size-6 text-marigold-400" />
-          <p className="text-sm text-brand-100">Free for shops in Enugu. No card needed.</p>
+          <p className="text-sm text-brand-100">{asSeller ? "Free for shops in Enugu. No card needed." : "Selling too? The same account runs your shop."}</p>
         </div>
       </section>
 
@@ -152,9 +167,11 @@ function Login() {
             </div>
           ) : loading && !leaving ? null : step === "phone" ? (
             <>
-              <h1 className="text-3xl font-bold">{next ? "Welcome to Afia" : "Sign in to your shop"}</h1>
+              <h1 className="text-3xl font-bold">{asSeller ? "Sign in to your shop" : next ? "Welcome to Afia" : "Sign in to Afia"}</h1>
               <p className="mt-2 text-stone-600">
-                {next ? "New or returning, it's the same few steps. Keep your cart on any phone, follow shops and see your orders." : "New or returning, it's the same few steps."}
+                {asSeller
+                  ? "New or returning, it's the same few steps."
+                  : "New or returning, it's the same few steps. Keep your cart on any phone, follow shops and see your orders."}
               </p>
 
               {options?.google && (

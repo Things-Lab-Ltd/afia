@@ -23,7 +23,7 @@ export default function LandingAuthLinks() {
       <Link href="/login" className="rounded-full px-4 py-2 font-semibold text-stone-600 hover:bg-stone-100">
         Sign in
       </Link>
-      <Link href="/login" className="rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-stone-800">
+      <Link href="/login?as=seller" className="rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-stone-800">
         Start selling
       </Link>
     </>
