@@ -8,6 +8,7 @@ import type { Category } from "@/lib/types";
 import Logo from "@/components/brand/Logo";
 import LandingAuthLinks from "@/components/LandingAuthLinks";
 import HeroSearch from "@/components/landing/HeroSearch";
+import StallTag from "@/components/shopper/StallTag";
 import LandingCartLink from "@/components/landing/LandingCartLink";
 import { BRAND, TAGLINE } from "@/lib/brand";
 
@@ -219,15 +220,6 @@ export default async function Home() {
 const POPULAR = ["Phone charger", "Ankara", "Brake pads", "Rice"];
 
 /* ——— Product visuals built from the real UI pieces, not stock art ——— */
-
-// A shop's exact place in the market, styled after the painted boards over market stalls.
-function StallTag({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-block -rotate-1 rounded-md bg-marigold-400 px-2.5 py-1 font-display text-[13px] font-bold uppercase leading-none tracking-wide text-brand-950 shadow-[0_2px_0_rgb(11_66_49/0.25)] [font-stretch:80%]">
-      {children}
-    </span>
-  );
-}
 
 // What a search answers: who has it, exactly where, and the exact price.
 function AnswerCard() {

@@ -9,6 +9,7 @@ import type { CatalogShopResult } from "@/lib/types";
 import { Avatar } from "@/components/ui/Display";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
+import StallTag, { stallText } from "./StallTag";
 
 // A shop in the search results. Following needs an account: signed out, it goes to sign up first.
 export default function ShopCard({ shop }: { shop: CatalogShopResult }) {
@@ -25,7 +26,7 @@ export default function ShopCard({ shop }: { shop: CatalogShopResult }) {
       .catch((err) => toast(err instanceof Error ? err.message : "Couldn't follow that shop", "error"));
 
   return (
-    <article className="flex w-64 shrink-0 flex-col rounded-3xl bg-white p-4 shadow-soft ring-1 ring-stone-900/5 sm:w-72">
+    <article className="flex w-64 shrink-0 flex-col rounded-[26px] bg-white p-4 shadow-soft ring-1 ring-stone-900/5 sm:w-72">
       <Link href={`/s/${shop.slug}`} className="flex items-center gap-3">
         <Avatar name={shop.name} src={shop.logoUrl} className="size-12 text-lg" />
         <div className="min-w-0 flex-1">
@@ -39,6 +40,11 @@ export default function ShopCard({ shop }: { shop: CatalogShopResult }) {
           </p>
         </div>
       </Link>
+      {shop.type === "PHYSICAL" && (shop.building || shop.shopNumber) && (
+        <div className="mt-3">
+          <StallTag size="sm">{stallText(shop)}</StallTag>
+        </div>
+      )}
       <p className="mt-3 truncate text-sm text-stone-600">
         {[shop.categoryName, `${shop.productCount} ${shop.productCount === 1 ? "item" : "items"}`].filter(Boolean).join(" · ")}
         {isTemporarilyClosed(shop.closedUntil) && <span className="font-semibold text-marigold-700"> · Closed for now</span>}

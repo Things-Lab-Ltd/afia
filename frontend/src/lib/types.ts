@@ -985,6 +985,10 @@ export interface CatalogShop {
   type: StoreType;
   status: ShopStatus;
   area: string | null;
+  // Where to find a walk-in shop: market or plaza, line, shop number.
+  building: string | null;
+  line: string | null;
+  shopNumber: string | null;
   logoUrl: string | null;
   closedUntil: string | null;
 }

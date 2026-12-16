@@ -38,9 +38,9 @@ interface Filters {
 
 const NAIRA = /^\d{1,11}(\.\d{1,2})?$/;
 const SELLERS: { value: Seller; label: string; hint: string; icon: typeof Store }[] = [
-  { value: "all", label: "All sellers", hint: "Shops and online stores", icon: PackageCheck },
-  { value: "physical", label: "Walk-in shops", hint: "Go and see it in person", icon: Store },
-  { value: "online", label: "Online stores", hint: "Order and get it delivered", icon: Globe },
+  { value: "all", label: "All", hint: "Shops and online stores", icon: PackageCheck },
+  { value: "physical", label: "Walk in", hint: "Go and see it in person", icon: Store },
+  { value: "online", label: "Online", hint: "Order and get it delivered", icon: Globe },
 ];
 const SORTS: { value: Sort; label: string }[] = [
   { value: "best", label: "Best match" },
@@ -187,7 +187,6 @@ export default function SearchPage() {
   // Shown as chips above the results, each with an ×.
   const active = [
     filters.q && filters.category && { label: categoryName(categories, filters.category), clear: () => update({ category: "" }) },
-    filters.seller !== "all" && { label: SELLERS.find((s) => s.value === filters.seller)!.label, clear: () => update({ seller: "all" }) },
     (filters.min || filters.max) && {
       label: filters.min && filters.max ? `${money(nairaToKobo(filters.min))} to ${money(nairaToKobo(filters.max))}` : filters.min ? `From ${money(nairaToKobo(filters.min))}` : `Up to ${money(nairaToKobo(filters.max))}`,
       clear: () => update({ min: "", max: "" }),
@@ -198,15 +197,11 @@ export default function SearchPage() {
   ].filter(Boolean) as { label: string; clear: () => void }[];
 
   const products = data ? [...data.products, ...(more?.products ?? [])] : [];
-  const heading = filters.q ? (
-    <>
-      Results for <span className="text-brand-700">“{filters.q}”</span>
-    </>
-  ) : filters.category ? (
-    categoryName(categories, filters.category)
-  ) : (
-    "Search"
-  );
+  // The search words, set like the home page's headline: "Who sells / charger".
+  const heading = filters.q ? filters.q : filters.category ? categoryName(categories, filters.category) : "Search";
+  const counts = data
+    ? [`${data.total} ${data.total === 1 ? "product" : "products"}`, data.shops.length ? `${data.shops.length} ${data.shops.length === 1 ? "shop" : "shops"}` : null].filter(Boolean).join(" · ")
+    : "";
 
   const panel = (
     <FilterPanel
@@ -229,7 +224,7 @@ export default function SearchPage() {
       <div className="mx-auto max-w-7xl px-3 pb-16 pt-5 sm:px-4 lg:grid lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-8 lg:pt-8">
         {/* Desktop filters */}
         <aside className="hidden lg:block">
-          <div className="sticky top-24 rounded-3xl bg-white p-5 shadow-soft ring-1 ring-stone-900/5">{panel}</div>
+          <div className="sticky top-24 border-r border-stone-200/80 pr-6 pt-2">{panel}</div>
         </aside>
 
         <main className="min-w-0">
@@ -237,12 +232,34 @@ export default function SearchPage() {
             <EmptyResults title="What are you looking for?" body="Type a product or a shop name in the search box above." />
           ) : (
             <>
-              <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-                <div className="min-w-0">
-                  <h1 className="text-2xl font-bold sm:text-3xl">{heading}</h1>
-                  <p className="mt-1 text-sm text-stone-500">
-                    {loading ? "Searching…" : data ? `${data.total} ${data.total === 1 ? "product" : "products"}${data.shops.length ? ` and ${data.shops.length} ${data.shops.length === 1 ? "shop" : "shops"}` : ""}` : ""}
-                  </p>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-stone-500">{filters.q ? "Who sells" : "Browse"}</p>
+                <h1 className="mt-1 inline-block max-w-full break-words border-b-[5px] border-marigold-400 pb-1 font-display text-[clamp(2.4rem,7vw,4rem)] font-bold leading-[0.95] tracking-[-0.03em] text-brand-950 [font-stretch:80%]">
+                  {heading}
+                </h1>
+                <p className="mt-3 text-sm text-stone-500" aria-live="polite">
+                  {loading ? "Looking through the shops…" : counts}
+                </p>
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                {/* Walk in or order online: the main choice, so it sits above the results. */}
+                <div role="radiogroup" aria-label="Seller" className="flex w-full rounded-full bg-white p-1 shadow-soft ring-1 ring-stone-900/5 sm:w-auto">
+                  {SELLERS.map((x) => {
+                    const on = filters.seller === x.value;
+                    return (
+                      <button
+                        key={x.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => update({ seller: x.value })}
+                        className={cn("flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition sm:flex-none", on ? "bg-brand-700 text-white shadow-soft" : "text-stone-600 hover:text-ink")}
+                      >
+                        <x.icon className="size-4" /> {x.label}
+                      </button>
+                    );
+                  })}
                 </div>
                 <div className="flex w-full items-center gap-2 sm:w-auto">
                   <button
@@ -257,9 +274,9 @@ export default function SearchPage() {
                     Sort by
                   </label>
                   <Select id="sort" value={filters.sort === "nearest" && !here ? "best" : filters.sort} onChange={(e) => setSort(e.target.value as Sort)} className="h-11 flex-1 py-0 text-sm font-semibold sm:w-44 sm:flex-none">
-                    {SORTS.map((s) => (
-                      <option key={s.value} value={s.value}>
-                        {s.label}
+                    {SORTS.map((x) => (
+                      <option key={x.value} value={x.value}>
+                        {x.label}
                       </option>
                     ))}
                   </Select>
@@ -317,7 +334,7 @@ export default function SearchPage() {
                 <>
                   {data.shops.length > 0 && (
                     <section className="mt-6">
-                      <h2 className="text-sm font-bold uppercase tracking-wider text-stone-500">Shops</h2>
+                      <h2 className="text-lg font-bold">Shops that have it</h2>
                       <div className="no-scrollbar -mx-3 mt-3 flex gap-3 overflow-x-auto px-3 pb-2 sm:mx-0 sm:px-0">
                         {data.shops.map((s) => (
                           <ShopCard key={s.id} shop={s} />
@@ -328,7 +345,7 @@ export default function SearchPage() {
 
                   {products.length > 0 && (
                     <section className="mt-6">
-                      {data.shops.length > 0 && <h2 className="text-sm font-bold uppercase tracking-wider text-stone-500">Products</h2>}
+                      {data.shops.length > 0 && <h2 className="text-lg font-bold">Products</h2>}
                       <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4", data.shops.length > 0 && "mt-3")}>
                         {products.map((p) => (
                           <ProductCard key={p.id} product={p} />
@@ -427,33 +444,7 @@ function FilterPanel({
   };
 
   return (
-    <div className="space-y-6">
-      <FilterGroup title="Seller">
-        <div className="space-y-1.5" role="radiogroup" aria-label="Seller">
-          {SELLERS.map((s) => {
-            const on = filters.seller === s.value;
-            return (
-              <button
-                key={s.value}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => update({ seller: s.value })}
-                className={cn("flex w-full items-center gap-3 rounded-2xl p-2.5 text-left ring-1 ring-inset transition", on ? "bg-brand-50 ring-brand-200" : "ring-transparent hover:bg-stone-50")}
-              >
-                <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", on ? "bg-brand-700 text-white" : "bg-stone-100 text-stone-600")}>
-                  <s.icon className="size-4.5" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{s.label}</span>
-                  <span className="block text-xs text-stone-500">{s.hint}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </FilterGroup>
-
+    <div className="divide-y divide-stone-200/80 [&>*]:py-5 [&>*:first-child]:pt-0">
       <FilterGroup title="Price">
         <form onSubmit={applyPrice} className="space-y-2.5">
           <div className="grid grid-cols-2 gap-2">
