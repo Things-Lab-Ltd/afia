@@ -4,6 +4,7 @@ require("dotenv").config({ quiet: true });
 const sharp = require("sharp");
 const prisma = require("../src/config/prismaClient");
 const { uniqueSlug } = require("../src/utils/slug");
+const { suggestFor } = require("../src/modules/shops/subdomain.service");
 const { saveImage } = require("../src/services/storage.service");
 
 const DEMO_PHONE = "+2348000000001";
@@ -81,6 +82,8 @@ const main = async () => {
         ownerId: owner.id,
         name: s.name,
         slug: uniqueSlug(s.name),
+        // The store's username, picked the same way the app suggests one for a new shop.
+        subdomain: await suggestFor(prisma, s.name),
         categoryId: categories[s.category] ?? null,
         phone: DEMO_PHONE,
         whatsapp: DEMO_PHONE,
