@@ -975,3 +975,48 @@ export interface AgentSummary {
   areas?: { area: string; count: number }[];
   shops?: { id: string; name: string; slug: string; area: string | null; status: string; latitude: number | null; longitude: number | null; createdAt: string; sales: number; commission: { amountKobo: number; status: "EARNED" | "PAID" } | null }[];
 }
+
+// The search results page (/search): products from walk-in shops and online stores.
+export interface CatalogShop {
+  id: string;
+  name: string;
+  slug: string;
+  subdomain: string | null;
+  type: StoreType;
+  status: ShopStatus;
+  area: string | null;
+  logoUrl: string | null;
+  closedUntil: string | null;
+}
+export interface CatalogProduct {
+  id: string;
+  name: string;
+  priceMode: PriceMode;
+  // What it costs now: the lowest option, after any flash sale. Null when the shop asks buyers to call.
+  priceKobo: number | null;
+  // Before the sale (null when there's no sale).
+  wasKobo: number | null;
+  priceVaries: boolean;
+  sale: { percentBps: number; endsAt: string } | null;
+  quantity: number;
+  hasVariants: boolean;
+  negotiable: boolean;
+  imageUrl: string | null;
+  // Null for online stores, or when the buyer hasn't shared where they are.
+  distanceM: number | null;
+  shop: CatalogShop & { acceptsOrders: boolean };
+}
+export interface CatalogShopResult extends CatalogShop {
+  categoryName: string | null;
+  distanceM: number | null;
+  productCount: number;
+}
+export interface CatalogResults {
+  products: CatalogProduct[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+  shops: CatalogShopResult[];
+  related: CatalogProduct[];
+}

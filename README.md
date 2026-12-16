@@ -77,7 +77,8 @@ cd frontend && npm run lint && npx tsc --noEmit
 | GET | `/api/categories` | – | Category tree |
 | GET | `/api/discover/map?bbox=` | – | Shops in the visible map area |
 | GET | `/api/discover/nearby?lat=&lng=&radius=` | – | Nearest shops |
-| GET | `/api/discover/search?q=&lat=&lng=&radius=&category=` | – | Products + shops ranked by distance |
+| GET | `/api/discover/search?q=&lat=&lng=&radius=&category=` | – | Map search: products + shops with a pin, ranked by distance |
+| GET | `/api/discover/products?q=&category=&seller=all\|physical\|online&minPrice=&maxPrice=&inStock=1&verified=1&sort=best\|price_asc\|price_desc\|nearest&lat=&lng=&radius=&page=` | – | The search results page (`/search`): walk-in shops and online stores. Prices (kobo) are what the buyer pays now, after any flash sale; page 1 also has matching shops and "related" items. With a location, walk-in shops must be within `radius`; online stores always show |
 | POST | `/api/shops/:shopId/products/:productId/stock` | `stock.adjust` | Restock or adjust (`change`, `reason`, `note`, `variantId`) |
 | GET | `/api/shops/:shopId/summary` | `shop.view` | Sales today/week/month, unpaid, low stock, last 7 days (staff: their own sales) |
 | GET | `/api/shops/:shopId/attention` | `shop.view` | Menu badge counts: open orders, approvals, transfers to confirm, problems, questions, buyer requests (null where the person can't act) |
@@ -127,6 +128,7 @@ cd frontend && npm run lint && npx tsc --noEmit
 | GET | `/api/shops/:shopId/insights?days=7\|30\|90` | `reports.view` | Store visits, product views, WhatsApp/call/directions taps, shares, top products and searches |
 | POST | `/api/public/events` | – | Views and taps from store pages (batched; bots ignored; rate limited) |
 | GET/PUT/DELETE | `/api/me/saved`, `/saved-shops/:shopId` (`follow`), `/wishlist/:productId`, `/stock-alerts/:productId?variantId=` | user, own phone | A buyer's saved shops (following = flash-sale alerts), wishlist, back-in-stock alerts |
+| GET / PUT / DELETE | `/api/me/carts`, `/carts/:shopId` (`lines`) | user, own phone | Carts kept with the account, one per shop (ids and quantities only; up to 30 shops). The web app syncs them so a cart follows the buyer to any phone and store link, and clears them from the phone on sign-out |
 | GET | `/api/me/orders?cursor=` | user | Every sale and order made with the buyer's phone number, across shops |
 | POST | `/api/me/questions` | user, own phone | Ask a shop about a product |
 | GET | `/api/shops/:shopId/payments`, `/payments/banks` | `shop.edit` | Online payment set-up: ID check, payout account, options, shop account number |

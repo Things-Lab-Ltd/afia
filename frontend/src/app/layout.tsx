@@ -7,6 +7,8 @@ import { AuthProvider } from "@/lib/auth";
 import { ToastProvider } from "@/components/ui/Toast";
 import { BRAND, TAGLINE } from "@/lib/brand";
 import { LanguageProvider } from "@/lib/i18n";
+import CartSync from "@/components/CartSync";
+import CartSavePrompt from "@/components/CartSavePrompt";
 
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
 const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
@@ -31,7 +33,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-full bg-canvas font-sans text-ink">
         <LanguageProvider>
           <AuthProvider>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              {children}
+              <CartSync />
+              <CartSavePrompt />
+            </ToastProvider>
           </AuthProvider>
         </LanguageProvider>
       </body>

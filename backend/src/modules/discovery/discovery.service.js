@@ -18,8 +18,9 @@ const categoryFilter = (column, slug) =>
       )`
     : Prisma.empty;
 
-// The "Closed today" date, only while it is still in the future.
-const closedColumn = Prisma.sql`CASE WHEN s."closedUntil" > now() THEN s."closedUntil" END AS "closedUntil"`;
+// The "Closed today" date, only while it is still in the future. Prisma keeps times as UTC without a
+// zone, so compare with UTC "now" whatever the database's own zone is.
+const closedColumn = Prisma.sql`CASE WHEN s."closedUntil" > (now() AT TIME ZONE 'UTC') THEN s."closedUntil" END AS "closedUntil"`;
 
 const buyerPoint = (lat, lng) => Prisma.sql`ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography`;
 

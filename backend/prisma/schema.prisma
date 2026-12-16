@@ -190,6 +190,7 @@ model User {
   notificationPrefs  NotificationPreference[]
   savedShops         SavedShop[]
   wishlist           WishlistItem[]
+  savedCarts         SavedCart[]
   stockAlerts        StockAlert[]
   questionsAsked     ProductQuestion[]
   reviews            Review[]
@@ -347,6 +348,7 @@ model Shop {
   bundles            Bundle[]
   offers             Offer[]
   savers             SavedShop[]
+  savedCarts         SavedCart[]
   fanouts            Fanout[]
   questions          ProductQuestion[]
   stats              ShopStat[]
@@ -1204,6 +1206,22 @@ model SavedShop {
   @@id([userId, shopId])
   @@index([shopId, follow, userId])
   @@index([userId, createdAt])
+}
+
+// A signed-in buyer's cart at one shop, so it follows them to any phone and any store link.
+// Lines are ids and quantities only (as the order form takes them); prices and stock are always read
+// fresh, and the order is priced by the server. See buyers/cart.service.js.
+model SavedCart {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  lines     Json
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, shopId])
+  @@index([userId, updatedAt])
+  @@index([shopId])
 }
 
 model WishlistItem {

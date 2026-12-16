@@ -1,5 +1,6 @@
 // A buyer's cart, one per shop, kept on their phone. Holds only ids and quantities: prices and stock
-// are always read fresh from the server, which also prices the order itself.
+// are always read fresh from the server, which also prices the order itself. Signed in, CartSync also
+// keeps each cart with their account, so it follows them to any phone and any store link.
 import { useSyncExternalStore } from "react";
 import { ROOT_DOMAIN } from "./config";
 
@@ -11,12 +12,17 @@ export type LineKey = Pick<CartLine, "productId" | "variantId" | "bundleId" | "o
 export interface Cart {
   shopId: string;
   slug: string;
+  // The shop's name, for the list of carts (older carts may not have it).
+  name?: string;
   lines: CartLine[];
 }
 
 const MAX_LINES = 30;
-const key = (shopId: string) => `afia:cart:${shopId}`;
+const PREFIX = "afia:cart:";
+const key = (shopId: string) => `${PREFIX}${shopId}`;
 const listeners = new Set<() => void>();
+// Told which shop's cart the buyer changed on this page (not changes copied from their account).
+const changeListeners = new Set<(shopId: string) => void>();
 const snapshots = new Map<string, { raw: string | null; cart: Cart | null }>();
 
 const read = (shopId: string): Cart | null => {
@@ -33,17 +39,18 @@ const read = (shopId: string): Cart | null => {
   snapshots.set(shopId, { raw, cart });
   return cart;
 };
-const write = (shopId: string, cart: Cart | null) => {
+const write = (shopId: string, cart: Cart | null, fromAccount = false) => {
   try {
     if (cart && cart.lines.length) localStorage.setItem(key(shopId), JSON.stringify(cart));
     else localStorage.removeItem(key(shopId));
   } catch {}
   listeners.forEach((l) => l());
+  if (!fromAccount) changeListeners.forEach((l) => l(shopId));
 };
 
 const subscribe = (fn: () => void) => {
   listeners.add(fn);
-  const onStorage = (e: StorageEvent) => e.key?.startsWith("afia:cart:") && fn();
+  const onStorage = (e: StorageEvent) => (e.key === null || e.key.startsWith(PREFIX)) && fn();
   window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(fn);
@@ -64,7 +71,7 @@ const same = (a: LineKey, b: LineKey) =>
     ? a.bundleId === b.bundleId
     : a.productId === b.productId && (a.variantId ?? null) === (b.variantId ?? null) && (a.offerToken ?? null) === (b.offerToken ?? null);
 
-export const addToCart = (shop: { id: string; slug: string }, line: CartLine) => {
+export const addToCart = (shop: { id: string; slug: string; name?: string }, line: CartLine) => {
   const cart = read(shop.id) ?? { shopId: shop.id, slug: shop.slug, lines: [] };
   const existing = cart.lines.find((l) => same(l, line));
   if (!existing && cart.lines.length >= MAX_LINES) throw new Error(`Up to ${MAX_LINES} different items per order`);
@@ -72,8 +79,11 @@ export const addToCart = (shop: { id: string; slug: string }, line: CartLine) =>
   const lines = existing
     ? cart.lines.map((l) => (same(l, line) && !l.offerToken ? { ...l, quantity: Math.min(999, l.quantity + line.quantity) } : l))
     : [...cart.lines, line];
-  write(shop.id, { ...cart, slug: shop.slug, lines });
+  write(shop.id, { ...cart, slug: shop.slug, ...(shop.name && { name: shop.name }), lines });
+  // For the "sign up to keep your cart" card.
+  window.dispatchEvent(new CustomEvent(CART_ADDED));
 };
+export const CART_ADDED = "afia:cart-added";
 
 export const setLineQuantity = (shopId: string, line: LineKey, quantity: number) => {
   const cart = read(shopId);
@@ -84,6 +94,55 @@ export const setLineQuantity = (shopId: string, line: LineKey, quantity: number)
 
 export const clearCart = (shopId: string) => write(shopId, null);
 export const cartCount = (cart: Cart | null) => cart?.lines.reduce((n, l) => n + l.quantity, 0) ?? 0;
+
+// Every cart on this phone (one per shop), for the cart list and the header count.
+const cartIds = (): string[] => {
+  try {
+    return Object.keys(localStorage)
+      .filter((k) => k.startsWith(PREFIX))
+      .map((k) => k.slice(PREFIX.length))
+      .sort();
+  } catch {
+    return [];
+  }
+};
+let allSnapshot: { sig: string; carts: Cart[] } = { sig: "", carts: [] };
+const readAll = (): Cart[] => {
+  // Carts saved by older versions of the app may lack the shop's address; those can't be listed.
+  const carts = cartIds().flatMap((id) => {
+    const c = read(id);
+    if (!c?.slug || !Array.isArray(c.lines) || !c.lines.length) return [];
+    return [c.shopId === id ? c : { ...c, shopId: id }];
+  });
+  // The same array while nothing changed, as useSyncExternalStore needs.
+  const sig = carts.map((c) => snapshots.get(c.shopId)?.raw).join("\n");
+  if (sig !== allSnapshot.sig) allSnapshot = { sig, carts };
+  return allSnapshot.carts;
+};
+const NO_CARTS: Cart[] = [];
+export const useAllCarts = () => useSyncExternalStore(subscribe, readAll, () => NO_CARTS);
+
+// For CartSync: read and replace carts without counting it as the buyer's own change.
+export const readCart = read;
+export const listCarts = readAll;
+export const putCartFromAccount = (cart: Cart) => write(cart.shopId, cart, true);
+export const removeAllCarts = () => cartIds().forEach((id) => write(id, null, true));
+export const onCartChange = (fn: (shopId: string) => void) => {
+  changeListeners.add(fn);
+  return () => {
+    changeListeners.delete(fn);
+  };
+};
+// Two lists of lines as one: the same item keeps the larger quantity.
+export const mergeLines = (a: CartLine[], b: CartLine[]): CartLine[] => {
+  const out = [...a];
+  for (const line of b) {
+    const i = out.findIndex((l) => same(l, line));
+    if (i === -1) out.push(line);
+    else out[i] = { ...out[i], quantity: Math.max(out[i].quantity, line.quantity) } as CartLine;
+  }
+  return out.slice(0, MAX_LINES);
+};
 
 // On the store's own address the cart is /cart; on the main site it's under /s/<slug>.
 export const cartHref = (shop: { slug: string; subdomain?: string | null }) =>

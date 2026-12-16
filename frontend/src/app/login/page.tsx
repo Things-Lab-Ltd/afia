@@ -152,8 +152,10 @@ function Login() {
             </div>
           ) : loading && !leaving ? null : step === "phone" ? (
             <>
-              <h1 className="text-3xl font-bold">{next ? "Sign in to Afia" : "Sign in to your shop"}</h1>
-              <p className="mt-2 text-stone-600">{next ? "Save shops, keep a wishlist and see your orders." : "New or returning, it's the same few steps."}</p>
+              <h1 className="text-3xl font-bold">{next ? "Welcome to Afia" : "Sign in to your shop"}</h1>
+              <p className="mt-2 text-stone-600">
+                {next ? "New or returning, it's the same few steps. Keep your cart on any phone, follow shops and see your orders." : "New or returning, it's the same few steps."}
+              </p>
 
               {options?.google && (
                 <div className="mt-8 space-y-5">

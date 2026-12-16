@@ -71,9 +71,9 @@ export default async function Home() {
                 Buyers see who has what they need, the price, and whether they can walk in. Sellers, with a shop or online only, get a free app for stock, staff, invoices and receipts.
               </p>
 
-              <form action="/explore" className="mt-8 flex max-w-lg items-center gap-2 rounded-full bg-white p-2 pl-5 shadow-lift ring-1 ring-stone-900/5">
+              <form action="/search" className="mt-8 flex max-w-lg items-center gap-2 rounded-full bg-white p-2 pl-5 shadow-lift ring-1 ring-stone-900/5">
                 <Search className="size-5 shrink-0 text-stone-400" />
-                <input type="search" name="q" placeholder="Phone charger, ankara, brake pads…" className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-stone-400" aria-label="Search products or shops" minLength={2} required />
+                <input type="search" name="q" placeholder="Phone charger, ankara, a shop's name…" className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-stone-400" aria-label="Search products or shops" minLength={2} required />
                 <button type="submit" className="h-11 rounded-full bg-brand-700 px-5 font-semibold text-white transition hover:bg-brand-800">
                   Search
                 </button>
@@ -103,7 +103,7 @@ export default async function Home() {
             </div>
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {categories.map((c) => (
-                <Link key={c.id} href={`/explore?category=${encodeURIComponent(c.slug)}`} className="group flex items-center gap-3 rounded-3xl bg-white p-4 shadow-soft ring-1 ring-stone-900/5 transition hover:-translate-y-0.5 hover:shadow-lift">
+                <Link key={c.id} href={`/search?category=${encodeURIComponent(c.slug)}`} className="group flex items-center gap-3 rounded-3xl bg-white p-4 shadow-soft ring-1 ring-stone-900/5 transition hover:-translate-y-0.5 hover:shadow-lift">
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 transition group-hover:bg-brand-700 group-hover:text-white">
                     <CategoryIcon slug={c.slug} className="size-5" />
                   </span>
