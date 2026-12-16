@@ -97,9 +97,9 @@ export default function CartView({ slug }: { slug: string }) {
         <a href={back} className="flex size-10 items-center justify-center rounded-full bg-white shadow-soft" aria-label={`Back to ${shop.name}`}>
           <ArrowLeft className="size-5" />
         </a>
-        <div>
-          <h1 className="text-2xl font-bold">Your order</h1>
-          <p className="text-sm text-[var(--st-muted)]">{shop.name}</p>
+        <div className="min-w-0">
+          <p className="truncate text-xs font-bold uppercase tracking-[0.14em] text-[var(--st-muted)]">{shop.name}</p>
+          <h1 className="font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">Your order</h1>
         </div>
       </header>
       {lines.length === 0 ? (
@@ -401,7 +401,11 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
             </div>
           )}
 
-          <dl className={`${card} space-y-1 text-sm`}>
+          <dl className={`${card} relative space-y-1 pt-6 text-sm`}>
+            {/* Receipt edge: notches cut in the page colour, a torn-paper dashed line between them. */}
+            <span aria-hidden className="absolute -left-3 top-2 size-6 rounded-full bg-[var(--st-bg)]" />
+            <span aria-hidden className="absolute -right-3 top-2 size-6 rounded-full bg-[var(--st-bg)]" />
+            <span aria-hidden className="absolute inset-x-5 top-5 border-t-2 border-dashed border-[var(--st-line)]" />
             <div className="flex justify-between">
               <dt className="text-[var(--st-muted)]">Items</dt>
               <dd className="tabular">{money(subtotal)}</dd>
@@ -430,9 +434,9 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
                 <dd className="tabular">{zone ? (zone.feeKobo ? money(zone.feeKobo) : "Free") : ordering.zones.length ? "Choose area" : "Agreed with shop"}</dd>
               </div>
             )}
-            <div className="flex justify-between pt-1 text-base font-bold">
-              <dt>Total</dt>
-              <dd className="tabular">{money(total)}</dd>
+            <div className="!mt-3 flex items-baseline justify-between border-t-2 border-dashed border-[var(--st-line)] pt-3">
+              <dt className="font-bold">Total</dt>
+              <dd className="font-display text-2xl font-bold tabular">{money(total)}</dd>
             </div>
             <p className="pt-1 text-xs text-[var(--st-muted)]">
               {payment === "ON_DELIVERY" ? "You pay the shop directly. Nothing is charged now." : `You pay ${money(payNow)} now${payment === "LAYAWAY" ? `, ${money(total - payNow)} later` : ""}.`}

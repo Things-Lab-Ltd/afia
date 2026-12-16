@@ -40,6 +40,7 @@ const shopsInBbox = ({ minLng, minLat, maxLng, maxLat }, category) =>
 const nearbyShops = ({ lat, lng, radius, category }) =>
   prisma.$queryRaw`
     SELECT s.id, s.name, s.slug, s.latitude, s.longitude, s.status, s."logoUrl", s.area, s.landmark,
+           s.building, s.line, s."shopNumber",
            ${closedColumn},
            c.slug AS "categorySlug", c.name AS "categoryName",
            ROUND(ST_Distance(s.location, ${buyerPoint(lat, lng)})::numeric)::int AS "distanceM"
@@ -92,6 +93,7 @@ const searchShops = ({ q, lat, lng, radius, category }) => {
   const like = `%${escapeLike(q)}%`;
   return prisma.$queryRaw`
     SELECT s.id, s.name, s.slug, s.latitude, s.longitude, s.status, s."logoUrl", s.area,
+           s.building, s.line, s."shopNumber",
            ${closedColumn},
            ROUND(ST_Distance(s.location, ${buyerPoint(lat, lng)})::numeric)::int AS "distanceM"
     FROM "Shop" s

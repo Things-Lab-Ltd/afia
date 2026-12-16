@@ -282,6 +282,10 @@ export interface MapShop {
   distanceM?: number;
   landmark?: string | null;
   categoryName?: string | null;
+  // Market address; only the list queries send these, not the map's pins.
+  building?: string | null;
+  line?: string | null;
+  shopNumber?: string | null;
 }
 
 export interface SearchProduct {
