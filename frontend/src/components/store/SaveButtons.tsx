@@ -18,11 +18,10 @@ export function ShopSaveButtons({ shopId }: { shopId: string }) {
     <>
       <button
         type="button"
-        disabled={s.signedIn && !s.ready}
         onClick={() =>
           s
-            .setFollow(shopId, !following)
-            .then((done) => done && toast(following ? "Stopped following" : "Following: you'll hear about their sales"))
+            .setFollow(shopId)
+            .then((now) => now !== null && toast(now ? "Following: you'll hear about their sales" : "Stopped following"))
             .catch(fail)
         }
         className={cn("flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold shadow-soft backdrop-blur", following ? "bg-ink text-white" : "bg-white/90 text-stone-900")}
@@ -33,11 +32,10 @@ export function ShopSaveButtons({ shopId }: { shopId: string }) {
       </button>
       <button
         type="button"
-        disabled={s.signedIn && !s.ready}
         onClick={() =>
           s
             .toggleShop(shopId)
-            .then((done) => done && toast(saved ? "Removed from saved shops" : "Saved to your shops"))
+            .then((now) => now !== null && toast(now ? "Saved to your shops" : "Removed from saved shops"))
             .catch(fail)
         }
         className={round}
@@ -57,11 +55,10 @@ export function WishlistButton({ productId }: { productId: string }) {
   return (
     <button
       type="button"
-      disabled={s.signedIn && !s.ready}
       onClick={() =>
         s
           .toggleWishlist(productId)
-          .then((done) => done && toast(on ? "Removed from your wishlist" : "Added to your wishlist"))
+          .then((now) => now !== null && toast(now ? "Added to your wishlist" : "Removed from your wishlist"))
           .catch((err) => toast(err instanceof Error ? err.message : "Couldn't save that", "error"))
       }
       className={round}

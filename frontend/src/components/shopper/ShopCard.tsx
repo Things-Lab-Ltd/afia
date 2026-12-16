@@ -21,8 +21,8 @@ export default function ShopCard({ shop }: { shop: CatalogShopResult }) {
 
   const follow = () =>
     saved
-      .setFollow(shop.id, !following)
-      .then((done) => done && toast(following ? `Stopped following ${shop.name}` : `Following ${shop.name}: you'll hear about their sales`))
+      .setFollow(shop.id)
+      .then((now) => now !== null && toast(now ? `Following ${shop.name}: you'll hear about their sales` : `Stopped following ${shop.name}`))
       .catch((err) => toast(err instanceof Error ? err.message : "Couldn't follow that shop", "error"));
 
   return (
@@ -53,7 +53,6 @@ export default function ShopCard({ shop }: { shop: CatalogShopResult }) {
         <button
           type="button"
           onClick={follow}
-          disabled={saved.signedIn && !saved.ready}
           aria-pressed={following}
           className={cn(
             "flex h-10 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50",
