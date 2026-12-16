@@ -37,7 +37,8 @@ export const locationLine = (shop: {
     shop.addressLine,
     shop.area,
   ]
-    .filter(Boolean)
+    // Skips repeats, e.g. a shop whose area is also its market: "Ogbete Main Market" once.
+    .filter((part, i, all): part is string => Boolean(part) && all.findIndex((x) => x?.trim().toLowerCase() === part!.trim().toLowerCase()) === i)
     .join(", ");
 
 const nairaWhole = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 0, maximumFractionDigits: 0 });

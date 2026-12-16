@@ -7,6 +7,7 @@ import { ArrowLeft, BadgeCheck, Clock, Loader2, MapPin, Megaphone, Navigation, P
 import { addToCart, cartCount, cartHref, useCart } from "@/lib/cart";
 import { api } from "@/lib/api";
 import { mainUrl } from "@/lib/config";
+import StallTag, { stallText } from "@/components/shopper/StallTag";
 import { directionsUrl, locationLine, telUrl, whatsappUrl, nearLandmark, money } from "@/lib/format";
 import { hoursRows, isTemporarilyClosed, openNow } from "@/lib/hours";
 import { bulkLabel, priceLabel, saleBadge, wasLabel } from "@/lib/productPrice";
@@ -243,14 +244,19 @@ export default function StoreView({ shop, preview = false }: { shop: PublicShop;
               {shop.name}
               {shop.visitInStore && <BadgeCheck className="size-7 shrink-0 text-[var(--st-accent)]" aria-label="Location confirmed" />}
             </h1>
-            <div className="mt-2 flex flex-wrap gap-2">
+            {physical && stallText(shop) && (
+              <div className="mt-2.5">
+                <StallTag tone="store">{stallText(shop)}</StallTag>
+              </div>
+            )}
+            <div className="mt-2.5 flex flex-wrap gap-2">
               {shop.visitInStore && <VisitInStoreBadge />}
               {!physical && <OnlineBadge />}
               <TrustBadges shop={shop} preview={preview} />
             </div>
             <div className={`mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${muted}`}>
               {shop.category && <span>{shop.category.name}</span>}
-              {physical && shop.area && (
+              {physical && shop.area && (shop.building || shop.shopNumber) && shop.area.trim().toLowerCase() !== shop.building?.trim().toLowerCase() && (
                 <span className="flex items-center gap-1">
                   <MapPin className="size-4" /> {shop.area}
                 </span>

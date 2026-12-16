@@ -23,7 +23,14 @@ export default function MiniMap({ lat, lng, name, href }: { lat: number; lng: nu
     el.className = "afia-pin is-selected";
     el.innerHTML = `<span class="afia-pin-head"><span class="bg-brand-50 text-brand-800">${name.trim().charAt(0).toUpperCase().replace(/[<>&"']/g, "")}</span></span>`;
     new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([lng, lat]).addTo(map);
-    return () => map.remove();
+    // The map draws at the box's size when it starts; redraw when the box changes (the page finishing
+    // its layout, a phone turning), or it stays the old width with blank space beside it.
+    const resize = new ResizeObserver(() => map.resize());
+    resize.observe(container.current);
+    return () => {
+      resize.disconnect();
+      map.remove();
+    };
   }, [lat, lng, name]);
 
   return (

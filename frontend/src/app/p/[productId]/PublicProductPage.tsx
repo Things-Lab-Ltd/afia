@@ -25,6 +25,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Avatar, Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
+import StallTag, { stallText } from "@/components/shopper/StallTag";
 
 export default function PublicProductPage() {
   const { productId } = useParams<{ productId: string }>();
@@ -329,7 +330,14 @@ export default function PublicProductPage() {
             <div className="flex gap-3 border-t border-stone-100 p-4 text-sm">
               <MapPin className="mt-0.5 size-4 shrink-0 text-brand-700" />
               <div className="flex-1">
-                <p className="font-medium">{locationLine(shop) || "See the pin on the map"}</p>
+                {shop.building || shop.shopNumber ? (
+                  <>
+                    <StallTag size="sm">{stallText(shop)}</StallTag>
+                    <p className="mt-1.5 font-medium">{locationLine({ addressLine: shop.addressLine, area: shop.area }) || locationLine(shop)}</p>
+                  </>
+                ) : (
+                  <p className="font-medium">{locationLine(shop) || "See the pin on the map"}</p>
+                )}
                 {shop.landmark && <p className="text-stone-500">{nearLandmark(shop.landmark)}</p>}
               </div>
               <a href={directionsUrl(pin.lat, pin.lng)} target="_blank" rel="noopener noreferrer" className="flex h-9 items-center gap-1.5 self-center rounded-full bg-brand-50 px-3 text-sm font-semibold text-brand-800">
