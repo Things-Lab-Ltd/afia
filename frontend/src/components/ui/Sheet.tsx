@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "./cn";
 
@@ -32,9 +33,12 @@ export function Sheet({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  // Rendered at the end of <body>, not where it's used: a parent with a blur, transform or filter
+  // (like a frosted top bar) would otherwise trap the sheet inside itself instead of the screen.
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" className="absolute inset-0 animate-fade-in bg-ink/40 backdrop-blur-[2px]" onClick={onClose} aria-label="Close" />
       <div
@@ -53,6 +57,9 @@ export function Sheet({
         <div className="overflow-y-auto px-5 pb-5">{children}</div>
         {footer && <div className="pb-safe-5 border-t border-stone-100 px-5 pt-4">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
+
+const noop = () => () => {};

@@ -11,7 +11,8 @@ import CartSync from "@/components/CartSync";
 import CartSavePrompt from "@/components/CartSavePrompt";
 
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
+// Width and optical size too: the home page sets its big line narrow, like a painted market signboard.
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], axes: ["opsz", "wdth"] });
 
 export const metadata: Metadata = {
   title: { default: `${BRAND} — ${TAGLINE}`, template: `%s · ${BRAND}` },

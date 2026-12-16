@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cacheLife } from "next/cache";
-import { ArrowRight, BadgeCheck, CheckCircle2, MapPin, Navigation, Package, Phone, ReceiptText, Search, ShieldCheck, Store, TrendingUp } from "lucide-react";
+import { ArrowRight, BadgeCheck, MapPin, Package, ReceiptText, Store, TrendingUp, Truck } from "lucide-react";
 import { SERVER_API_URL } from "@/lib/config";
 import { CategoryIcon, SHORT_NAMES } from "@/lib/categoryIcons";
 import type { Category } from "@/lib/types";
 import Logo from "@/components/brand/Logo";
 import LandingAuthLinks from "@/components/LandingAuthLinks";
+import HeroSearch from "@/components/landing/HeroSearch";
+import LandingCartLink from "@/components/landing/LandingCartLink";
 import { BRAND, TAGLINE } from "@/lib/brand";
 
 export const metadata: Metadata = { title: { absolute: `${BRAND} — ${TAGLINE}` } };
@@ -40,113 +42,130 @@ export default async function Home() {
   return (
     <div className="min-h-dvh overflow-x-hidden">
       <header className="sticky top-0 z-30 border-b border-stone-200/60 bg-canvas/85 backdrop-blur-lg">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4">
           <Link href="/" className="text-2xl">
             <Logo />
           </Link>
           <nav className="flex items-center gap-1 text-sm sm:gap-2">
             <Link href="/explore" className="hidden rounded-full px-4 py-2 font-semibold text-stone-600 hover:bg-stone-100 sm:block">
-              Explore map
+              Map
             </Link>
+            <LandingCartLink />
             <LandingAuthLinks />
           </nav>
         </div>
       </header>
 
       <main>
-        {/* Hero */}
-        <section className="relative">
-          <div className="absolute inset-x-0 top-0 -z-10 h-[640px] bg-[radial-gradient(ellipse_at_top_right,var(--color-brand-100),transparent_60%)]" />
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-12 lg:grid-cols-[1.05fr_1fr] lg:pt-20">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand-800 shadow-soft ring-1 ring-stone-900/5">
-                <span className="size-2 rounded-full bg-brand-500" /> Shops on the map. Stores online.
-              </span>
-              <h1 className="mt-5 text-5xl font-bold leading-[1.02] sm:text-6xl lg:text-7xl">
-                Find it <span className="text-brand-700">near you.</span>
-                <br />
-                Sell it <span className="relative whitespace-nowrap">smarter.<svg className="absolute -bottom-2 left-0 w-full text-marigold-400" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden><path d="M2 9C50 3 150 3 198 9" stroke="currentColor" strokeWidth="5" fill="none" strokeLinecap="round" /></svg></span>
-              </h1>
-              <p className="mt-6 max-w-lg text-lg text-stone-600">
-                Buyers see who has what they need, the price, and whether they can walk in. Sellers, with a shop or online only, get a free app for stock, staff, invoices and receipts.
-              </p>
-
-              <form action="/search" className="mt-8 flex max-w-lg items-center gap-2 rounded-full bg-white p-2 pl-5 shadow-lift ring-1 ring-stone-900/5">
-                <Search className="size-5 shrink-0 text-stone-400" />
-                <input type="search" name="q" placeholder="Phone charger, ankara, a shop's name…" className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-stone-400" aria-label="Search products or shops" minLength={2} required />
-                <button type="submit" className="h-11 rounded-full bg-brand-700 px-5 font-semibold text-white transition hover:bg-brand-800">
-                  Search
-                </button>
-              </form>
-              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-stone-500">
-                <Link href="/explore" className="flex items-center gap-1.5 font-semibold text-brand-700 hover:text-brand-800">
-                  <MapPin className="size-4" /> Open the map
-                </Link>
-                <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="size-4 text-brand-600" /> Verified shop locations
-                </span>
-              </div>
-            </div>
-
-            <HeroVisual />
-          </div>
-        </section>
-
-        {/* Categories */}
-        {categories.length > 0 && (
-          <section className="mx-auto max-w-6xl px-4 pb-20">
-            <div className="flex items-end justify-between">
-              <h2 className="text-2xl font-bold sm:text-3xl">What are you looking for?</h2>
-              <Link href="/explore" className="hidden items-center gap-1 text-sm font-semibold text-brand-700 sm:flex">
-                All shops <ArrowRight className="size-4" />
-              </Link>
-            </div>
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {categories.map((c) => (
-                <Link key={c.id} href={`/search?category=${encodeURIComponent(c.slug)}`} className="group flex items-center gap-3 rounded-3xl bg-white p-4 shadow-soft ring-1 ring-stone-900/5 transition hover:-translate-y-0.5 hover:shadow-lift">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 transition group-hover:bg-brand-700 group-hover:text-white">
-                    <CategoryIcon slug={c.slug} className="size-5" />
-                  </span>
-                  <span className="text-sm font-semibold leading-tight">{SHORT_NAMES[c.slug] ?? c.name}</span>
+        {/* The search is the headline. Beside it, what an answer looks like. */}
+        <section className="mx-auto grid max-w-6xl gap-x-14 gap-y-12 px-4 pb-20 pt-10 sm:pt-16 lg:grid-cols-[1.45fr_1fr] lg:items-center lg:pb-24 lg:pt-20">
+          <div>
+            <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-stone-500">
+              <span className="size-2 rounded-full bg-marigold-400" /> Shops in Enugu&apos;s markets, and stores online
+            </p>
+            <HeroSearch />
+            <div className="mt-8 flex flex-wrap items-center gap-2 text-sm">
+              <span className="mr-1 text-stone-500">People are looking for</span>
+              {POPULAR.map((q) => (
+                <Link key={q} href={`/search?q=${encodeURIComponent(q)}`} className="rounded-full bg-white px-3.5 py-1.5 font-medium text-stone-700 ring-1 ring-stone-900/10 transition hover:text-brand-800 hover:ring-brand-600">
+                  {q}
                 </Link>
               ))}
+            </div>
+          </div>
+          <AnswerCard />
+        </section>
+
+        {/* Categories, laid out like the market's lines: one trade per line. */}
+        {categories.length > 0 && (
+          <section className="border-y border-stone-200/80 bg-white">
+            <div className="mx-auto max-w-6xl px-4 py-14 sm:py-16">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-3xl font-bold sm:text-4xl">Or walk the lines</h2>
+                  <p className="mt-1.5 text-stone-600">Every trade in its own line, the way the market is laid out.</p>
+                </div>
+                <Link href="/explore" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800">
+                  See shops on the map <ArrowRight className="size-4" />
+                </Link>
+              </div>
+              <div className="mt-8 grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
+                {categories.map((c) => (
+                  <Link key={c.id} href={`/search?category=${encodeURIComponent(c.slug)}`} className="group flex items-center gap-3 border-b border-stone-200/80 py-3.5 transition">
+                    <CategoryIcon slug={c.slug} className="size-5 shrink-0 text-brand-600 transition group-hover:text-marigold-500" />
+                    <span className="min-w-0 flex-1 font-semibold leading-tight text-stone-800 group-hover:text-brand-800">{SHORT_NAMES[c.slug] ?? c.name}</span>
+                    <ArrowRight className="size-4 shrink-0 -translate-x-1 text-stone-300 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
+                  </Link>
+                ))}
+              </div>
             </div>
           </section>
         )}
 
-        {/* Buyers */}
-        <section className="bg-white py-20">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 lg:grid-cols-2">
-            <MapVisual />
-            <div>
-              <p className="text-sm font-bold uppercase tracking-wider text-brand-700">For buyers</p>
-              <h2 className="mt-2 text-4xl font-bold leading-tight">Stop asking around. See who has it.</h2>
-              <ol className="mt-8 space-y-6">
-                {[
-                  { icon: Search, title: "Search for it", body: "A phone charger, ankara fabric, brake pads, a school bag." },
-                  { icon: MapPin, title: "See who has it nearby", body: "Shops that sell it appear on the map, nearest first, with prices where the seller lists them." },
-                  { icon: Navigation, title: "Go and buy", body: "Call or WhatsApp first, then get directions straight to the shop door, down to the floor and shop number." },
-                ].map(({ icon: Icon, title, body }) => (
-                  <li key={title} className="flex gap-4">
-                    <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
-                      <Icon className="size-5" />
-                    </span>
-                    <div>
-                      <h3 className="font-bold">{title}</h3>
-                      <p className="mt-0.5 text-stone-600">{body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <Link href="/explore" className="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-brand-700 px-6 font-semibold text-white hover:bg-brand-800">
-                Explore the map <ArrowRight className="size-4" />
-              </Link>
+        {/* The two real ways to buy on Afia. */}
+        <section className="mx-auto max-w-6xl px-4 py-20">
+          <h2 className="max-w-xl text-3xl font-bold leading-tight sm:text-4xl">Walk in, or have it brought to you.</h2>
+          <div className="mt-10 grid gap-5 lg:grid-cols-2">
+            <div className="overflow-hidden rounded-[32px] bg-white shadow-soft ring-1 ring-stone-900/5">
+              <div className="relative h-48 bg-[#f4f1ea]" aria-hidden>
+                <MapSketch />
+                <Pin x="28%" y="48%" letter="A" tone="bg-sky-100 text-sky-800" />
+                <Pin x="70%" y="40%" letter="N" tone="bg-rose-100 text-rose-800" />
+                <Pin x="52%" y="78%" letter="C" tone="bg-marigold-100 text-marigold-700" selected />
+                <span className="absolute bottom-4 left-4">
+                  <StallTag>Ogbete Main Market · Line 9, Shop 31</StallTag>
+                </span>
+              </div>
+              <div className="p-6 sm:p-8">
+                <h3 className="flex items-center gap-2 text-xl font-bold">
+                  <MapPin className="size-5 text-brand-600" /> Walk in
+                </h3>
+                <p className="mt-2 text-stone-600">Shops with a real address: the market, the line and the shop number. Call or WhatsApp first, then get directions to the door.</p>
+                <Link href="/explore" className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-brand-700 px-5 font-semibold text-white hover:bg-brand-800">
+                  Open the map <ArrowRight className="size-4" />
+                </Link>
+              </div>
+            </div>
+            <div className="overflow-hidden rounded-[32px] bg-white shadow-soft ring-1 ring-stone-900/5">
+              <div className="flex h-48 items-center justify-center gap-3 bg-brand-50 px-6" aria-hidden>
+                <div className="w-full max-w-xs rounded-3xl bg-white p-4 shadow-lift">
+                  <div className="flex items-center justify-between text-xs font-semibold text-stone-500">
+                    <span>Order from Nkem Wax Prints</span>
+                    <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Online store</span>
+                  </div>
+                  <div className="mt-3 flex justify-between text-sm">
+                    <span>Ankara, 6 yards × 1</span>
+                    <span className="font-semibold tabular-nums">₦21,500</span>
+                  </div>
+                  <div className="mt-1 flex justify-between text-sm text-stone-500">
+                    <span>Delivery to Independence Layout</span>
+                    <span className="tabular-nums">₦1,500</span>
+                  </div>
+                  <div className="mt-3 flex justify-between border-t border-dashed border-stone-200 pt-2 font-bold">
+                    <span>Pay on delivery</span>
+                    <span className="tabular-nums">₦23,000</span>
+                  </div>
+                </div>
+              </div>
+              <div className="p-6 sm:p-8">
+                <h3 className="flex items-center gap-2 text-xl font-bold">
+                  <Truck className="size-5 text-brand-600" /> Order online
+                </h3>
+                <p className="mt-2 text-stone-600">Stores that deliver across Enugu or keep it for you to pick up. Pay on delivery, or online where the shop takes it.</p>
+                <Link href="#search" className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-brand-50 px-5 font-semibold text-brand-800 hover:bg-brand-100">
+                  Search for something <ArrowRight className="size-4" />
+                </Link>
+              </div>
             </div>
           </div>
+          <p className="mt-6 flex items-start gap-2 text-sm text-stone-500">
+            <BadgeCheck className="mt-0.5 size-4 shrink-0 text-brand-600" />
+            A tick beside a shop&apos;s name means Afia has checked who runs it.
+          </p>
         </section>
 
         {/* Sellers */}
-        <section className="py-20">
+        <section className="pb-20">
           <div className="mx-auto max-w-6xl px-4">
             <div className="overflow-hidden rounded-[40px] bg-brand-900 text-white">
               <div className="grid items-center gap-10 p-8 sm:p-12 lg:grid-cols-[1fr_1.1fr] lg:p-16">
@@ -197,66 +216,60 @@ export default async function Home() {
   );
 }
 
+const POPULAR = ["Phone charger", "Ankara", "Brake pads", "Rice"];
+
 /* ——— Product visuals built from the real UI pieces, not stock art ——— */
 
-function HeroVisual() {
+// A shop's exact place in the market, styled after the painted boards over market stalls.
+function StallTag({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative mx-auto w-full max-w-[460px] lg:mx-0 lg:ml-auto" aria-hidden>
-      {/* Map card */}
-      <div className="relative aspect-[4/5] overflow-hidden rounded-[36px] bg-[#f4f1ea] shadow-float ring-1 ring-stone-900/5">
-        <MapSketch />
-        <Pin x="22%" y="30%" letter="A" tone="bg-sky-100 text-sky-800" />
-        <Pin x="68%" y="22%" letter="U" tone="bg-rose-100 text-rose-800" />
-        <Pin x="60%" y="58%" letter="C" tone="bg-marigold-100 text-marigold-700" selected />
-        <Pin x="26%" y="66%" letter="H" tone="bg-violet-100 text-violet-800" />
-        <span className="absolute left-[44%] top-[44%] size-5 rounded-full border-[3px] border-white bg-blue-600 shadow-[0_0_0_10px_rgb(37_99_235/0.15)]" />
-        <div className="absolute inset-x-4 top-4 flex items-center gap-2 rounded-full bg-white p-1.5 pl-4 shadow-lift">
-          <Search className="size-4 text-stone-400" />
-          <span className="flex-1 text-sm text-stone-500">iphone 13</span>
-          <span className="rounded-full bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white">Search</span>
+    <span className="inline-block -rotate-1 rounded-md bg-marigold-400 px-2.5 py-1 font-display text-[13px] font-bold uppercase leading-none tracking-wide text-brand-950 shadow-[0_2px_0_rgb(11_66_49/0.25)] [font-stretch:80%]">
+      {children}
+    </span>
+  );
+}
+
+// What a search answers: who has it, exactly where, and the exact price.
+function AnswerCard() {
+  const rows = [
+    { letter: "A", tone: "bg-sky-100 text-sky-800", name: "Ada Fabrics", verified: true, place: "Ogbete Main Market · Line 9, Shop 31", price: "₦8,500", unit: "per yard", how: "Walk in · 1.2 km · Open now" },
+    { letter: "U", tone: "bg-rose-100 text-rose-800", name: "Uche & Sons Textiles", verified: true, place: "New Market · Block C, Shop 4", price: "₦7,950", unit: "per yard", how: "Walk in · 2.8 km · Open now" },
+    { letter: "N", tone: "bg-violet-100 text-violet-800", name: "Nkem Wax Prints", verified: false, place: null, price: "₦21,500", unit: "6 yards", how: "Online store · Delivers in Enugu" },
+  ];
+  return (
+    <div className="relative mx-auto w-full max-w-md lg:mx-0 lg:ml-auto" aria-hidden>
+      <div className="absolute -inset-3 -z-10 rotate-2 rounded-[40px] bg-brand-100/70" />
+      <div className="rounded-[32px] bg-white p-2 shadow-float ring-1 ring-stone-900/5">
+        <div className="flex items-center justify-between px-4 pb-2 pt-3">
+          <p className="text-sm">
+            <span className="font-semibold">&ldquo;ankara wax print&rdquo;</span> <span className="text-stone-500">· 3 shops have it</span>
+          </p>
+          <span className="text-xs font-semibold text-stone-400">Nearest first</span>
         </div>
-        <div className="absolute inset-x-4 bottom-4 rounded-3xl bg-white p-4 shadow-lift">
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-marigold-100 font-display font-bold text-marigold-700">C</span>
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1 font-bold">
-                Coal City Phones <BadgeCheck className="size-4 text-brand-600" />
-              </p>
-              <p className="text-xs text-stone-500">Ogui Road · 380 m · <span className="font-semibold text-brand-700">Open now</span></p>
-            </div>
-          </div>
-          <div className="mt-3 flex gap-2">
-            <span className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-brand-700 text-xs font-semibold text-white">
-              <Navigation className="size-3.5" /> Directions
-            </span>
-            <span className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-brand-50 text-xs font-semibold text-brand-800">
-              <Phone className="size-3.5" /> Call
-            </span>
-          </div>
-        </div>
-      </div>
-      {/* Floating receipt */}
-      <div className="absolute -left-6 top-1/3 hidden w-52 -rotate-3 rounded-3xl bg-white p-4 shadow-float ring-1 ring-stone-900/5 sm:block lg:-left-16">
-        <div className="flex items-center gap-2 text-brand-700">
-          <CheckCircle2 className="size-5" />
-          <span className="text-sm font-bold">Paid · RCT-0042</span>
-        </div>
-        <div className="mt-3 space-y-1.5 text-xs text-stone-500">
-          <div className="flex justify-between"><span>iPhone 13 × 1</span><span className="font-semibold text-ink">₦520,000</span></div>
-          <div className="flex justify-between"><span>Fast charger × 2</span><span className="font-semibold text-ink">₦16,000</span></div>
-        </div>
-        <div className="mt-3 flex justify-between border-t border-dashed border-stone-200 pt-2 text-sm font-bold">
-          <span>Total</span>
-          <span>₦536,000</span>
-        </div>
-      </div>
-      {/* Floating stat */}
-      <div className="absolute -right-3 top-[18%] hidden rotate-2 rounded-3xl bg-brand-800 p-4 text-white shadow-float sm:block lg:-right-8">
-        <p className="text-xs text-brand-200">Sales today</p>
-        <p className="font-display text-2xl font-bold">₦1.2m</p>
-        <p className="flex items-center gap-1 text-xs text-brand-200">
-          <TrendingUp className="size-3" /> 14 sales
-        </p>
+        <ul className="space-y-1">
+          {rows.map((r) => (
+            <li key={r.name} className="rounded-3xl bg-canvas/70 p-4">
+              <div className="flex items-start gap-3">
+                <span className={`flex size-10 shrink-0 items-center justify-center rounded-2xl font-display font-bold ${r.tone}`}>{r.letter}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1 truncate font-bold">
+                    {r.name} {r.verified && <BadgeCheck className="size-4 shrink-0 text-brand-600" />}
+                  </p>
+                  <p className="mt-0.5 text-xs text-stone-500">{r.how}</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-display text-lg font-bold tabular-nums">{r.price}</p>
+                  <p className="text-[11px] text-stone-500">{r.unit}</p>
+                </div>
+              </div>
+              {r.place && (
+                <div className="mt-3 pl-[52px]">
+                  <StallTag>{r.place}</StallTag>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
@@ -293,23 +306,6 @@ function MapSketch() {
   );
 }
 
-function MapVisual() {
-  return (
-    <div className="relative aspect-[5/4] overflow-hidden rounded-[36px] bg-[#f4f1ea] shadow-lift ring-1 ring-stone-900/5" aria-hidden>
-      <MapSketch />
-      <Pin x="30%" y="35%" letter="A" tone="bg-sky-100 text-sky-800" />
-      <Pin x="62%" y="30%" letter="G" tone="bg-lime-100 text-lime-800" />
-      <Pin x="48%" y="62%" letter="L" tone="bg-rose-100 text-rose-800" selected />
-      <span className="absolute left-[78%] top-[56%] flex size-12 items-center justify-center rounded-full border-[3px] border-white bg-brand-700 font-bold text-white shadow-[0_0_0_6px_rgb(18_128_86/0.2)]">12</span>
-      <div className="absolute bottom-4 left-4 right-4 flex gap-2 overflow-hidden sm:right-auto">
-        {["Phones", "Fashion", "Groceries", "Auto"].map((c, i) => (
-          <span key={c} className={`rounded-full px-3.5 py-2 text-xs font-semibold shadow-soft ${i === 0 ? "bg-brand-700 text-white" : "bg-white text-stone-700"}`}>{c}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function SellerVisual() {
   const bars = [35, 55, 42, 70, 48, 82, 100];
   return (
@@ -326,11 +322,11 @@ function SellerVisual() {
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-brand-800 p-4 text-white">
             <p className="text-xs text-brand-200">Sales today</p>
-            <p className="font-display text-2xl font-bold">₦184,500</p>
+            <p className="font-display text-2xl font-bold tabular-nums">₦184,500</p>
           </div>
           <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-900/5">
             <p className="text-xs text-stone-500">Unpaid</p>
-            <p className="font-display text-2xl font-bold">₦62k</p>
+            <p className="font-display text-2xl font-bold tabular-nums">₦62,000</p>
           </div>
         </div>
         <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-stone-900/5">
