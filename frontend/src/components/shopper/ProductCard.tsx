@@ -19,7 +19,7 @@ export default function ProductCard({ product: p }: { product: CatalogProduct })
 
   const add = () => {
     try {
-      addToCart(p.shop, { productId: p.id, quantity: 1 });
+      addToCart(p.shop, { productId: p.id, quantity: 1 }, p.quantity);
       toast(`Added to your cart at ${p.shop.name}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Couldn't add that to your cart", "error");

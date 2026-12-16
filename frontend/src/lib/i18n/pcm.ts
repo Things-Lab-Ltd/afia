@@ -97,6 +97,8 @@ export const pcm: Record<MessageKey, string> = {
   "buy.chooseOption": "Choose the one you want",
   "buy.priceUpdated": "Price change {when}",
   "buy.addToCart": "Put am for cart",
+  "buy.inCart": "{count} don already dey your cart",
+  "buy.allInCart": "All {count} don dey your cart",
   "buy.askOnWhatsApp": "Ask for WhatsApp",
   "buy.callShop": "Call the shop",
   "buy.makeOffer": "Price am",

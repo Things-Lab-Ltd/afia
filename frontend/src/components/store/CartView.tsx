@@ -276,7 +276,14 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
               {l.gone ? (
                 <p className="text-sm font-semibold text-red-600">{l.why}</p>
               ) : l.stock < l.quantity ? (
-                <p className="text-sm font-semibold text-red-600">{l.stock === 0 ? "Out of stock" : `Only ${l.stock} left`}</p>
+                <p className="text-sm font-semibold text-red-600">
+                  {l.stock === 0 ? "Out of stock" : `Only ${l.stock} left`}
+                  {l.stock > 0 && !l.fixed && (
+                    <button type="button" onClick={() => setLineQuantity(shop.id, l, l.stock)} className="ml-2 underline underline-offset-2">
+                      Change to {l.stock}
+                    </button>
+                  )}
+                </p>
               ) : (
                 <p className="text-sm tabular text-[var(--st-muted)]">{money(l.unit!)} each</p>
               )}
@@ -284,7 +291,7 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
                 {l.fixed ? (
                   <span className="text-sm font-semibold">Qty {l.quantity}</span>
                 ) : (
-                  <Stepper size="sm" value={l.quantity} min={1} max={l.bundleId ? 20 : 999} onChange={(q) => setLineQuantity(shop.id, l, q)} />
+                  <Stepper size="sm" value={l.quantity} min={1} max={l.bundleId ? 20 : Math.max(1, Math.min(999, l.stock))} onChange={(q) => setLineQuantity(shop.id, l, q)} />
                 )}
                 <button type="button" onClick={() => setLineQuantity(shop.id, l, 0)} className="rounded-full p-2 text-[var(--st-muted)]" aria-label={`Remove ${l.name}`}>
                   <Trash2 className="size-4" />

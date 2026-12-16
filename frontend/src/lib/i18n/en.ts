@@ -93,6 +93,8 @@ export const en = {
   "buy.chooseOption": "Choose an option",
   "buy.priceUpdated": "Price updated {when}",
   "buy.addToCart": "Add to cart",
+  "buy.inCart": "{count} already in your cart",
+  "buy.allInCart": "All {count} are in your cart",
   "buy.askOnWhatsApp": "Ask on WhatsApp",
   "buy.callShop": "Call shop",
   "buy.makeOffer": "Make an offer",

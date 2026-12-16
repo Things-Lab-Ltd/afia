@@ -71,17 +71,33 @@ const same = (a: LineKey, b: LineKey) =>
     ? a.bundleId === b.bundleId
     : a.productId === b.productId && (a.variantId ?? null) === (b.variantId ?? null) && (a.offerToken ?? null) === (b.offerToken ?? null);
 
-export const addToCart = (shop: { id: string; slug: string; name?: string }, line: CartLine) => {
+// How many of one product (or one option of it) the cart already holds, offer lines included:
+// they all come out of the same stock.
+export const heldInCart = (cart: Cart | null, productId: string, variantId?: string | null) =>
+  cart?.lines.reduce((n, l) => (l.productId === productId && (l.variantId ?? null) === (variantId ?? null) ? n + l.quantity : n), 0) ?? 0;
+
+// Adds to the shop's cart and returns how many were added. stock (what the shop has, when known)
+// caps the total in the cart: past it, fewer are added, and none at all is an error to show.
+// The server checks stock again when the order is placed.
+export const addToCart = (shop: { id: string; slug: string; name?: string }, line: CartLine, stock?: number): number => {
   const cart = read(shop.id) ?? { shopId: shop.id, slug: shop.slug, lines: [] };
   const existing = cart.lines.find((l) => same(l, line));
   if (!existing && cart.lines.length >= MAX_LINES) throw new Error(`Up to ${MAX_LINES} different items per order`);
   // An offer is for a fixed quantity, so adding it again doesn't add more.
+  if (existing?.offerToken) return 0;
+  let quantity = line.quantity;
+  if (line.productId && stock !== undefined) {
+    const room = Math.max(0, stock - heldInCart(cart, line.productId, line.variantId));
+    if (room === 0) throw new Error(stock > 0 ? `You already have all ${stock} in your cart. That's all the shop has.` : "This is out of stock");
+    quantity = Math.min(quantity, room);
+  }
   const lines = existing
-    ? cart.lines.map((l) => (same(l, line) && !l.offerToken ? { ...l, quantity: Math.min(999, l.quantity + line.quantity) } : l))
-    : [...cart.lines, line];
+    ? cart.lines.map((l) => (same(l, line) ? ({ ...l, quantity: Math.min(999, l.quantity + quantity) } as CartLine) : l))
+    : [...cart.lines, { ...line, quantity } as CartLine];
   write(shop.id, { ...cart, slug: shop.slug, ...(shop.name && { name: shop.name }), lines });
   // For the "sign up to keep your cart" card.
   window.dispatchEvent(new CustomEvent(CART_ADDED));
+  return quantity;
 };
 export const CART_ADDED = "afia:cart-added";
 

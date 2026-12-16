@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BadgeCheck, ChevronRight, HandCoins, MapPin, Navigation, Package, Phone, Share2, ShoppingBag } from "lucide-react";
-import { addToCart, cartCount, cartHref, useCart } from "@/lib/cart";
+import { addToCart, cartCount, cartHref, heldInCart, useCart } from "@/lib/cart";
 import { storeUrl } from "@/lib/config";
 import { track as trackEvent, useTrackShop } from "@/lib/track";
 import { Stepper } from "@/components/ui/Field";
@@ -100,10 +100,14 @@ export default function PublicProductPage() {
   };
   // Buyable here: a shown price, in stock, and an option picked if there are options.
   const canBuy = product.priceMode !== "CALL_FOR_PRICE" && stock > 0 && (!hasVariants || Boolean(variant));
+  // What's already in the cart comes out of the same stock, so the shopper can't add more than the shop has.
+  const inCart = heldInCart(cart, product.id, variant?.id);
+  const room = Math.max(0, stock - inCart);
+  const want = Math.min(qty, Math.max(1, room));
   const add = () => {
     try {
-      addToCart(shop, { productId: product.id, ...(variant && { variantId: variant.id }), quantity: qty });
-      toast(`Added ${qty} × ${itemName}`);
+      const added = addToCart(shop, { productId: product.id, ...(variant && { variantId: variant.id }), quantity: want }, stock);
+      toast(added < want ? `Added ${added} × ${itemName}. That's all the shop has.` : `Added ${added} × ${itemName}`);
       setQty(1);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Couldn't add to cart", "error");
@@ -255,12 +259,17 @@ export default function PublicProductPage() {
           <div className="flex items-center gap-3">
             {/* Same height as the button beside it. */}
             <div className="flex h-13 items-center rounded-2xl bg-white px-1.5 ring-1 ring-inset ring-stone-200">
-              <Stepper value={qty} min={1} max={Math.max(1, stock)} onChange={setQty} />
+              <Stepper value={want} min={1} max={Math.max(1, room)} onChange={setQty} />
             </div>
             <Button className="flex-1" size="lg" icon={<ShoppingBag className="size-5" />} onClick={add}>
               {t("buy.addToCart")}
             </Button>
           </div>
+        )}
+        {canBuy && inCart > 0 && (
+          <p className={cn("-mt-2 text-center text-sm font-medium", room === 0 ? "text-amber-700" : "text-stone-500")}>
+            {room === 0 ? t("buy.allInCart", { count: stock }) : t("buy.inCart", { count: inCart })}
+          </p>
         )}
         {stock <= 0 && (!hasVariants || variant) && <StockAlertButton productId={product.id} variantId={variant?.id ?? null} />}
         {canOffer && (

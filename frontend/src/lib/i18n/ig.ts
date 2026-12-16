@@ -98,6 +98,8 @@ export const ig: Record<MessageKey, string> = {
   "buy.chooseOption": "Họrọ nke ị chọrọ",
   "buy.priceUpdated": "Ọnụahịa gbanwere {when}",
   "buy.addToCart": "Tinye n'ime ụgbọ",
+  "buy.inCart": "{count} adịlarị n'ime ụgbọ gị",
+  "buy.allInCart": "Ha niile ({count}) dị n'ime ụgbọ gị",
   "buy.askOnWhatsApp": "Jụọ na WhatsApp",
   "buy.callShop": "Kpọọ ụlọ ahịa",
   "buy.makeOffer": "Gwa ha ọnụahịa gị",
