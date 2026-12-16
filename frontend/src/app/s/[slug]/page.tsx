@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import PageLoading from "@/components/PageLoading";
+import PerRequest from "@/components/PerRequest";
 import { notFoundMetadata, shopForMeta, shopMetadata } from "@/lib/publicMeta";
 import PublicShopPage from "./PublicShopPage";
 
@@ -14,6 +15,7 @@ export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Prom
 export default function Page() {
   return (
     <Suspense fallback={<PageLoading />}>
+      <PerRequest />
       <PublicShopPage />
     </Suspense>
   );
