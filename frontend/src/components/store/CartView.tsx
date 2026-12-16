@@ -482,13 +482,63 @@ function Placed({ order, back, style }: { order: PlacedOrder; back: string; styl
   ]
     .filter(Boolean)
     .join("\n");
+  const subtotal = order.items.reduce((sum, i) => sum + i.lineTotalKobo, 0);
   return (
-    <main style={style} className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 bg-[var(--st-bg)] p-6 text-center text-[var(--st-text)]">
-      <CheckCircle2 className="size-14 text-[var(--st-accent)]" />
-      <h1 className="text-2xl font-bold">Order {order.number} sent</h1>
-      <p className="text-[var(--st-muted)]">
-        {order.shop.name} has it. {how}. Total {money(order.totalKobo)}. You pay the shop directly.
-      </p>
+    <main style={style} className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 bg-[var(--st-bg)] px-5 py-8 text-[var(--st-text)]">
+      <div className="text-center">
+        <CheckCircle2 className="mx-auto size-11 text-[var(--st-accent)]" />
+        <h1 className="mt-3 font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">Order sent</h1>
+        <p className="mt-2 text-[var(--st-muted)]">{order.shop.name} has it. You pay the shop directly.</p>
+      </div>
+
+      {/* The order as a receipt, so it can be checked against what the shop says. */}
+      <section aria-label={`Order ${order.number}`} className="relative rounded-[var(--st-radius)] bg-[var(--st-surface)] px-5 pb-5 pt-4 text-sm">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--st-muted)]">Order</p>
+          <p className="truncate font-mono text-xs font-semibold">{order.number}</p>
+        </div>
+        <p className="mt-1 font-semibold">{how}</p>
+        <div aria-hidden className="relative my-4">
+          <span className="absolute -left-8 -top-3 size-6 rounded-full bg-[var(--st-bg)]" />
+          <span className="absolute -right-8 -top-3 size-6 rounded-full bg-[var(--st-bg)]" />
+          <span className="block border-t-2 border-dashed border-[var(--st-line)]" />
+        </div>
+        <ul className="space-y-2">
+          {order.items.map((i, n) => (
+            <li key={n} className="flex justify-between gap-3">
+              <span className="min-w-0">
+                <span className="tabular text-[var(--st-muted)]">{i.quantity} ×</span> {i.description}
+              </span>
+              <span className="shrink-0 tabular">{money(i.lineTotalKobo)}</span>
+            </li>
+          ))}
+        </ul>
+        {(order.discountKobo > 0 || order.deliveryKobo > 0) && (
+          <dl className="mt-3 space-y-1 border-t border-[var(--st-line)] pt-3 text-[var(--st-muted)]">
+            <div className="flex justify-between">
+              <dt>Items</dt>
+              <dd className="tabular">{money(subtotal)}</dd>
+            </div>
+            {order.discountKobo > 0 && (
+              <div className="flex justify-between">
+                <dt>Discount</dt>
+                <dd className="tabular">− {money(order.discountKobo)}</dd>
+              </div>
+            )}
+            {order.deliveryKobo > 0 && (
+              <div className="flex justify-between">
+                <dt>Delivery</dt>
+                <dd className="tabular">{money(order.deliveryKobo)}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        <div className="mt-3 flex items-baseline justify-between border-t-2 border-dashed border-[var(--st-line)] pt-3">
+          <span className="font-bold">Total</span>
+          <span className="font-display text-2xl font-bold tabular">{money(order.totalKobo)}</span>
+        </div>
+      </section>
+
       {order.shop.whatsapp && (
         <a href={whatsappUrl(order.shop.whatsapp, message)} target="_blank" rel="noopener noreferrer" className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-[#25D366] font-semibold text-white">
           <WhatsAppGlyph /> Send it on WhatsApp too
@@ -497,7 +547,7 @@ function Placed({ order, back, style }: { order: PlacedOrder; back: string; styl
       <a href={`/i/${order.publicToken}`} className="flex h-12 w-full items-center justify-center rounded-2xl font-semibold ring-1 ring-inset ring-[var(--st-line)]">
         See your order
       </a>
-      <a href={back} className="text-sm font-semibold text-[var(--st-accent)]">
+      <a href={back} className="text-center text-sm font-semibold text-[var(--st-accent)]">
         Back to the store
       </a>
     </main>
