@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ExternalLink, Minus, PackagePlus, Trash2 } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { api, ApiError, errorMessage } from "@/lib/api";
 import { formatPrice, money } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import { uploadProductPhotos } from "@/lib/uploads";
@@ -120,7 +120,14 @@ export default function EditProduct() {
           stockSlot={stockSlot}
           onSubmit={async (payload, photos) => {
             await api(base, { method: "PATCH", auth: true, body: payload });
-            if (photos.length && shop) await uploadProductPhotos(shop.id, product.id, photos);
+            if (photos.length && shop) {
+              try {
+                setProduct((await uploadProductPhotos(shop.id, product.id, photos)).product);
+              } catch (err) {
+                // The details are saved; only the new photos are missing. Saving again retries just the photos.
+                throw new ApiError(err instanceof ApiError ? err.status : 0, `Your changes are saved, but the new photos didn't upload. ${errorMessage(err)}`);
+              }
+            }
             toast("Saved");
             router.push("/dashboard/products");
           }}

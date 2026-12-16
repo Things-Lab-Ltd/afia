@@ -6,7 +6,7 @@ const list = async (req, res) => {
 };
 
 const create = async (req, res) => {
-  res.status(201).json({ product: await service.createProduct(req.params.shopId, req.user, req.body) });
+  res.status(201).json({ product: await service.createProduct(req.params.shopId, req.user, req.body, req.files ?? []) });
 };
 
 const get = async (req, res) => {

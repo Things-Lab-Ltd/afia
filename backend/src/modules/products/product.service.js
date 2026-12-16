@@ -3,7 +3,8 @@ const AppError = require("../../utils/AppError");
 const { withFlash } = require("../promotions/flash");
 const { UPLOADS } = require("../../config/constants");
 const { naira } = require("../../utils/money");
-const { saveImage, deleteImage } = require("../../services/storage.service");
+const crypto = require("crypto");
+const { saveImages, deleteImage, deleteImages } = require("../../services/storage.service");
 const { getShopAccess } = require("../access/access.service");
 const { can } = require("../access/permissions");
 const { logActivity } = require("../activity/activity.service");
@@ -109,14 +110,41 @@ const assertCanSetHidden = (role, data) => {
   }
 };
 
-const createProduct = async (shopId, user, data) => {
+// A category that doesn't exist (an old app, or a removed category) gets a plain answer, not a database error.
+const assertCategory = async (categoryId) => {
+  if (categoryId && !(await prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } }))) {
+    throw new AppError(400, "That category isn't available any more. Choose another one.");
+  }
+};
+
+const tooManyPhotos = (room) =>
+  new AppError(400, `A product can have ${UPLOADS.maxImagesPerProduct} photos. You can add ${Math.max(room, 0)} more.`);
+
+// The product and its photos are saved together or not at all: photos are uploaded first, then the
+// product and its photo records go in one transaction. If anything fails, the uploaded photos are
+// deleted again and nothing is saved, so trying again never makes a second copy of the product.
+const createProduct = async (shopId, user, data, files = []) => {
   const { role } = await getShopAccess(shopId, user.id, "product.edit");
   assertCanSetHidden(role, data);
+  if (files.length > UPLOADS.maxImagesPerProduct) throw tooManyPhotos(UPLOADS.maxImagesPerProduct);
+  await assertCategory(data.categoryId);
   const { variants = [], ...fields } = data;
+  const id = crypto.randomUUID();
+  const photos = await saveImages(files.map((f) => f.buffer), `products/${id}`);
+  try {
+    return await saveNewProduct(shopId, user, role, id, fields, variants, photos);
+  } catch (err) {
+    await deleteImages(photos);
+    throw err;
+  }
+};
+
+const saveNewProduct = async (shopId, user, role, id, fields, variants, photos) => {
   const product = await prisma.$transaction(async (tx) => {
     const created = await tx.product.create({
       data: {
         ...fields,
+        id,
         shopId,
         variantOptions: variants.length ? fields.variantOptions ?? null : null,
         quantity: variants.length ? activeStock(variants.map((v) => ({ ...v, quantity: v.quantity ?? 0 }))) : fields.quantity,
@@ -125,6 +153,11 @@ const createProduct = async (shopId, user, data) => {
     if (variants.length) {
       await tx.productVariant.createMany({
         data: variants.map((v, i) => ({ ...variantData(v, i), productId: created.id, quantity: v.quantity ?? 0 })),
+      });
+    }
+    if (photos.length) {
+      await tx.productImage.createMany({
+        data: photos.map((p, i) => ({ productId: created.id, url: p.url, publicId: p.publicId, position: i })),
       });
     }
     await syncBarcodes(tx, shopId, created.id);
@@ -183,6 +216,7 @@ const describeChanges = (before, data, price) => {
 const updateProduct = async (shopId, productId, user, data) => {
   const { product, role } = await loadProduct(shopId, productId, user.id, "product.edit");
   assertCanSetHidden(role, data);
+  await assertCategory(data.categoryId);
   const { variants, ...fields } = data;
 
   const touchesPrice = fields.priceMode !== undefined || fields.priceKobo !== undefined;
@@ -258,15 +292,18 @@ const deleteProduct = async (shopId, productId, user) => {
 const addImages = async (shopId, productId, user, files) => {
   const { product, role } = await loadProduct(shopId, productId, user.id, "product.edit");
   const room = UPLOADS.maxImagesPerProduct - product.images.length;
-  if (files.length > room) {
-    throw new AppError(400, `A product can have ${UPLOADS.maxImagesPerProduct} photos. You can add ${Math.max(room, 0)} more.`);
-  }
+  if (files.length > room) throw tooManyPhotos(room);
 
   const start = product.images.reduce((max, img) => Math.max(max, img.position + 1), 0);
-  const saved = await Promise.all(files.map((f) => saveImage(f.buffer, `products/${productId}`)));
-  await prisma.productImage.createMany({
-    data: saved.map((s, i) => ({ productId, url: s.url, publicId: s.publicId, position: start + i })),
-  });
+  const saved = await saveImages(files.map((f) => f.buffer), `products/${productId}`);
+  try {
+    await prisma.productImage.createMany({
+      data: saved.map((s, i) => ({ productId, url: s.url, publicId: s.publicId, position: start + i })),
+    });
+  } catch (err) {
+    await deleteImages(saved);
+    throw err;
+  }
   return serializeForRole(await findProductInShop(prisma, shopId, productId), role);
 };
 

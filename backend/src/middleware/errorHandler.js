@@ -1,5 +1,12 @@
 const multer = require("multer");
 const AppError = require("../utils/AppError");
+const { UPLOADS } = require("../config/constants");
+
+const UPLOAD_MESSAGES = {
+  LIMIT_FILE_SIZE: `Each photo must be smaller than ${UPLOADS.maxFileBytes / (1024 * 1024)} MB.`,
+  LIMIT_FILE_COUNT: `You can add up to ${UPLOADS.maxImagesPerProduct} photos at a time.`,
+  LIMIT_UNEXPECTED_FILE: `You can add up to ${UPLOADS.maxImagesPerProduct} photos at a time.`,
+};
 
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
@@ -10,7 +17,7 @@ const errorHandler = (err, req, res, next) => {
   }
 
   if (err instanceof multer.MulterError) {
-    return res.status(400).json({ message: err.message });
+    return res.status(400).json({ message: UPLOAD_MESSAGES[err.code] ?? "The photos didn't come through. Please try again." });
   }
 
   if (err.type === "entity.parse.failed") {

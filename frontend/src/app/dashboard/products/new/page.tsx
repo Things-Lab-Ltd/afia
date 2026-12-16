@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { FileSpreadsheet } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSeller } from "@/lib/seller";
-import { uploadProductPhotos } from "@/lib/uploads";
 import type { Product } from "@/lib/types";
 import ProductForm, { type PhotoSuggestion } from "@/components/ProductForm";
 import PageHeader from "@/components/seller/PageHeader";
@@ -45,8 +44,11 @@ export default function NewProductPage() {
         readPhoto={aiOn ? readPhoto : undefined}
         showCost={can("product.cost")}
         onSubmit={async (payload, photos) => {
-          const { product } = await api<{ product: Product }>(shopPath("/products"), { method: "POST", auth: true, body: payload });
-          if (photos.length && shop) await uploadProductPhotos(shop.id, product.id, photos);
+          // One request: the product and its photos are saved together or not at all.
+          const form = new FormData();
+          form.append("data", JSON.stringify(payload));
+          photos.forEach((blob, i) => form.append("images", blob, `photo-${i}.webp`));
+          await api<{ product: Product }>(shopPath("/products"), { method: "POST", auth: true, body: form });
           refresh().catch(() => {});
           toast("Product added");
           router.replace("/dashboard/products");

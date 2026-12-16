@@ -60,8 +60,14 @@ const uploadToDisk = async (buffer, folder) => {
 };
 
 const saveImage = async (buffer, folder, width) => {
-  const webp = await toWebp(buffer, width);
   if (CLOUDINARY_PROBLEM) throw uploadsBroken();
+  let webp;
+  try {
+    webp = await toWebp(buffer, width);
+  } catch {
+    // Damaged file, or a type that says image but isn't one.
+    throw new AppError(400, "One of the photos couldn't be read. Try taking it again or choose another photo.");
+  }
   try {
     return await (useCloudinary() ? uploadToCloudinary(webp, folder) : uploadToDisk(webp, folder));
   } catch (err) {
@@ -85,4 +91,19 @@ const deleteImage = async (publicId) => {
   }
 };
 
-module.exports = { saveImage, deleteImage };
+// Saves several images, all or none: if any one fails, the ones already saved are deleted again,
+// so a failed upload never leaves stray files behind. Throws the first failure.
+const saveImages = async (buffers, folder, width) => {
+  const results = await Promise.allSettled(buffers.map((b) => saveImage(b, folder, width)));
+  const saved = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) {
+    await deleteImages(saved);
+    throw failed.reason;
+  }
+  return saved;
+};
+
+const deleteImages = (saved) => Promise.all(saved.map((s) => deleteImage(s.publicId)));
+
+module.exports = { saveImage, saveImages, deleteImage, deleteImages };

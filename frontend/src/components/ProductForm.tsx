@@ -14,6 +14,7 @@ import CategorySelect from "./CategorySelect";
 import PriceTiersEditor, { type TierRow } from "./product/PriceTiersEditor";
 import VariantEditor, { variantStateFrom, type VariantState } from "./product/VariantEditor";
 import BarcodeScanner from "./seller/BarcodeScanner";
+import { useToast } from "./ui/Toast";
 
 const MAX_PHOTOS = 5;
 
@@ -94,6 +95,7 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const [reading, setReading] = useState(false);
   const [hints, setHints] = useState<string[]>([]);
 
@@ -204,7 +206,9 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
         photos.map((p) => p.blob)
       );
     } catch (err) {
-      setError(errorMessage(err));
+      const message = errorMessage(err);
+      setError(message);
+      toast(message, "error");
       setBusy(false);
     }
   };
@@ -212,7 +216,10 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
   const tiles = [
     ...existing.map((img) => ({ key: img.id, src: img.url, remove: onRemovePhoto && (() => {
       setRemoving(img.id);
-      onRemovePhoto(img.id).catch((err) => setError(errorMessage(err))).finally(() => setRemoving(null));
+      onRemovePhoto(img.id).catch((err) => {
+        setError(errorMessage(err));
+        toast(errorMessage(err), "error");
+      }).finally(() => setRemoving(null));
     }) })),
     ...photos.map((p, i) => ({ key: p.preview, src: p.preview, remove: () => setPhotos((list) => list.filter((_, j) => j !== i)) })),
   ];

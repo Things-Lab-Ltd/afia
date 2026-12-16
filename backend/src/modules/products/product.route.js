@@ -1,5 +1,6 @@
 const express = require("express");
 const validateRequest = require("../../middleware/validateRequest");
+const AppError = require("../../utils/AppError");
 const upload = require("../../middleware/upload.middleware");
 const { UPLOADS } = require("../../config/constants");
 const { createProductSchema, updateProductSchema } = require("./product.schemas");
@@ -12,7 +13,18 @@ const controller = require("./product.controller");
 const router = express.Router({ mergeParams: true });
 
 router.get("/", controller.list);
-router.post("/", validateRequest(createProductSchema), controller.create);
+// A new product and its photos come in one request (multipart: the product as JSON in "data", the
+// photos in "images"), so they're saved together or not at all. Plain JSON without photos still works.
+const productDetails = (req, res, next) => {
+  if (!req.is("multipart/form-data")) return next();
+  try {
+    req.body = JSON.parse(req.body?.data ?? "");
+  } catch {
+    return next(new AppError(400, "The product details didn't come through. Please try again."));
+  }
+  next();
+};
+router.post("/", upload.array("images", UPLOADS.maxImagesPerProduct), productDetails, validateRequest(createProductSchema), controller.create);
 // Bulk import from a CSV (the file is sent as text, up to about 1 MB).
 const { z } = require("zod");
 const importSchema = z.object({ csv: z.string().min(1, "Choose a file").max(1_000_000, "The file is too big. Import up to 1,000 products at a time."), includeDuplicates: z.boolean().default(false) });
