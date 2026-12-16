@@ -29,6 +29,10 @@ const app = express();
 // can fake their address.
 app.set("trust proxy", Math.max(0, Number(process.env.TRUST_PROXY ?? 1)));
 app.disable("x-powered-by");
+// API answers are mostly one person's own data (saved shops, carts, orders). No ETags, so browsers
+// don't revalidate and reuse a stored copy: one fetched from another site of ours (main site vs a
+// store's subdomain) comes back with the wrong CORS origin and the request fails.
+app.set("etag", false);
 // Standard security headers. Uploaded images are loaded by the web app on another origin.
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 // The web app, plus every storefront at <name>.<STORE_ROOT_DOMAIN>. Storefronts are pages of our own
@@ -49,6 +53,12 @@ app.post("/api/payments/webhook", express.raw({ type: "*/*", limit: "200kb" }), 
 // Product import sends a whole CSV file; only those two routes take a bigger body.
 app.use(/^\/api\/shops\/[^/]+\/products\/import(\/preview)?$/, express.json({ limit: "1200kb" }));
 app.use(express.json({ limit: "100kb" }));
+// Nothing from the API is stored by browsers or CDNs unless a route says so (public lists that
+// are the same for everyone set their own short cache).
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 app.use(cookieParser());
 app.use("/uploads", express.static(path.join(__dirname, "../public/uploads"), { maxAge: "30d" }));
 
