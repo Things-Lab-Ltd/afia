@@ -21,6 +21,7 @@ import StickyContact from "@/components/StickyContact";
 import { ClosedBanner, OnlineBadge, VisitInStoreBadge } from "@/components/StoreBadges";
 import { Avatar, ProductThumb, Skeleton } from "@/components/ui/Display";
 import { useToast } from "@/components/ui/Toast";
+import AccountLink from "@/components/shopper/AccountLink";
 
 const MiniMap = dynamic(() => import("@/components/MiniMap"), { ssr: false, loading: () => <Skeleton className="h-40" /> });
 
@@ -228,6 +229,7 @@ export default function StoreView({ shop, preview = false }: { shop: PublicShop;
               </a>
               <div className="flex gap-2">
                 <ShopSaveButtons shopId={shop.id} />
+                <AccountLink variant="icon" />
                 <button type="button" onClick={share} className="flex size-10 items-center justify-center rounded-full bg-white/90 text-stone-900 shadow-soft backdrop-blur" aria-label="Share">
                   <Share2 className="size-4.5" />
                 </button>
@@ -304,6 +306,7 @@ export default function StoreView({ shop, preview = false }: { shop: PublicShop;
               "Powered by Afia"
             ) : (
               <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+                <AccountLink />
                 <a href={mainUrl("/")} className="font-semibold">
                   Powered by Afia
                 </a>

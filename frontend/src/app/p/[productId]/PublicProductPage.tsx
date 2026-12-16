@@ -26,6 +26,7 @@ import { Avatar, Badge, Card, EmptyState, Skeleton } from "@/components/ui/Displ
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import StallTag, { stallText } from "@/components/shopper/StallTag";
+import AccountLink from "@/components/shopper/AccountLink";
 
 export default function PublicProductPage() {
   const { productId } = useParams<{ productId: string }>();
@@ -352,6 +353,9 @@ export default function PublicProductPage() {
       <div className="space-y-6 px-4 pt-6 lg:col-span-2 lg:max-w-3xl lg:px-0 lg:pt-0">
         <ProductQuestions productId={product.id} />
         <p className="text-sm text-stone-500 lg:hidden">{safetyNote}</p>
+        <p className="pb-4 text-center text-sm text-stone-600">
+          <AccountLink />
+        </p>
       </div>
 
       <StickyContact phone={shop.phone} whatsapp={shop.whatsapp} lat={pin?.lat ?? null} lng={pin?.lng ?? null} message={message} />

@@ -12,6 +12,7 @@ import DocumentView from "@/components/docs/DocumentView";
 import OrderExtras from "@/components/trust/OrderExtras";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState, Skeleton } from "@/components/ui/Display";
+import AccountLink from "@/components/shopper/AccountLink";
 
 export default function PublicDocumentView() {
   const { token } = useParams<{ token: string }>();
@@ -66,7 +67,10 @@ export default function PublicDocumentView() {
                 Visit {doc.shop.name}
               </ButtonLink>
             </div>
-            <p className="no-print mt-8 text-center text-sm text-stone-500">
+            <p className="no-print mt-8 text-center text-sm text-stone-600">
+              <AccountLink />
+            </p>
+            <p className="no-print mt-3 text-center text-sm text-stone-500">
               Sell in Enugu? <Link href="/" className="font-semibold text-brand-700">Get free invoices and receipts on Afia</Link>
             </p>
           </>

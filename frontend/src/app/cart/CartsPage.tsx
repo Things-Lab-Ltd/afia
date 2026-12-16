@@ -15,6 +15,7 @@ import { percentOff, unitPriceFor } from "@/lib/pricing";
 import { cn } from "@/components/ui/cn";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
+import AccountLink from "@/components/shopper/AccountLink";
 
 // Every cart the buyer has, one per shop. Each shop takes its own order, so each checks out on its own.
 export default function CartsPage() {
@@ -68,6 +69,9 @@ export default function CartsPage() {
             ))}
           </div>
         )}
+        <p className="mt-10 text-center text-sm text-stone-600">
+          <AccountLink />
+        </p>
       </main>
     </div>
   );

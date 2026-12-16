@@ -16,6 +16,7 @@ import { WhatsAppGlyph } from "@/components/PlaceDetails";
 import { EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
 import { Field, Input, Segmented, Stepper, Textarea, Toggle } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
+import AccountLink from "@/components/shopper/AccountLink";
 
 const NO_OFFERS = new Map<string, PublicOffer>();
 
@@ -116,6 +117,9 @@ export default function CartView({ slug }: { slug: string }) {
       ) : (
         <Checkout shop={shop} lines={lines} onPlaced={setPlaced} />
       )}
+      <p className="mt-8 text-center text-sm text-[var(--st-muted)]">
+        <AccountLink />
+      </p>
     </main>
   );
 }
@@ -550,6 +554,9 @@ function Placed({ order, back, style }: { order: PlacedOrder; back: string; styl
       <a href={back} className="text-center text-sm font-semibold text-[var(--st-accent)]">
         Back to the store
       </a>
+      <p className="text-center text-sm text-[var(--st-muted)]">
+        <AccountLink />
+      </p>
     </main>
   );
 }
