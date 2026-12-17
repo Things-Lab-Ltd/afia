@@ -3,7 +3,7 @@
 import { storeUrl } from "@/lib/config";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowRight, ArrowUpRight, Clock, Copy, PackagePlus, ReceiptText, Share2, ShoppingBag } from "lucide-react";
+import { ArrowRight, CheckCircle2, PackagePlus, Plus, ReceiptText, Share2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/format";
@@ -13,13 +13,14 @@ import ShiftCard from "@/components/seller/ShiftCard";
 import PinCard from "@/components/seller/PinCard";
 import { useSeller } from "@/lib/seller";
 import type { Summary } from "@/lib/types";
-import { Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
+import { EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
+import { cn } from "@/components/ui/cn";
+import { useAttention } from "@/lib/attention";
 import { useToast } from "@/components/ui/Toast";
 import { useT } from "@/lib/i18n";
-import InvoiceRow from "@/components/seller/InvoiceRow";
+import { RollLine } from "@/components/seller/InvoiceRow";
 import ClosedSwitch from "@/components/seller/ClosedSwitch";
 import { isTemporarilyClosed } from "@/lib/hours";
-import SalesChart from "@/components/seller/SalesChart";
 
 const greetingKey = () => {
   const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Lagos" }).format(new Date()));
@@ -58,12 +59,27 @@ export default function SellerHome() {
     }
   };
 
+  const attention = useAttention();
+  const mine = summary?.scope === "mine";
+  // Only what applies to this shop and this person; each goes to the screen that deals with it.
+  const needs = [
+    { n: attention?.orders, label: t("home.ordersToConfirm"), href: "/dashboard/orders" },
+    { n: summary?.unpaid.count, label: t("home.waitingPaid"), amount: summary && money(summary.unpaid.salesKobo), href: "/dashboard/sales?status=UNPAID" },
+    { n: summary?.lowStockCount, label: t("home.lowStock"), href: "/dashboard/products?filter=low" },
+    { n: attention?.approvals, label: t("home.toApprove"), href: "/dashboard/approvals" },
+    { n: attention?.questions, label: t("home.buyerQuestions"), href: "/dashboard/questions" },
+    { n: attention?.disputes, label: t("home.problems"), href: "/dashboard/disputes" },
+  ].filter((x): x is typeof x & { n: number } => Boolean(x.n));
+
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm font-medium text-stone-500">{t(greetingKey())}{user?.name ? `, ${user.name.split(" ")[0]}` : ""}</p>
-        <h1 className="text-[28px] font-bold leading-tight sm:text-3xl">
-          {t(summary?.scope === "mine" ? "home.yourSalesAt" : "home.howShopIsDoing", { shop: shop?.name ?? "" })}
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">
+          {t(greetingKey())}
+          {user?.name ? `, ${user.name.split(" ")[0]}` : ""}
+        </p>
+        <h1 className="mt-1 font-display text-[clamp(2rem,8vw,2.6rem)] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">
+          {t(mine ? "home.yourSalesAt" : "home.howShopIsDoing", { shop: shop?.name ?? "" })}
         </h1>
       </div>
 
@@ -74,166 +90,177 @@ export default function SellerHome() {
 
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-      {/* Headline numbers */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="relative overflow-hidden bg-brand-800 p-5 text-white ring-0 sm:col-span-1">
-          <div className="absolute -right-8 -top-8 size-32 rounded-full bg-brand-600/40" />
-          <p className="relative text-sm font-medium text-brand-100">{t(summary?.scope === "mine" ? "home.yourSalesToday" : "home.salesToday")}</p>
-          {summary ? (
-            <>
-              <FitAmount className="relative mt-1" max="2.25rem">
-                {money(summary.today.salesKobo)}
-              </FitAmount>
-              <p className="relative mt-1 text-sm text-brand-200">
-                {summary.today.count === 1 ? t("home.oneSale") : t("home.salesCount", { count: summary.today.count })}
-              </p>
-            </>
-          ) : (
-            <Skeleton className="mt-2 h-10 w-40 bg-white/15" />
-          )}
-        </Card>
-        <StatCard label={t("home.thisWeek")} value={summary && money(summary.week.salesKobo)} sub={summary && (summary.week.count === 1 ? t("home.oneSale") : t("home.salesCount", { count: summary.week.count }))} />
-        <Link href="/dashboard/sales?status=UNPAID" className="block">
-          <StatCard
-            label={t("home.waitingPaid")}
-            value={summary && money(summary.unpaid.salesKobo)}
-            sub={summary && t("home.unpaidCount", { count: summary.unpaid.count })}
-            icon={<Clock className="size-4 text-marigold-500" />}
-            link
-          />
-        </Link>
-      </div>
-
-      {/* Quick actions */}
-      <div className="grid grid-cols-4 gap-2 sm:gap-3">
-        <QuickAction href="/dashboard/sales/new?paid=1" icon={<ShoppingBag className="size-5" />} label={t("home.recordSale")} />
-        <QuickAction href="/dashboard/sales/new" icon={<ReceiptText className="size-5" />} label={t("home.newInvoice")} />
-        {can("product.edit") ? (
-          <QuickAction href="/dashboard/products/new" icon={<PackagePlus className="size-5" />} label={t("home.addProduct")} />
-        ) : (
-          <QuickAction href="/dashboard/products" icon={<PackagePlus className="size-5" />} label={t("home.checkStock")} />
-        )}
-        <QuickAction onClick={shareStore} icon={<Share2 className="size-5" />} label={t("home.shareStore")} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="p-5 lg:col-span-3">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-bold">{t("home.last7Days")}</h2>
-            {summary && <span className="text-sm font-semibold text-stone-500 tabular">{money(summary.daily.reduce((s, d) => s + d.salesKobo, 0))}</span>}
-          </div>
-          {summary ? <SalesChart days={summary.daily} /> : <Skeleton className="h-40" />}
-        </Card>
-
-        <Card className="p-5 lg:col-span-2">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-lg font-bold">
-              <AlertTriangle className="size-5 text-marigold-500" /> {t("home.lowStock")}
-            </h2>
-            <Link href="/dashboard/products?filter=low" className="text-sm font-semibold text-brand-700">
-              {t("home.seeAll")}
-            </Link>
-          </div>
-          {!summary ? (
-            <div className="space-y-2">
-              <Skeleton className="h-12" />
-              <Skeleton className="h-12" />
+      {/* Phones: till, then actions and "needs you", then latest sales. Desktop: actions on the right. */}
+      <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-start [&>*]:min-w-0">
+          {/* Today's till roll: the money first, exact, never shortened. */}
+          <section className="relative rounded-t-[28px] rounded-b-md bg-white px-5 pb-5 pt-4 shadow-soft lg:col-start-1 lg:row-start-1">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{t(mine ? "home.yourTakenToday" : "home.takenToday")}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-400">{todayLabel()}</p>
             </div>
-          ) : summary.lowStock.length === 0 ? (
-            <p className="py-6 text-center text-sm text-stone-500">{t("home.wellStocked")}</p>
-          ) : (
-            <ul className="-mx-2">
-              {summary.lowStock.map((p) => (
-                <li key={p.id}>
-                  <Link href={`/dashboard/products/${p.id}`} className="flex items-center gap-3 rounded-2xl p-2 hover:bg-stone-50">
-                    <ProductThumb src={p.images[0]?.url} name={p.name} className="size-11 rounded-xl" />
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}</span>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${p.quantity === 0 ? "bg-red-50 text-red-700" : "bg-marigold-50 text-marigold-700"}`}>
-                      {p.quantity === 0 ? t("home.soldOut") : t("home.left", { count: p.quantity })}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+            {summary ? (
+              <>
+                <FitAmount className="mt-2 leading-none tracking-tight text-brand-950 [font-stretch:78%]" max="3.75rem">
+                  {money(summary.today.salesKobo)}
+                </FitAmount>
+                <p className="mt-1.5 text-sm text-stone-600">{summary.today.count === 1 ? t("home.oneSale") : t("home.salesCount", { count: summary.today.count })}</p>
+              </>
+            ) : (
+              <Skeleton className="mt-3 h-14 w-56" />
+            )}
+            <div aria-hidden className="my-4 border-t-2 border-dashed border-stone-200" />
+            <div className="flex items-end gap-5">
+              <div className="min-w-0 flex-1">{summary ? <WeekBars days={summary.daily} label={t("home.last7Days")} /> : <Skeleton className="h-12" />}</div>
+              <div className="min-w-0 text-right">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-stone-500">{t("home.thisWeek")}</p>
+                {summary ? (
+                  <FitAmount className="leading-none tracking-tight [font-stretch:80%]" max="1.6rem">
+                    {money(summary.week.salesKobo)}
+                  </FitAmount>
+                ) : (
+                  <Skeleton className="mt-1 h-6 w-24" />
+                )}
+              </div>
+            </div>
+            {/* Torn paper edge. */}
+            <div
+              aria-hidden
+              className="absolute inset-x-0 -bottom-2.5 h-3"
+              style={{ background: "linear-gradient(-45deg, transparent 6px, white 0) 0 0 / 12px 12px repeat-x, linear-gradient(45deg, transparent 6px, white 0) 0 0 / 12px 12px repeat-x" }}
+            />
+          </section>
 
-      <Card className="p-2 sm:p-3">
-        <div className="flex items-center justify-between px-3 pb-1 pt-2">
-          <h2 className="text-lg font-bold">{t("home.recentSales")}</h2>
-          <Link href="/dashboard/sales" className="flex items-center gap-1 text-sm font-semibold text-brand-700">
-            {t("home.allSales")} <ArrowRight className="size-4" />
-          </Link>
-        </div>
-        {!summary ? (
-          <div className="space-y-2 p-3">
-            <Skeleton className="h-14" />
-            <Skeleton className="h-14" />
-          </div>
-        ) : summary.recent.length === 0 ? (
-          <EmptyState
-            icon={<ReceiptText className="size-7" />}
-            title={t("home.noSales")}
-            body={t("home.noSalesBody")}
-          />
-        ) : (
-          summary.recent.map((inv) => <InvoiceRow key={inv.id} invoice={inv} viewerId={user?.id} />)
-        )}
-      </Card>
-
-      {shop && (
-        <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-          <div className="flex-1">
-            <h2 className="font-bold">{t("home.storeLink")}</h2>
-            <p className="mt-0.5 truncate text-sm text-stone-500">{link.replace(/^https?:\/\//, "")}</p>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={async () => {
-                await navigator.clipboard.writeText(link);
-                toast(t("home.linkCopied"));
-              }}
-              className="flex h-10 items-center gap-2 rounded-xl bg-stone-100 px-4 text-sm font-semibold hover:bg-stone-200"
+        <div className="space-y-6 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {/* Recording a sale is the job most days: it gets the big button. */}
+          <div>
+            <Link
+              href="/dashboard/sales/new?paid=1"
+              className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-brand-700 text-lg font-semibold text-white shadow-lift transition hover:bg-brand-800 active:scale-[0.99]"
             >
-              <Copy className="size-4" /> {t("home.copy")}
-            </button>
-            <a href={link} target="_blank" className="flex h-10 items-center gap-2 rounded-xl bg-stone-100 px-4 text-sm font-semibold hover:bg-stone-200" rel="noopener">
-              <ArrowUpRight className="size-4" /> {t("home.open")}
-            </a>
+              <Plus className="size-5" /> {t("home.recordSale")}
+            </Link>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              <SmallAction href="/dashboard/sales/new" icon={<ReceiptText className="size-4" />} label={t("home.newInvoice")} />
+              {can("product.edit") ? (
+                <SmallAction href="/dashboard/products/new" icon={<PackagePlus className="size-4" />} label={t("home.addProduct")} />
+              ) : (
+                <SmallAction href="/dashboard/products" icon={<PackagePlus className="size-4" />} label={t("home.checkStock")} />
+              )}
+              <SmallAction onClick={shareStore} icon={<Share2 className="size-4" />} label={t("home.shareStore")} />
+            </div>
           </div>
-        </Card>
-      )}
+
+          <section aria-label={t("home.needsYou")}>
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{t("home.needsYou")}</h2>
+            {!summary ? (
+              <Skeleton className="h-10" />
+            ) : needs.length === 0 ? (
+              <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800">
+                <CheckCircle2 className="size-4" /> {t("home.allClear")}
+              </p>
+            ) : (
+              <ul className="flex flex-wrap gap-2">
+                {needs.map((x) => (
+                  <li key={x.href}>
+                    <Link href={x.href} className="flex h-10 items-center gap-2 rounded-full bg-white pl-3 pr-1.5 text-sm font-semibold shadow-soft ring-1 ring-stone-900/5 transition hover:ring-brand-200">
+                      <span className="size-2 shrink-0 rounded-full bg-marigold-400" aria-hidden />
+                      {x.label}
+                      {x.amount && <span className="font-bold text-marigold-700 tabular">{x.amount}</span>}
+                      <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-stone-100 px-2 text-xs font-bold tabular">{x.n}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {summary && summary.lowStock.length > 0 && (
+            <section className="rounded-3xl bg-white px-4 py-3 shadow-soft">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{t("home.lowStock")}</h2>
+                <Link href="/dashboard/products?filter=low" className="text-sm font-semibold text-brand-700">
+                  {t("home.seeAll")}
+                </Link>
+              </div>
+              <ul>
+                {summary.lowStock.map((p) => (
+                  <li key={p.id}>
+                    <Link href={`/dashboard/products/${p.id}`} className="flex items-center gap-3 border-b border-dashed border-stone-200 py-2.5 last:border-0">
+                      <ProductThumb src={p.images[0]?.url} name={p.name} className="size-10 rounded-xl" />
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}</span>
+                      <span className={`font-display text-xl font-bold tabular [font-stretch:80%] ${p.quantity === 0 ? "text-stone-400" : "text-marigold-700"}`}>
+                        {p.quantity === 0 ? t("home.soldOut") : p.quantity}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+          <section aria-label={t("home.latestSales")} className="rounded-3xl bg-white px-4 pb-1 pt-3 shadow-soft lg:col-start-1 lg:row-start-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{t("home.latestSales")}</h2>
+              <Link href="/dashboard/sales" className="flex items-center gap-1 text-sm font-semibold text-brand-700">
+                {t("home.allSales")} <ArrowRight className="size-4" />
+              </Link>
+            </div>
+            {!summary ? (
+              <div className="space-y-2 py-3">
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+              </div>
+            ) : summary.recent.length === 0 ? (
+              <EmptyState icon={<ReceiptText className="size-7" />} title={t("home.noSales")} body={t("home.noSalesBody")} />
+            ) : (
+              <div>
+                {summary.recent.map((inv) => (
+                  <RollLine key={inv.id} invoice={inv} viewerId={user?.id} />
+                ))}
+              </div>
+            )}
+          </section>
+      </div>
     </div>
   );
 }
 
-function StatCard({ label, value, sub, icon, link }: { label: string; value: string | null | undefined; sub?: string | null; icon?: React.ReactNode; link?: boolean }) {
+const dayFmt = new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Lagos" });
+const todayLabel = () => dayFmt.format(new Date());
+const BAR_DAY = new Intl.DateTimeFormat("en-NG", { weekday: "short", timeZone: "UTC" });
+
+// The last seven days as small bars, today in marigold. Exact amounts are in each bar's label.
+function WeekBars({ days, label }: { days: { day: string; salesKobo: number }[]; label: string }) {
+  const max = Math.max(...days.map((d) => d.salesKobo), 1);
   return (
-    <Card className={`h-full p-5 ${link ? "transition hover:shadow-lift" : ""}`}>
-      <p className="flex items-center gap-1.5 text-sm font-medium text-stone-500">
-        {icon}
-        {label}
-      </p>
-      {value ? <FitAmount className="mt-1" max="1.875rem">{value}</FitAmount> : <Skeleton className="mt-2 h-9 w-28" />}
-      {sub && <p className="mt-1 text-sm text-stone-500">{sub}</p>}
-    </Card>
+    <div>
+      <ul className="flex h-12 items-end gap-1.5" aria-label={label}>
+        {days.map((d, i) => {
+          const today = i === days.length - 1;
+          const pct = d.salesKobo === 0 ? 0 : Math.max(10, (d.salesKobo / max) * 100);
+          const name = today ? "Today" : BAR_DAY.format(new Date(`${d.day}T12:00:00Z`));
+          return (
+            <li key={d.day} className="flex h-full flex-1 flex-col justify-end" title={`${name}: ${money(d.salesKobo)}`}>
+              <span className="sr-only">{`${name}: ${money(d.salesKobo)}`}</span>
+              <span className={cn("block w-full rounded-md", today ? "bg-marigold-400" : pct ? "bg-brand-100" : "bg-stone-100")} style={{ height: pct ? `${pct}%` : 4 }} />
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-1.5 text-[11px] font-semibold text-stone-400">{label}</p>
+    </div>
   );
 }
 
-function QuickAction({ href, onClick, icon, label }: { href?: string; onClick?: () => void; icon: React.ReactNode; label: string }) {
+function SmallAction({ href, onClick, icon, label }: { href?: string; onClick?: () => void; icon: React.ReactNode; label: string }) {
+  // Icon over label on phones (three to a row), side by side from sm up.
+  const cls = "flex h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl bg-white px-1.5 text-xs font-semibold sm:h-12 sm:flex-row sm:gap-1.5 sm:text-sm text-stone-800 shadow-soft ring-1 ring-stone-900/5 transition hover:ring-brand-200";
   const inner = (
     <>
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white text-brand-700 shadow-soft ring-1 ring-stone-900/5 transition group-hover:bg-brand-50 group-active:scale-95 lg:size-10 lg:bg-brand-50 lg:shadow-none lg:ring-0">
-        {icon}
-      </span>
-      <span className="text-center text-xs font-semibold leading-tight text-stone-700 lg:text-left lg:text-[15px] lg:text-ink">{label}</span>
+      <span className="shrink-0 text-brand-700">{icon}</span>
+      <span className="truncate">{label}</span>
     </>
   );
-  // Phones and tablets: icon over label. With the sidebar (lg): a card per action filling the row.
-  const cls =
-    "group flex flex-col items-center gap-2 lg:flex-row lg:gap-3 lg:rounded-3xl lg:bg-white lg:p-4 lg:shadow-soft lg:ring-1 lg:ring-stone-900/5 lg:transition lg:hover:ring-brand-200";
   return href ? (
     <Link href={href} className={cls}>
       {inner}

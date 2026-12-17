@@ -37,7 +37,7 @@ const getSummary = async (shopId, userId) => {
   const everything = can(role, "reports.view");
   const mine = everything ? {} : { createdById: userId };
   const starts = periodStarts();
-  const [today, week, month, unpaid, lowStock, productCount, recent, daily] = await Promise.all([
+  const [today, week, month, unpaid, lowStock, lowStockCount, productCount, recent, daily] = await Promise.all([
     paidSince(shopId, starts.today, mine),
     paidSince(shopId, starts.week, mine),
     paidSince(shopId, starts.month, mine),
@@ -48,13 +48,15 @@ const getSummary = async (shopId, userId) => {
       take: 5,
       select: { id: true, name: true, quantity: true, images: { take: 1, orderBy: { position: "asc" }, select: { url: true } } },
     }),
+    // The list above stops at 5; this is how many there really are.
+    prisma.product.count({ where: { shopId, isActive: true, quantity: { lte: LOW_STOCK_AT } } }),
     prisma.product.count({ where: { shopId } }),
     prisma.invoice.findMany({
       where: { shopId, ...mine },
       orderBy: { issuedAt: "desc" },
       take: 5,
       select: {
-        id: true, number: true, invoiceRef: true, receiptNumber: true, receiptRef: true, status: true, totalKobo: true, customerName: true, issuedAt: true, paidAt: true,
+        id: true, number: true, invoiceRef: true, receiptNumber: true, receiptRef: true, status: true, totalKobo: true, customerName: true, issuedAt: true, paidAt: true, creditAt: true,
         createdBy: { select: { id: true, name: true, phone: true } },
       },
     }),
@@ -68,6 +70,7 @@ const getSummary = async (shopId, userId) => {
     month: toPeriod(month),
     unpaid: toPeriod(unpaid),
     lowStock,
+    lowStockCount,
     lowStockAt: LOW_STOCK_AT,
     productCount,
     recent,

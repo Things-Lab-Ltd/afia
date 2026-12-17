@@ -398,8 +398,12 @@ export interface Summary {
   unpaid: { salesKobo: number; count: number };
   lowStock: { id: string; name: string; quantity: number; images: { url: string }[] }[];
   lowStockAt: number;
+  /** How many products are low (lowStock lists at most 5). */
+  lowStockCount: number;
   productCount: number;
   recent: (Pick<Invoice, "id" | "number" | "receiptNumber" | "invoiceRef" | "receiptRef" | "status" | "totalKobo" | "customerName" | "issuedAt" | "paidAt"> & {
+    /** Set when sold on credit ("owes"), as opposed to an invoice not paid yet. */
+    creditAt: string | null;
     createdBy: Person | null;
   })[];
   daily: { day: string; salesKobo: number }[];

@@ -78,3 +78,43 @@ export default function InvoiceRow({
     </Link>
   );
 }
+
+type RollInvoice = Parameters<typeof InvoiceRow>[0]["invoice"];
+
+// What the sale is at, in one or two words, for the till-roll lines.
+const rollState = (invoice: RollInvoice): { word: string; tone: "paid" | "due" | "off" } => {
+  if (invoice.status === "CANCELLED") return { word: "Cancelled", tone: "off" };
+  if (invoice.status === "PAID") return { word: "Paid", tone: "paid" };
+  if (invoice.source === "STOREFRONT" && invoice.orderStatus) return { word: orderStatusText(invoice.orderStatus, invoice.fulfillment), tone: "due" };
+  return { word: invoice.creditAt ? "Owes" : "Unpaid", tone: "due" };
+};
+
+const lagosDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" });
+const lagosTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
+const lagosDate = new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", timeZone: "Africa/Lagos" });
+// "10:42" for today, "16 Dec" before that.
+const rollTime = (iso: string) => {
+  const d = new Date(iso);
+  return lagosDay.format(d) === lagosDay.format(new Date()) ? lagosTime.format(d) : lagosDate.format(d);
+};
+
+// One sale as a line on a till roll: time, who, amount, and paid / owes. Tapping opens the sale.
+export function RollLine({ invoice, viewerId }: { invoice: RollInvoice; viewerId?: string }) {
+  const state = rollState(invoice);
+  const by = viewerId && invoice.createdBy && invoice.createdBy.id !== viewerId ? invoice.createdBy.name || "staff" : null;
+  return (
+    <Link href={`/dashboard/sales/${invoice.id}`} className="flex items-baseline gap-3 border-b border-dashed border-stone-200 py-3 last:border-0 hover:bg-stone-50/60">
+      <span className="w-11 shrink-0 font-mono text-[11px] text-stone-400 tabular">{rollTime(invoice.paidAt ?? invoice.issuedAt)}</span>
+      <span className="min-w-0 flex-1 truncate">
+        <span className="font-semibold">{invoice.customerName || "Walk-in"}</span>
+        {by && <span className="text-sm text-stone-500"> · by {by}</span>}
+      </span>
+      <span className="shrink-0 text-right">
+        <span className={cn("font-bold tabular", state.tone === "off" && "text-stone-400 line-through")}>{money(invoice.totalKobo)}</span>
+        <span className={cn("ml-1.5 text-[10px] font-extrabold uppercase tracking-wide", state.tone === "paid" ? "text-brand-700" : state.tone === "due" ? "text-marigold-700" : "text-stone-400")}>
+          {state.word}
+        </span>
+      </span>
+    </Link>
+  );
+}
