@@ -82,9 +82,6 @@ export default async function Home() {
             <Logo />
           </Link>
           <nav className="flex items-center gap-1 text-sm sm:gap-2">
-            <Link href="/login?as=seller" className="mr-2 hidden items-center gap-1 font-medium text-stone-600 hover:text-brand-800 lg:flex">
-              Have something to sell? <span className="font-semibold text-brand-700">Get a space</span> <ArrowRight className="size-3.5 text-brand-700" />
-            </Link>
             <Link href="/explore" className="hidden rounded-full px-4 py-2 font-semibold text-stone-600 hover:bg-stone-100 sm:block">
               Map
             </Link>
