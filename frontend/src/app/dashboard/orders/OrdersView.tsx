@@ -14,6 +14,7 @@ import type { Invoice, InvoiceListItem, OrderStatus } from "@/lib/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState, Skeleton } from "@/components/ui/Display";
 import { cn } from "@/components/ui/cn";
+import { SplitView, useOpenSale } from "@/components/seller/SplitView";
 
 // Orders buyers placed on the online store. "To do": still to be handed over.
 type Tab = "open" | "done" | "all";
@@ -61,6 +62,8 @@ export default function OrdersView() {
     };
   }, [load, shop, live, allowed]);
 
+  const { openId, onOpen } = useOpenSale(orders?.[0]?.id);
+
   if (shop && !allowed) {
     return <EmptyState icon={<ShoppingBag className="size-7" />} title="Orders are handled by the owner and managers" body="Ask them if you need to see an order." />;
   }
@@ -93,8 +96,12 @@ export default function OrdersView() {
 
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
+      <SplitView
+        openId={orders?.length ? openId : null}
+        list={
+          <>
       {!orders ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
           {Array.from({ length: 3 }, (_, i) => (
             <Skeleton key={i} className="h-44" />
           ))}
@@ -110,9 +117,9 @@ export default function OrdersView() {
         </div>
       ) : (
         <>
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 [&>*]:min-w-0">
             {orders.map((o) => (
-              <OrderCard key={o.id} order={o} onChange={(u) => setOrders((list) => (list ?? []).map((x) => (x.id === u.id ? { ...x, ...u } : x)))} />
+              <OrderCard key={o.id} order={o} active={o.id === openId} onOpen={onOpen(o.id)} onChange={(u) => setOrders((list) => (list ?? []).map((x) => (x.id === u.id ? { ...x, ...u } : x)))} />
             ))}
           </ul>
           {next && (
@@ -138,12 +145,15 @@ export default function OrdersView() {
           )}
         </>
       )}
+          </>
+        }
+      />
     </div>
   );
 }
 
 // One order: who, how much, the four steps, and the next step right there.
-function OrderCard({ order, onChange }: { order: InvoiceListItem; onChange: (o: Invoice) => void }) {
+function OrderCard({ order, onChange, active, onOpen }: { order: InvoiceListItem; onChange: (o: Invoice) => void; active?: boolean; onOpen?: (e: React.MouseEvent) => void }) {
   const { shop, shopPath } = useSeller();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -171,11 +181,11 @@ function OrderCard({ order, onChange }: { order: InvoiceListItem; onChange: (o: 
   };
 
   return (
-    <li className={cn("relative flex flex-col rounded-3xl bg-white p-4 shadow-soft ring-1 transition hover:shadow-lift", status === "NEW" && !cancelled ? "ring-marigold-300" : "ring-stone-900/5")}>
+    <li className={cn("relative flex flex-col rounded-3xl bg-white p-4 shadow-soft ring-1 transition hover:shadow-lift", active ? "ring-2 ring-brand-500" : status === "NEW" && !cancelled ? "ring-marigold-300" : "ring-stone-900/5")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           {/* The whole card opens the order; the buttons below sit above this link. */}
-          <Link href={`/dashboard/sales/${order.id}`} className="block truncate font-semibold after:absolute after:inset-0 after:rounded-3xl">
+          <Link href={`/dashboard/sales/${order.id}`} onClick={onOpen} aria-current={active ? "true" : undefined} className="block truncate font-semibold after:absolute after:inset-0 after:rounded-3xl">
             {order.customerName || "Buyer"}
           </Link>
           <p className="truncate font-mono text-[11px] text-stone-400">{order.invoiceRef}</p>

@@ -100,7 +100,22 @@ export const rollTime = (iso: string) => {
 
 // One sale as a line on a till roll: time, who, amount, and paid / owes. Tapping opens the sale.
 // `clock` always shows the time (the list is already grouped by day); `detail` adds item count and number.
-export function RollLine({ invoice, viewerId, clock, detail }: { invoice: RollInvoice & { _count?: { items: number } }; viewerId?: string; clock?: boolean; detail?: boolean }) {
+export function RollLine({
+  invoice,
+  viewerId,
+  clock,
+  detail,
+  active,
+  onClick,
+}: {
+  invoice: RollInvoice & { _count?: { items: number } };
+  viewerId?: string;
+  clock?: boolean;
+  detail?: boolean;
+  /** The sale open beside the list (desktop). */
+  active?: boolean;
+  onClick?: (e: React.MouseEvent) => void;
+}) {
   const state = rollState(invoice);
   const by = viewerId && invoice.createdBy && invoice.createdBy.id !== viewerId ? invoice.createdBy.name || "staff" : null;
   // In a day-grouped list the time is when the sale was made, matching its group.
@@ -109,7 +124,12 @@ export function RollLine({ invoice, viewerId, clock, detail }: { invoice: RollIn
   const items = invoice._count?.items;
   const ref = invoice.status === "PAID" ? (invoice.receiptRef ?? invoice.invoiceRef) : invoice.invoiceRef;
   return (
-    <Link href={`/dashboard/sales/${invoice.id}`} className="-mx-2 flex items-baseline gap-3 rounded-lg border-b border-dashed border-stone-200 px-2 py-3 last:border-0 hover:bg-stone-50/80">
+    <Link
+      href={`/dashboard/sales/${invoice.id}`}
+      onClick={onClick}
+      aria-current={active ? "true" : undefined}
+      className={cn("-mx-2 flex items-baseline gap-3 rounded-lg border-b border-dashed border-stone-200 px-2 py-3 last:border-0", active ? "bg-brand-50 ring-1 ring-brand-200" : "hover:bg-stone-50/80")}
+    >
       <span className="w-11 shrink-0 font-mono text-[11px] text-stone-400 tabular">{clock ? lagosTime.format(new Date(when)) : rollTime(when)}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate">

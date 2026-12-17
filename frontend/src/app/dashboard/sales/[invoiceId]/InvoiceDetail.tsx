@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Banknote, Ban, Check, CreditCard, FileDown, Landmark, Link2, Loader2, Printer, Share2 } from "lucide-react";
@@ -34,8 +35,10 @@ const WhatsAppIcon = () => (
   </svg>
 );
 
-export default function InvoiceDetail() {
-  const { invoiceId } = useParams<{ invoiceId: string }>();
+// `id` + `embedded`: shown in the side pane of the Sales or Orders list on desktop, without the page header.
+export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?: boolean } = {}) {
+  const params = useParams<{ invoiceId: string }>();
+  const invoiceId = id ?? params.invoiceId;
   const isNew = useSearchParams().get("new") === "1";
   const toast = useToast();
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -177,9 +180,21 @@ export default function InvoiceDetail() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl pb-28 sm:pb-8 lg:max-w-none">
+    <div className={cn("@container", embedded ? "" : "mx-auto max-w-2xl pb-28 sm:pb-8 lg:max-w-none")}>
       <div className="no-print">
-        <PageHeader title={title} subtitle={invoice.customerName || "Walk-in customer"} back="/dashboard/sales" />
+        {embedded ? (
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{invoice.customerName || "Walk-in customer"}</p>
+              <h2 className="mt-1 break-words font-display text-[1.9rem] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">{title}</h2>
+            </div>
+            <Link href={`/dashboard/sales/${invoice.id}`} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-brand-700 shadow-soft ring-1 ring-stone-900/5">
+              Full page
+            </Link>
+          </div>
+        ) : (
+          <PageHeader title={title} subtitle={invoice.customerName || "Walk-in customer"} back="/dashboard/sales" />
+        )}
         {isNew && (
           <div className="mb-4 flex animate-pop items-center gap-3 rounded-3xl bg-brand-700 p-4 text-white">
             <span className="flex size-10 items-center justify-center rounded-full bg-white/15">
@@ -195,9 +210,9 @@ export default function InvoiceDetail() {
       </div>
 
       {/* Desktop: the receipt on the left, what to do with it on the right. Phones: actions first, then the receipt. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-8">
-      <aside className="no-print lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
-        <div className="mb-4 hidden rounded-3xl bg-brand-950 p-5 text-white lg:block">
+      <div className="@min-[52rem]:grid @min-[52rem]:grid-cols-[minmax(0,1fr)_23rem] @min-[52rem]:items-start @min-[52rem]:gap-8">
+      <aside className="no-print @min-[52rem]:sticky @min-[52rem]:top-6 @min-[52rem]:col-start-2 @min-[52rem]:row-start-1">
+        <div className={cn("mb-4 rounded-3xl bg-brand-950 p-5 text-white", embedded ? "block" : "hidden @min-[52rem]:block")}>
           <p className={cn("text-[11px] font-bold uppercase tracking-[0.16em]", invoice.status === "PAID" ? "text-brand-200" : invoice.status === "CANCELLED" ? "text-stone-400" : "text-marigold-400")}>
             {invoice.status === "PAID" ? `Paid${invoice.paymentMethod ? ` · ${paymentWord(invoice.paymentMethod)}` : ""}` : invoice.status === "CANCELLED" ? "Cancelled" : onCredit ? "Owes" : "Waiting to be paid"}
           </p>
@@ -308,24 +323,24 @@ export default function InvoiceDetail() {
 
 
       {invoice.status !== "CANCELLED" && (
-        <div className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur-lg sm:static sm:mb-5 sm:border-0 sm:bg-transparent lg:mb-0 lg:mt-4">
-          <div className="mx-auto flex max-w-2xl gap-2 p-3 sm:p-0 lg:flex-col-reverse">
+        <div className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur-lg sm:static sm:mb-5 sm:border-0 sm:bg-transparent @min-[52rem]:mb-0 @min-[52rem]:mt-4">
+          <div className="mx-auto flex max-w-2xl gap-2 p-3 sm:p-0 @min-[52rem]:flex-col-reverse">
             <Button
               variant={canCancel ? "danger" : "secondary"}
               icon={<Ban className="size-4" />}
               onClick={() => setCancelOpen(true)}
-              className={cn(isReceipt ? "flex-1 sm:flex-none" : "", "lg:w-full")}
+              className={cn(isReceipt ? "flex-1 sm:flex-none" : "", "@min-[52rem]:w-full")}
             >
               {canCancel ? (isReceipt ? "Cancel sale" : "Cancel") : "Ask to cancel"}
             </Button>
             {onCredit && can("sale.pay") ? (
-              <Button className="flex-1 lg:w-full lg:flex-none" size="lg" icon={<Banknote className="size-5" />} onClick={() => setPartOpen(true)}>
+              <Button className="flex-1 @min-[52rem]:w-full @min-[52rem]:flex-none" size="lg" icon={<Banknote className="size-5" />} onClick={() => setPartOpen(true)}>
                 Record payment
               </Button>
             ) : (
               !isReceipt &&
               can("sale.pay") && (
-                <Button className="flex-1 lg:w-full lg:flex-none" size="lg" icon={<Check className="size-5" />} onClick={() => setPayOpen(true)}>
+                <Button className="flex-1 @min-[52rem]:w-full @min-[52rem]:flex-none" size="lg" icon={<Check className="size-5" />} onClick={() => setPayOpen(true)}>
                   Mark as paid · {money(invoice.totalKobo)}
                 </Button>
               )
@@ -335,7 +350,7 @@ export default function InvoiceDetail() {
       )}
 
       </aside>
-      <div className="lg:col-start-1 lg:row-start-1">
+      <div className="@min-[52rem]:col-start-1 @min-[52rem]:row-start-1">
         <DocumentView doc={doc} />
       </div>
       </div>

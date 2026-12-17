@@ -15,6 +15,7 @@ import { RollLine } from "@/components/seller/InvoiceRow";
 import FitAmount from "@/components/ui/FitAmount";
 import { money } from "@/lib/format";
 import ExportButton from "@/components/seller/ExportButton";
+import { SplitView, useOpenSale } from "@/components/seller/SplitView";
 
 type Tab = InvoiceStatus | "ALL" | "UNCONFIRMED" | "OWING";
 const TABS: { key: Tab; label: string }[] = [
@@ -84,6 +85,7 @@ export default function SalesView() {
   };
 
   const days = groupByDay(invoices ?? []);
+  const { openId, onOpen } = useOpenSale(invoices?.[0]?.id);
   const loadMore = async () => {
     if (!next) return;
     setLoadingMore(true);
@@ -155,6 +157,10 @@ export default function SalesView() {
 
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
+      <SplitView
+        openId={invoices?.length ? openId : null}
+        list={
+          <>
       {!invoices ? (
         <div className="space-y-2 rounded-3xl bg-white p-4 shadow-soft">
           {Array.from({ length: 5 }, (_, i) => (
@@ -190,7 +196,7 @@ export default function SalesView() {
                 </div>
                 <div className="pt-1">
                   {d.items.map((inv) => (
-                    <RollLine key={inv.id} invoice={inv} viewerId={user?.id} clock detail />
+                    <RollLine key={inv.id} invoice={inv} viewerId={user?.id} clock detail active={inv.id === openId} onClick={onOpen(inv.id)} />
                   ))}
                 </div>
               </section>
@@ -203,6 +209,9 @@ export default function SalesView() {
           )}
         </div>
       )}
+          </>
+        }
+      />
     </div>
   );
 }
