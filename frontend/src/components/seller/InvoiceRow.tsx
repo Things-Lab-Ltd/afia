@@ -79,10 +79,10 @@ export default function InvoiceRow({
   );
 }
 
-type RollInvoice = Parameters<typeof InvoiceRow>[0]["invoice"];
+export type RollInvoice = Parameters<typeof InvoiceRow>[0]["invoice"];
 
 // What the sale is at, in one or two words, for the till-roll lines.
-const rollState = (invoice: RollInvoice): { word: string; tone: "paid" | "due" | "off" } => {
+export const rollState = (invoice: RollInvoice): { word: string; tone: "paid" | "due" | "off" } => {
   if (invoice.status === "CANCELLED") return { word: "Cancelled", tone: "off" };
   if (invoice.status === "PAID") return { word: "Paid", tone: "paid" };
   if (invoice.source === "STOREFRONT" && invoice.orderStatus) return { word: orderStatusText(invoice.orderStatus, invoice.fulfillment), tone: "due" };
@@ -93,7 +93,7 @@ const lagosDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" });
 const lagosTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
 const lagosDate = new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", timeZone: "Africa/Lagos" });
 // "10:42" for today, "16 Dec" before that.
-const rollTime = (iso: string) => {
+export const rollTime = (iso: string) => {
   const d = new Date(iso);
   return lagosDay.format(d) === lagosDay.format(new Date()) ? lagosTime.format(d) : lagosDate.format(d);
 };

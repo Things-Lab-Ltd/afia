@@ -129,7 +129,7 @@ export default function SellerShell({ children }: { children: React.ReactNode })
       <AccessWatcher />
       <ShopPhoneIdleLock />
 
-      <main className="mx-auto max-w-5xl px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">
+      <main className={cn("mx-auto px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8", here?.page.width === "wide" ? "max-w-[88rem]" : "max-w-5xl")}>
         {sectionTabs && here && <SectionTabs group={sectionTabs} pathname={pathname} attention={attention} label={(k) => t(k)} width={here.page.width} />}
         {children}
       </main>
@@ -241,7 +241,7 @@ function SectionTabs({
     <div
       className={cn(
         "-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-auto sm:px-0",
-        width === "full" ? "sm:max-w-none" : width === "3xl" ? "sm:max-w-3xl" : "sm:max-w-2xl"
+        width === "full" || width === "wide" ? "sm:max-w-none" : width === "3xl" ? "sm:max-w-3xl" : "sm:max-w-2xl"
       )}
     >
       <div className="flex w-max gap-1.5">

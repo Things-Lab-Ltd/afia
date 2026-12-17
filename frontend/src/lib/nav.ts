@@ -20,7 +20,8 @@ export interface NavPage {
   // Which count shows on this page's tab (and adds to its group's badge).
   badge?: keyof Attention;
   // The page's own content width, so the section tabs line up with it. Default: max-w-2xl.
-  width?: "full" | "3xl";
+  // "wide": the page also lets the frame grow past its usual 5xl on big screens (the home dashboard).
+  width?: "full" | "3xl" | "wide";
   // Other paths that belong to this page (its detail and "new" pages share the href prefix already).
   also?: string[];
 }
@@ -35,7 +36,7 @@ export interface NavGroup {
 // The seller menu: a few groups, each with its pages as tabs. Addresses never change, so links in
 // notifications and bookmarks keep working; this only decides how they're grouped.
 export const NAV: NavGroup[] = [
-  { key: "home", label: "nav.home", icon: House, pages: [{ href: "/dashboard", label: "nav.home", width: "full" }] },
+  { key: "home", label: "nav.home", icon: House, pages: [{ href: "/dashboard", label: "nav.home", width: "wide" }] },
   { key: "orders", label: "nav.orders", icon: ShoppingBag, pages: [{ href: "/dashboard/orders", label: "nav.orders", needs: "order.manage", badge: "orders", width: "full" }] },
   {
     key: "sales",
