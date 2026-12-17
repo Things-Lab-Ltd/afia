@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bell, BellRing, Bookmark, ChevronRight, Flag, Heart, LogOut, Megaphone, ReceiptText, ShieldCheck, Store, Trash2 } from "lucide-react";
+import { Bell, BellRing, Bookmark, ChevronRight, Flag, Heart, LogOut, Megaphone, ReceiptText, ShieldCheck, Store, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useSaved } from "@/lib/buyer";
@@ -17,17 +17,19 @@ import PushToggle from "@/components/seller/PushToggle";
 import LanguagePicker from "@/components/LanguagePicker";
 import { Button } from "@/components/ui/Button";
 import { Avatar, Badge, Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
-import { Segmented } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
+import { cn } from "@/components/ui/cn";
+import Logo from "@/components/brand/Logo";
+import LandingCartLink from "@/components/landing/LandingCartLink";
 
 type Tab = "orders" | "shops" | "wishlist" | "requests" | "alerts" | "problems";
-const TABS: { value: Tab; label: string }[] = [
-  { value: "orders", label: "Orders" },
-  { value: "shops", label: "Shops" },
-  { value: "wishlist", label: "Wishlist" },
-  { value: "requests", label: "Asks" },
-  { value: "alerts", label: "Alerts" },
-  { value: "problems", label: "Problems" },
+const TABS: { value: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { value: "orders", label: "Orders", icon: ReceiptText },
+  { value: "shops", label: "Saved shops", icon: Bookmark },
+  { value: "wishlist", label: "Wishlist", icon: Heart },
+  { value: "requests", label: "Asks", icon: Megaphone },
+  { value: "alerts", label: "Alerts", icon: Bell },
+  { value: "problems", label: "Problems", icon: Flag },
 ];
 
 // A buyer's own page: orders and receipts from every shop, saved shops, wishlist.
@@ -50,34 +52,80 @@ export default function AccountView() {
       </main>
     );
   }
+  const contact = user.phone ? localPhone(user.phone) : user.email;
   return (
-    <main className="mx-auto max-w-2xl space-y-4 p-4 pb-16">
-      <header className="flex items-center gap-3">
-        <Link href="/explore" className="flex size-10 items-center justify-center rounded-full bg-white shadow-soft" aria-label="Back to the map">
-          <ArrowLeft className="size-5" />
+    <main className="mx-auto max-w-2xl px-4 pb-16 pt-4">
+      <header className="flex items-center gap-2">
+        <Link href="/" className="mr-auto font-display text-xl font-bold text-brand-800" aria-label="Afia home">
+          <Logo />
         </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-bold">{user.name || "My account"}</h1>
-          <p className="text-sm text-stone-500">{user.phone ? localPhone(user.phone) : user.email}</p>
-        </div>
+        <LandingCartLink />
         <Link href="/dashboard" className="rounded-full px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50">
           My business
         </Link>
       </header>
-      <Segmented value={tab} onChange={(t) => router.replace(`${pathname}?tab=${t}`)} options={TABS} tight />
-      {tab === "orders" && <Orders />}
-      {tab === "shops" && <Shops />}
-      {tab === "wishlist" && <Wishlist />}
-      {tab === "requests" && <Requests />}
-      {tab === "alerts" && <Alerts />}
-      {tab === "problems" && <Problems />}
-      <Link href="/account/security" className="flex items-center gap-3 rounded-3xl bg-white p-4 font-semibold shadow-soft hover:bg-stone-50">
-        <ShieldCheck className="size-4.5 text-stone-500" /> <span className="flex-1">Login &amp; security</span> <ChevronRight className="size-4 text-stone-400" />
-      </Link>
-      <LanguagePicker className="rounded-3xl bg-white p-4 shadow-soft" />
-      <Button variant="ghost" icon={<LogOut className="size-4" />} onClick={() => logout().then(() => router.replace("/explore"))}>
-        Log out
-      </Button>
+
+      {/* The shopper's "pass": who's signed in, in the receipt style used for carts and orders. */}
+      <section className="relative mt-4 overflow-hidden rounded-[28px] bg-brand-950 px-6 pb-6 pt-5 text-white">
+        <div aria-hidden className="absolute -right-10 -top-16 size-48 rounded-full bg-brand-700/40 blur-2xl" />
+        <p className="relative text-xs font-bold uppercase tracking-[0.18em] text-marigold-400">Shopping on Afia</p>
+        <h1 className="relative mt-2 truncate font-display text-[clamp(2.4rem,9vw,3.4rem)] font-bold leading-[0.9] tracking-[-0.03em] [font-stretch:78%]">
+          {user.name || "My account"}
+        </h1>
+        <div aria-hidden className="relative my-4">
+          <span className="absolute -left-9 -top-3 size-6 rounded-full bg-canvas" />
+          <span className="absolute -right-9 -top-3 size-6 rounded-full bg-canvas" />
+          <span className="block border-t-2 border-dashed border-white/20" />
+        </div>
+        <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+          <span className="truncate text-brand-100">{contact}</span>
+          <Link href="/#search" className="font-semibold text-marigold-400 hover:text-marigold-300">
+            Find something →
+          </Link>
+        </div>
+      </section>
+
+      <nav aria-label="Your things" className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1">
+        {TABS.map(({ value, label, icon: Icon }) => {
+          const on = tab === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => router.replace(`${pathname}?tab=${value}`)}
+              aria-current={on ? "page" : undefined}
+              className={cn(
+                "flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition",
+                on ? "bg-ink text-white" : "bg-white text-stone-700 ring-1 ring-inset ring-stone-200 hover:bg-stone-50"
+              )}
+            >
+              <Icon className="size-4" /> {label}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="mt-5">
+        {tab === "orders" && <Orders />}
+        {tab === "shops" && <Shops />}
+        {tab === "wishlist" && <Wishlist />}
+        {tab === "requests" && <Requests />}
+        {tab === "alerts" && <Alerts />}
+        {tab === "problems" && <Problems />}
+      </div>
+
+      <section aria-label="Settings" className="mt-10">
+        <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.14em] text-stone-400">Settings</h2>
+        <div className="divide-y divide-stone-100 overflow-hidden rounded-3xl bg-white shadow-soft">
+          <Link href="/account/security" className="flex items-center gap-3 p-4 font-semibold hover:bg-stone-50">
+            <ShieldCheck className="size-4.5 text-stone-500" /> <span className="flex-1">Login &amp; security</span> <ChevronRight className="size-4 text-stone-400" />
+          </Link>
+          <LanguagePicker className="p-4" />
+          <button type="button" onClick={() => logout().then(() => router.replace("/"))} className="flex w-full items-center gap-3 p-4 text-left font-semibold text-red-700 hover:bg-red-50">
+            <LogOut className="size-4.5" /> Log out
+          </button>
+        </div>
+      </section>
     </main>
   );
 }
@@ -123,7 +171,7 @@ function Orders() {
     return <EmptyState icon={<ReceiptText className="size-7" />} title="No orders yet" body="Orders you place on Afia stores, and receipts shops send to your number, show up here." />;
   }
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {orders.map((o) => {
         const isOrder = o.source === "STOREFRONT";
         const label = isOrder ? o.invoiceRef : (o.receiptRef ?? o.invoiceRef);
@@ -134,20 +182,19 @@ function Orders() {
               ? "Paid"
               : "Not paid yet";
         return (
-          <Link key={o.publicToken} href={`/i/${o.publicToken}`}>
-            <Card className="flex items-center gap-3 p-3 transition hover:bg-stone-50">
-              <Avatar name={o.shop.name} src={o.shop.logoUrl} className="size-11" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{o.shop.name}</p>
-                <p className="text-sm text-stone-500">
-                  {label} · {o.itemCount} item{o.itemCount === 1 ? "" : "s"} · {formatDate(o.createdAt)}
-                </p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="font-bold tabular">{money(o.totalKobo)}</p>
-                <Badge tone={o.status === "PAID" ? "green" : "amber"}>{state}</Badge>
-              </div>
-            </Card>
+          <Link key={o.publicToken} href={`/i/${o.publicToken}`} className="block rounded-3xl bg-white p-4 shadow-soft ring-1 ring-stone-900/5 transition hover:bg-stone-50">
+            <div className="flex items-center gap-3">
+              <Avatar name={o.shop.name} src={o.shop.logoUrl} className="size-10" />
+              <p className="min-w-0 flex-1 truncate font-semibold">{o.shop.name}</p>
+              <Badge tone={o.status === "PAID" ? "green" : "amber"}>{state}</Badge>
+            </div>
+            <div className="mt-3 flex items-end justify-between gap-3 border-t-2 border-dashed border-stone-100 pt-3">
+              <p className="min-w-0 text-sm text-stone-500">
+                <span className="block truncate font-mono text-xs text-stone-400">{label}</span>
+                {o.itemCount} item{o.itemCount === 1 ? "" : "s"} · {formatDate(o.createdAt)}
+              </p>
+              <p className="shrink-0 font-display text-xl font-bold tabular">{money(o.totalKobo)}</p>
+            </div>
           </Link>
         );
       })}
