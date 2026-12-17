@@ -25,7 +25,7 @@ import LandingCartLink from "@/components/landing/LandingCartLink";
 type Tab = "orders" | "shops" | "wishlist" | "requests" | "alerts" | "problems";
 const TABS: { value: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { value: "orders", label: "Orders", icon: ReceiptText },
-  { value: "shops", label: "Saved shops", icon: Bookmark },
+  { value: "shops", label: "Shops", icon: Bookmark },
   { value: "wishlist", label: "Wishlist", icon: Heart },
   { value: "requests", label: "Asks", icon: Megaphone },
   { value: "alerts", label: "Alerts", icon: Bell },
@@ -85,7 +85,8 @@ export default function AccountView() {
         </div>
       </section>
 
-      <nav aria-label="Your things" className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1">
+      {/* Every tab in view at once: two rows of three on phones, one row from sm up. */}
+      <nav aria-label="Your things" className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
         {TABS.map(({ value, label, icon: Icon }) => {
           const on = tab === value;
           return (
@@ -95,11 +96,11 @@ export default function AccountView() {
               onClick={() => router.replace(`${pathname}?tab=${value}`)}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition",
+                "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold transition",
                 on ? "bg-ink text-white" : "bg-white text-stone-700 ring-1 ring-inset ring-stone-200 hover:bg-stone-50"
               )}
             >
-              <Icon className="size-4" /> {label}
+              <Icon className="size-4 shrink-0" /> <span className="truncate">{label}</span>
             </button>
           );
         })}
