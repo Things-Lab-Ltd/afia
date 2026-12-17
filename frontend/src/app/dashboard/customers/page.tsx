@@ -10,7 +10,8 @@ import type { Birthday, Customer, CustomerCard, LoyaltySettings } from "@/lib/ty
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
-import { Field, Input, MoneyInput, Segmented, Select, Textarea, ToggleRow } from "@/components/ui/Field";
+import { Field, Input, MoneyInput, Select, Textarea, ToggleRow } from "@/components/ui/Field";
+import { cn } from "@/components/ui/cn";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 
@@ -20,7 +21,7 @@ const waLink = (phone: string | null, text: string) => `https://wa.me/${(phone ?
 
 export default function CustomersPage() {
   return (
-    <Suspense fallback={<Skeleton className="mx-auto h-80 max-w-2xl" />}>
+    <Suspense fallback={<Skeleton className="h-80" />}>
       <CustomersView />
     </Suspense>
   );
@@ -39,9 +40,22 @@ function CustomersView() {
   const tab: Tab = tabs.some((t) => t.value === asked) ? asked! : "customers";
   if (!shop) return null;
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
-      <PageHeader title="Customers" subtitle="Loyalty stamps and birthdays" />
-      <Segmented value={tab} onChange={(t) => router.replace(`/dashboard/customers?tab=${t}`)} options={tabs} />
+    <div className="space-y-4 pb-24">
+      <PageHeader title="Customers" subtitle="Everyone you've sold to, their birthdays and loyalty stamps." />
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Show">
+        {tabs.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            role="radio"
+            aria-checked={tab === t.value}
+            onClick={() => router.replace(`/dashboard/customers?tab=${t.value}`)}
+            className={cn("h-9 rounded-full px-4 text-sm font-semibold transition", tab === t.value ? "bg-ink text-white" : "bg-white text-stone-600 ring-1 ring-stone-900/10 hover:ring-stone-900/25")}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
       {tab === "customers" && <CustomerList />}
       {tab === "birthdays" && <Birthdays />}
       {tab === "loyalty" && <LoyaltyForm />}
@@ -68,7 +82,7 @@ function CustomerList() {
   }, [query, shopPath]);
   return (
     <>
-      <div className="relative">
+      <div className="relative lg:max-w-md">
         <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-stone-400" />
         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or phone" className="pl-10" />
       </div>
@@ -77,17 +91,21 @@ function CustomerList() {
       ) : !rows.length ? (
         <EmptyState icon={<UserRound className="size-7" />} title="No customers yet" body="Add the customer when you record a sale, and they show here." />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((c) => (
-            <button key={c.id} type="button" onClick={() => setOpen(c.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-stone-50">
+            <button key={c.id} type="button" onClick={() => setOpen(c.id)} className="flex w-full min-w-0 items-center gap-3 rounded-3xl bg-white p-4 text-left shadow-soft ring-1 ring-stone-900/5 transition hover:shadow-lift">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 font-display text-lg font-bold text-brand-700">{c.name.charAt(0).toUpperCase()}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{c.name}</p>
                 <p className="text-sm text-stone-500">{localPhone(c.phone) || "No phone"}</p>
               </div>
-              <span className="text-xs text-stone-500">{c._count.invoices} sale{c._count.invoices === 1 ? "" : "s"}</span>
+              <span className="shrink-0 text-right">
+                <span className="block font-display text-2xl font-bold leading-none tabular [font-stretch:80%]">{c._count.invoices}</span>
+                <span className="text-[11px] font-semibold text-stone-400">{c._count.invoices === 1 ? "sale" : "sales"}</span>
+              </span>
             </button>
           ))}
-        </Card>
+        </div>
       )}
       <CustomerSheet id={open} onClose={() => setOpen(null)} />
     </>
@@ -182,7 +200,7 @@ function Birthdays() {
   if (!rows) return error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-40" />;
   if (!rows.length) return <EmptyState icon={<Cake className="size-7" />} title="No birthdays this week" body="Add customers' birthdays from the Customers tab. Afia reminds you on the day." />;
   return (
-    <Card className="divide-y divide-stone-100">
+    <Card className="divide-y divide-dashed divide-stone-200 lg:max-w-3xl">
       {rows.map((b) => (
         <div key={b.id} className="flex items-center gap-3 px-4 py-3">
           <Cake className="size-5 shrink-0 text-pink-500" />
@@ -247,7 +265,7 @@ function LoyaltyForm() {
     }
   };
   return (
-    <Card className="space-y-4 p-4">
+    <Card className="space-y-4 p-4 lg:max-w-2xl">
       <ToggleRow checked={on} onChange={setOn} label="Loyalty stamp card" hint="Every few paid purchases, the customer gets money off the next one" />
       {on && (
         <>

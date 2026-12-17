@@ -65,8 +65,8 @@ export const NAV: NavGroup[] = [
     label: "nav.customers",
     icon: Contact,
     pages: [
-      { href: "/dashboard/customers", label: "nav.customers", needs: "customer.view" },
-      { href: "/dashboard/debtors", label: "nav.debtors", needs: "customer.view" },
+      { href: "/dashboard/customers", label: "nav.customers", needs: "customer.view", width: "full" },
+      { href: "/dashboard/debtors", label: "nav.debtors", needs: "customer.view", width: "full" },
       { href: "/dashboard/questions", label: "nav.questions", needs: "question.answer", badge: "questions" },
       { href: "/dashboard/market", label: "nav.market", needs: "question.answer", badge: "requests" },
       { href: "/dashboard/reviews", label: "nav.reviews", needs: "shop.view" },
