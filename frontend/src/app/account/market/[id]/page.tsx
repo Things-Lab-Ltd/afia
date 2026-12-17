@@ -36,7 +36,10 @@ function RequestView() {
         <Link href="/account?tab=requests" className="flex size-10 items-center justify-center rounded-full bg-white shadow-soft" aria-label="Back">
           <ArrowLeft className="size-5" />
         </Link>
-        <h1 className="text-2xl font-bold">Your request</h1>
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Ask the market</p>
+          <h1 className="truncate font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">Your request</h1>
+        </div>
       </header>
       {!req ? (
         error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-60" />

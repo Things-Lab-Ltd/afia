@@ -33,7 +33,10 @@ export default function BuyerDisputeView() {
         <Link href="/account?tab=problems" className="flex size-10 items-center justify-center rounded-full bg-white shadow-soft" aria-label="Back">
           <ArrowLeft className="size-5" />
         </Link>
-        <h1 className="text-xl font-bold">{dispute ? `Problem with ${dispute.shop.name}` : "Problem with an order"}</h1>
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Problem with an order</p>
+          <h1 className="truncate font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">{dispute ? dispute.shop.name : "Your order"}</h1>
+        </div>
       </header>
       {error ? (
         <p className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-800">{error}</p>

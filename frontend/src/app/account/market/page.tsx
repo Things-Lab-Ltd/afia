@@ -62,7 +62,10 @@ function AskMarket() {
         <Link href="/account?tab=requests" className="flex size-10 items-center justify-center rounded-full bg-white shadow-soft" aria-label="Back">
           <ArrowLeft className="size-5" />
         </Link>
-        <h1 className="text-2xl font-bold">Ask the market</h1>
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Your account</p>
+          <h1 className="truncate font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">Ask the market</h1>
+        </div>
       </header>
       <Card className="space-y-4 p-4">
         <p className="flex gap-2 text-sm text-stone-600">

@@ -42,9 +42,9 @@ export default function LoginMethods() {
         <button type="button" onClick={() => router.back()} className="flex size-10 items-center justify-center rounded-full bg-white shadow-soft" aria-label="Back">
           <ArrowLeft className="size-5" />
         </button>
-        <div>
-          <h1 className="text-2xl font-bold">Login &amp; security</h1>
-          <p className="text-sm text-stone-500">Ways you can get into your Afia account</p>
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Your account</p>
+          <h1 className="truncate font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">Login &amp; security</h1>
         </div>
       </header>
       {ways < 2 && (
