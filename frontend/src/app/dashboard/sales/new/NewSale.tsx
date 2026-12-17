@@ -489,7 +489,7 @@ export default function NewSale() {
                 <div className="flex items-end justify-between gap-4 pt-1 text-ink">
                   <dt className="pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">{t("sale.total")}</dt>
                   <dd className="min-w-0 flex-1 text-right">
-                    <FitAmount className="ml-auto leading-none tracking-tight text-brand-950 [font-stretch:78%]" max="3rem">
+                    <FitAmount className="ml-auto leading-none tracking-tight text-brand-950" max="3rem">
                       {money(total)}
                     </FitAmount>
                   </dd>
@@ -541,7 +541,7 @@ export default function NewSale() {
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-400">{t("sale.total")}</p>
-            <FitAmount className="leading-none tracking-tight [font-stretch:80%]" max="1.75rem">
+            <FitAmount className="leading-none tracking-tight" max="1.75rem">
               {money(total)}
             </FitAmount>
           </div>
@@ -708,7 +708,7 @@ function CustomerSheet({ open, onClose, onPick }: { open: boolean; onClose: () =
               {customers.map((c) => (
                 <li key={c.id}>
                   <button type="button" onClick={() => onPick({ id: c.id, name: c.name, phone: c.phone ?? undefined })} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left hover:bg-stone-50">
-                    <span className="flex size-10 items-center justify-center rounded-2xl bg-brand-50 font-display font-bold text-brand-700">{c.name.charAt(0).toUpperCase()}</span>
+                    <span className="flex size-10 items-center justify-center rounded-2xl bg-brand-50 font-display font-semibold text-brand-700">{c.name.charAt(0).toUpperCase()}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{c.name}</span>
                       <span className="block text-sm text-stone-500">

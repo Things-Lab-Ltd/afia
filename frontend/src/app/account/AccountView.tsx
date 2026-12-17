@@ -56,7 +56,7 @@ export default function AccountView() {
   return (
     <main className="mx-auto max-w-2xl px-4 pb-16 pt-4">
       <header className="flex items-center gap-2">
-        <Link href="/" className="mr-auto font-display text-xl font-bold text-brand-800" aria-label="Afia home">
+        <Link href="/" className="mr-auto font-display text-xl font-semibold text-brand-800" aria-label="Afia home">
           <Logo />
         </Link>
         <LandingCartLink />
@@ -69,7 +69,7 @@ export default function AccountView() {
       <section className="relative mt-4 overflow-hidden rounded-[28px] bg-brand-950 px-6 pb-6 pt-5 text-white">
         <div aria-hidden className="absolute -right-10 -top-16 size-48 rounded-full bg-brand-700/40 blur-2xl" />
         <p className="relative text-xs font-bold uppercase tracking-[0.18em] text-marigold-400">Shopping on Afia</p>
-        <h1 className="relative mt-2 truncate font-display text-[clamp(2.4rem,9vw,3.4rem)] font-bold leading-[0.9] tracking-[-0.03em] [font-stretch:78%]">
+        <h1 className="relative mt-2 truncate font-display text-[clamp(2.4rem,9vw,3.4rem)] font-semibold leading-[1.05] tracking-[-0.03em]">
           {user.name || "My account"}
         </h1>
         <div aria-hidden className="relative my-4">
@@ -195,7 +195,7 @@ function Orders() {
                 <span className="block truncate font-mono text-xs text-stone-400">{label}</span>
                 {o.itemCount} item{o.itemCount === 1 ? "" : "s"} · {formatDate(o.createdAt)}
               </p>
-              <p className="shrink-0 font-display text-xl font-bold tabular">{money(o.totalKobo)}</p>
+              <p className="shrink-0 font-display text-xl font-semibold tabular">{money(o.totalKobo)}</p>
             </div>
           </Link>
         );

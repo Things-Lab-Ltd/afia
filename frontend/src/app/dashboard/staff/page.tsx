@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useApi } from "@/lib/query";
+import { useState } from "react";
 import { Ban, Check, ChevronRight, RotateCcw, Send, Trash2, UserPlus, Users } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { localPhone, relativeDay, whatsappUrl } from "@/lib/format";
@@ -31,19 +32,14 @@ const ROLE_INFO: Record<MemberRole, string[]> = {
 
 export default function StaffPage() {
   const { shop, can, shopPath } = useSeller();
-  const [members, setMembers] = useState<ShopMember[] | null>(null);
   const [inviting, setInviting] = useState(false);
   const [selected, setSelected] = useState<ShopMember | null>(null);
   const allowed = can("staff.manage");
-
-  const load = useCallback(() => {
-    if (!allowed) return;
-    api<{ members: ShopMember[] }>(shopPath("/members"), { auth: true })
-      .then((d) => setMembers(d.members))
-      .catch(() => setMembers([]));
-  }, [allowed, shopPath]);
-
-  useEffect(load, [load]);
+  const q = useApi<{ members: ShopMember[] }>(shop && allowed && shopPath("/members"));
+  const members = q.data?.members ?? (q.error ? [] : null);
+  const load = () => {
+    q.refetch();
+  };
 
   if (!shop) return null;
   if (!allowed) return <NoAccess what="staff settings" />;

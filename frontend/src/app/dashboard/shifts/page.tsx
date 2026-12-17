@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useApi } from "@/lib/query";
+import { useState } from "react";
 import { Clock3, MapPinOff, TriangleAlert } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
 import { useSeller } from "@/lib/seller";
 import type { Shift } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Avatar, Card, EmptyState, Skeleton } from "@/components/ui/Display";
 import { Select } from "@/components/ui/Field";
-import { useToast } from "@/components/ui/Toast";
 
 const fmtTime = (iso: string) => new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date(iso));
 const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
@@ -31,22 +30,11 @@ const recentDays = () => {
 
 export default function ShiftsPage() {
   const { shop, can, shopPath } = useSeller();
-  const toast = useToast();
   const days = recentDays();
   const [date, setDate] = useState(days[0].value);
-  const [data, setData] = useState<{ shifts: Shift[]; farMetres: number } | null>(null);
   const allowed = can("reports.view");
+  const data = useApi<{ shifts: Shift[]; farMetres: number }>(shop && allowed && shopPath(`/shifts?date=${date}`)).data ?? null;
 
-  useEffect(() => {
-    if (!shop || !allowed) return;
-    let cancelled = false;
-    api<{ shifts: Shift[]; farMetres: number }>(shopPath(`/shifts?date=${date}`), { auth: true })
-      .then((d) => !cancelled && setData(d))
-      .catch((err) => toast(errorMessage(err), "error"));
-    return () => {
-      cancelled = true;
-    };
-  }, [shop, allowed, shopPath, date, toast]);
 
   if (!shop) return null;
   if (!allowed) return <NoAccess what="shifts" />;
@@ -58,7 +46,6 @@ export default function ShiftsPage() {
       <Select
         value={date}
         onChange={(e) => {
-          setData(null);
           setDate(e.target.value);
         }}
         className="mb-4 w-full sm:w-60"

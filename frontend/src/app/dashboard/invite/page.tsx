@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useApi } from "@/lib/query";
 import { Copy, Gift, MessageCircle, UserPlus } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
@@ -20,11 +20,9 @@ interface ReferralInfo {
 // Invite other traders. Each one who starts selling earns a free month of Pro.
 export default function InvitePage() {
   const toast = useToast();
-  const [info, setInfo] = useState<ReferralInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    api<ReferralInfo>("/api/me/referral", { auth: true }).then(setInfo).catch((err) => setError(errorMessage(err)));
-  }, []);
+  const q = useApi<ReferralInfo>("/api/me/referral");
+  const info = q.data ?? null;
+  const error = q.error && !info ? errorMessage(q.error) : null;
   if (!info) return <div>{error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-60" />}</div>;
   const message = `I use Afia to run my shop: sales, stock, debts and my own online store. Join with my link: ${info.link}`;
   return (
@@ -35,7 +33,7 @@ export default function InvitePage() {
         <Gift className="mx-auto size-10 text-brand-700" />
         <div>
           <p className="text-sm text-stone-500">Your invite code</p>
-          <p className="font-display text-4xl font-bold tracking-[0.2em]">{info.code}</p>
+          <p className="font-display text-4xl font-semibold tracking-[0.2em]">{info.code}</p>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" className="col-span-2 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-4 py-3 text-sm font-semibold text-white">

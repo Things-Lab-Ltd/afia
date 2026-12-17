@@ -168,7 +168,7 @@ export default function EmailLogin({ emailCodes, finish }: { emailCodes: boolean
       <div className="mt-5 space-y-4">
         {back("signup", "Use another email")}
         <div>
-          <h2 className="font-display text-lg font-bold">Check your email</h2>
+          <h2 className="font-display text-lg font-semibold">Check your email</h2>
           <p className="mt-1 text-stone-600">
             Enter the 6-digit code we sent to <span className="break-all font-semibold text-ink">{email}</span> to open your account. Can&apos;t see it? Look in your spam folder.
           </p>

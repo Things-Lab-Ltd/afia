@@ -1,8 +1,9 @@
 "use client";
 
+import { useApi, useSetApiData } from "@/lib/query";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Banknote, Ban, Check, CreditCard, FileDown, Landmark, Link2, Loader2, Printer, Share2 } from "lucide-react";
 import { downloadDocumentPdf } from "@/lib/documentPdf";
 import { ApiError, api, errorMessage } from "@/lib/api";
@@ -43,8 +44,6 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
   const toast = useToast();
   const [pdfBusy, setPdfBusy] = useState(false);
   const { shop, shopPath, can } = useSeller();
-  const [invoice, setInvoice] = useState<Invoice | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -55,13 +54,12 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
   const [partOpen, setPartOpen] = useState(false);
   const [partAmount, setPartAmount] = useState("");
   const base = shopPath(`/invoices/${invoiceId}`);
-
-  useEffect(() => {
-    if (!shop) return;
-    api<{ invoice: Invoice }>(base, { auth: true })
-      .then((d) => setInvoice(d.invoice))
-      .catch((err) => setError(errorMessage(err)));
-  }, [base, shop]);
+  const q = useApi<{ invoice: Invoice }>(shop && base);
+  const invoice = q.data?.invoice ?? null;
+  const error = q.error ? errorMessage(q.error) : null;
+  // A change saved here shows at once; the sales list and home refresh on their own.
+  const setData = useSetApiData();
+  const setInvoice = (updated: Invoice) => setData(base, { invoice: updated });
 
   if (error && !invoice) return <p className="rounded-2xl bg-red-50 p-4 text-red-700">{error}</p>;
   if (!invoice || !shop) {
@@ -186,7 +184,7 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
           <div className="mb-4 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{invoice.customerName || "Walk-in customer"}</p>
-              <h2 className="mt-1 break-words font-display text-[1.9rem] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">{title}</h2>
+              <h2 className="mt-1 break-words font-display text-[1.9rem] font-semibold leading-[1.08] tracking-tight text-ink">{title}</h2>
             </div>
             <Link href={`/dashboard/sales/${invoice.id}`} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-brand-700 shadow-soft ring-1 ring-stone-900/5">
               Full page
@@ -216,7 +214,7 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
           <p className={cn("text-[11px] font-bold uppercase tracking-[0.16em]", invoice.status === "PAID" ? "text-brand-200" : invoice.status === "CANCELLED" ? "text-stone-400" : "text-marigold-400")}>
             {invoice.status === "PAID" ? `Paid${invoice.paymentMethod ? ` · ${paymentWord(invoice.paymentMethod)}` : ""}` : invoice.status === "CANCELLED" ? "Cancelled" : onCredit ? "Owes" : "Waiting to be paid"}
           </p>
-          <FitAmount className={cn("mt-2 leading-none tracking-tight [font-stretch:78%]", invoice.status === "CANCELLED" && "text-stone-400 line-through")} max="3rem">
+          <FitAmount className={cn("mt-2 leading-none tracking-tight", invoice.status === "CANCELLED" && "text-stone-400 line-through")} max="3rem">
             {money(invoice.totalKobo)}
           </FitAmount>
           {onCredit && <p className="mt-2 text-sm font-semibold text-marigold-400 tabular">{money(leftKobo)} left to pay</p>}

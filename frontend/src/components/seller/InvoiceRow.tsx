@@ -51,7 +51,7 @@ export default function InvoiceRow({
     <Link href={`/dashboard/sales/${invoice.id}`} className="flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-stone-50">
       <div
         className={cn(
-          "flex size-11 shrink-0 items-center justify-center rounded-2xl font-display text-sm font-bold",
+          "flex size-11 shrink-0 items-center justify-center rounded-2xl font-display text-sm font-semibold",
           invoice.status === "PAID" ? "bg-brand-50 text-brand-700" : invoice.status === "UNPAID" ? "bg-marigold-50 text-marigold-700" : "bg-stone-100 text-stone-400"
         )}
       >

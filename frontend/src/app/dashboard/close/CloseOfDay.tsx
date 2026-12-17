@@ -1,5 +1,6 @@
 "use client";
 
+import FitAmount from "@/components/ui/FitAmount";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -115,9 +116,9 @@ export default function CloseOfDay() {
                   ["POS", e.posKobo],
                   ["Other", e.otherKobo],
                 ].map(([label, kobo]) => (
-                  <div key={label as string} className="rounded-2xl bg-stone-50 p-3">
+                  <div key={label as string} className="min-w-0 rounded-2xl bg-stone-50 p-3">
                     <dt className="text-stone-500">{label}</dt>
-                    <dd className="font-display text-2xl font-bold leading-tight tracking-tight tabular [font-stretch:80%]">{money(kobo as number)}</dd>
+                    <dd className="mt-0.5"><FitAmount max="1.5rem" className="font-semibold tracking-tight">{money(kobo as number)}</FitAmount></dd>
                   </div>
                 ))}
               </dl>

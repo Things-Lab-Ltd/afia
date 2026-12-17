@@ -18,7 +18,7 @@ export default function DocumentView({ doc }: { doc: PublicDocument }) {
       <div className={cn("h-2", isReceipt ? "bg-brand-600" : cancelled ? "bg-stone-300" : "bg-marigold-400")} />
       {cancelled && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="-rotate-12 rounded-2xl border-4 border-red-300 px-6 py-2 font-display text-4xl font-bold uppercase tracking-widest text-red-300">
+          <span className="-rotate-12 rounded-2xl border-4 border-red-300 px-6 py-2 font-display text-4xl font-semibold uppercase tracking-widest text-red-300">
             Cancelled
           </span>
         </div>
@@ -27,7 +27,7 @@ export default function DocumentView({ doc }: { doc: PublicDocument }) {
         <header className="flex min-w-0 items-center gap-3">
           <Avatar name={doc.shop.name} src={doc.shop.logoUrl} className="size-14 text-xl" />
           <div className="min-w-0">
-            <p className="truncate font-display text-xl font-bold">{doc.shop.name}</p>
+            <p className="truncate font-display text-xl font-semibold">{doc.shop.name}</p>
             <p className="flex items-center gap-1 text-sm text-stone-500">
               <Phone className="size-3.5" /> {localPhone(doc.shop.phone)}
             </p>
@@ -36,7 +36,7 @@ export default function DocumentView({ doc }: { doc: PublicDocument }) {
         {/* Kind and number on their own row: the number is long and must never be cut off. */}
         <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-y border-stone-100 py-3">
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-stone-400">{isReceipt ? "Receipt" : order ? "Order" : "Invoice"}</p>
-          <p className="font-display text-lg font-bold tracking-wide tabular">{isReceipt ? doc.receiptRef : doc.invoiceRef}</p>
+          <p className="font-display text-lg font-semibold tracking-wide tabular">{isReceipt ? doc.receiptRef : doc.invoiceRef}</p>
         </div>
 
         {order && doc.orderStatus && !cancelled && (
@@ -95,7 +95,7 @@ export default function DocumentView({ doc }: { doc: PublicDocument }) {
           {doc.deliveryKobo > 0 && <Row label="Delivery" value={money(doc.deliveryKobo)} />}
           <div className="flex items-baseline justify-between border-t border-stone-200 pt-2">
             <dt className="font-bold">{isReceipt ? "Total paid" : "Total due"}</dt>
-            <dd className="font-display text-2xl font-bold">{money(doc.totalKobo)}</dd>
+            <dd className="font-display text-2xl font-semibold">{money(doc.totalKobo)}</dd>
           </div>
           {/* Credit sale, part paid: what's been paid and what's left. */}
           {!isReceipt && !cancelled && (doc.paidKobo ?? 0) > 0 && (

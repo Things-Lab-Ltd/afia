@@ -16,6 +16,7 @@ export const pcm: Record<MessageKey, string> = {
   "nav.counts": "Count goods",
   "nav.debtors": "Who dey owe me",
   "nav.expenses": "Money wey I spend",
+  "nav.overview": "Overview",
   "nav.profit": "Gain",
   "nav.suppliers": "Where I dey buy",
   "nav.promotions": "Promo",

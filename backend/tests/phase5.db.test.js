@@ -5,6 +5,7 @@ const prisma = require("../src/config/prismaClient");
 const { startServer } = require("./helpers");
 const { signAccessToken } = require("../src/modules/auth/token.service");
 const { watDate, watDateStart, DAY_MS } = require("../src/utils/time");
+const { can } = require("../src/modules/access/permissions");
 
 // Own phone numbers: test files run in parallel and each cleans up its own users.
 const PHONES = { a: "+2348000099951", b: "+2348000099952", c: "+2348000099953", d: "+2348000099954", e: "+2348000099955" };
@@ -130,7 +131,9 @@ test("phase 5: owner report, loyalty stamps and rewards, birthdays", async (t) =
   // Owner report text.
   await paidSale(shop.id, owner.id, { number: 9001, kobo: 300_000 });
   const r = (await api("GET", `/shops/${shop.id}/owner-report?period=day`)).body.report;
-  assert.match(r.text, /Sales: ₦3,000(\.00)? from 1 sale/);
+  assert.match(r.text, /\*Sales:\* ₦3,000(\.00)? from 1 sale/);
+  assert.equal(r.salesKobo, 300_000);
+  assert.doesNotMatch(r.text, /\p{Extended_Pictographic}/u);
   const staff = await prisma.user.create({ data: { phone: PHONES.b, name: "Bayo" } });
   await prisma.shopMember.create({ data: { shopId: shop.id, userId: staff.id, phone: PHONES.b, name: "Bayo", role: "STAFF", status: "ACTIVE" } });
   assert.equal((await client(server, staff)("GET", `/shops/${shop.id}/owner-report`)).status, 403);
@@ -318,4 +321,44 @@ test("phase 5: referrals and field agents qualify only on real trading", async (
   assert.equal((await ad("POST", `/admin/agents/${agentUser.id}/pay`)).body.paid, 1);
   const list = (await ad("GET", "/admin/agents")).body.agents.find((a) => a.userId === agentUser.id);
   assert.deepEqual([list.owedKobo, list.paidKobo], [0, 200_000]);
+});
+
+test("reports overview: day-by-day money, the period before, and no profit for staff", async (t) => {
+  if (!(await ready(t))) return;
+  const { server, owner, api, shop } = await setup(t);
+  const today = watDate();
+  const lastWeek = new Date(watDateStart(today).getTime() - 7 * DAY_MS + 10 * 3600_000);
+  await paidSale(shop.id, owner.id, { number: 9101, kobo: 250_000 });
+  await paidSale(shop.id, owner.id, { number: 9102, kobo: 100_000, at: lastWeek });
+  await prisma.expense.create({ data: { shopId: shop.id, category: "RENT", amountKobo: 50_000, method: "CASH" } });
+
+  const from = watDate(new Date(watDateStart(today).getTime() - 2 * DAY_MS + DAY_MS / 2));
+  const res = await api("GET", `/shops/${shop.id}/reports/overview?from=${from}&to=${today}`);
+  assert.equal(res.status, 200);
+  const o = res.body;
+  assert.equal(o.days, 3);
+  assert.equal(o.series.length, 3, "every day, even empty ones");
+  assert.equal(o.series.at(-1).day, today);
+  assert.equal(o.totals.salesKobo, 250_000);
+  assert.equal(o.totals.expensesKobo, 50_000);
+  assert.equal(o.withCost, true);
+  assert.equal(o.totals.profitKobo, 200_000, "no cost prices, so sales less expenses");
+  assert.equal(o.hours.length, 24);
+  assert.deepEqual(o.expenses, [{ category: "RENT", kobo: 50_000 }]);
+
+  // The 7-day window holds last week's sale in the period before.
+  const week = (await api("GET", `/shops/${shop.id}/reports/overview?from=${watDate(new Date(watDateStart(today).getTime() - 6 * DAY_MS + DAY_MS / 2))}&to=${today}`)).body;
+  assert.equal(week.previous.salesKobo, 100_000);
+
+  assert.equal((await api("GET", `/shops/${shop.id}/reports/overview?from=${today}&to=${from}`)).status, 400, "end before start");
+
+  const staff = await prisma.user.create({ data: { phone: PHONES.c, name: "Chika" } });
+  await prisma.shopMember.create({ data: { shopId: shop.id, userId: staff.id, phone: PHONES.c, name: "Chika", role: "MANAGER", status: "ACTIVE" } });
+  const asManager = await client(server, staff)("GET", `/shops/${shop.id}/reports/overview?from=${from}&to=${today}`);
+  assert.equal(asManager.status, 200);
+  assert.equal(asManager.body.withCost, can("MANAGER", "product.cost"));
+  if (!asManager.body.withCost) assert.equal(asManager.body.totals.profitKobo, undefined);
+  const salesStaff = await prisma.user.create({ data: { phone: PHONES.d, name: "Dayo" } });
+  await prisma.shopMember.create({ data: { shopId: shop.id, userId: salesStaff.id, phone: PHONES.d, name: "Dayo", role: "STAFF", status: "ACTIVE" } });
+  assert.equal((await client(server, salesStaff)("GET", `/shops/${shop.id}/reports/overview`)).status, 403);
 });

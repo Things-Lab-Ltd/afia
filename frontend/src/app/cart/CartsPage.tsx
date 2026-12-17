@@ -27,7 +27,7 @@ export default function CartsPage() {
     <div className="min-h-dvh">
       <ShopperHeader />
       <main className="mx-auto max-w-2xl px-3 pb-16 pt-6 sm:px-4 sm:pt-10">
-        <h1 className="inline-block border-b-[5px] border-marigold-400 pb-1 font-display text-[clamp(2.4rem,7vw,3.6rem)] font-bold leading-[0.95] tracking-[-0.03em] text-brand-950 [font-stretch:80%]">
+        <h1 className="inline-block border-b-[5px] border-marigold-400 pb-1 font-display text-[clamp(2.4rem,7vw,3.6rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-ink">
           Your cart
         </h1>
         <p className="mt-3 text-stone-600">
@@ -173,7 +173,7 @@ function ShopReceipt({ cart }: { cart: Cart }) {
       <div className="p-4 sm:p-5">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-sm font-semibold text-stone-600">Items</span>
-          <span className="font-display text-2xl font-bold tabular tracking-tight">{priced?.subtotal != null ? money(priced.subtotal) : "At checkout"}</span>
+          <span className="font-display text-2xl font-semibold tabular tracking-tight">{priced?.subtotal != null ? money(priced.subtotal) : "At checkout"}</span>
         </div>
         <p className="mt-0.5 text-right text-xs text-stone-500">Delivery or pickup, and any discount code, on the next step</p>
         <ButtonLink href={`/s/${cart.slug}/cart`} className="mt-4 w-full">

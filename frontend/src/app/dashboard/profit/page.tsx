@@ -1,139 +1,156 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { TriangleAlert } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import Link from "next/link";
+import { useState } from "react";
+import { errorMessage } from "@/lib/api";
 import { EXPENSE_LABEL, watToday } from "@/lib/expenses";
 import { money } from "@/lib/format";
+import { useApi } from "@/lib/query";
+import { bucket, daysBetween, grainFor, prettyRange, RANGES, rangeDates, type RangeKey } from "@/lib/reportRange";
 import { useSeller } from "@/lib/seller";
 import type { ProfitReport } from "@/lib/types";
+import { ChartCard } from "@/components/charts/ChartCard";
+import { CHART, Donut, InOutChart } from "@/components/charts/Charts";
 import NoAccess from "@/components/seller/NoAccess";
-import PageHeader from "@/components/seller/PageHeader";
 import { Skeleton } from "@/components/ui/Display";
-import { Pills } from "@/components/ui/Pills";
 import FitAmount from "@/components/ui/FitAmount";
-import { useToast } from "@/components/ui/Toast";
+import { Pills } from "@/components/ui/Pills";
 import { cn } from "@/components/ui/cn";
 
-type Range = "today" | "week" | "month" | "lastMonth";
+type Range = "today" | Exclude<RangeKey, "custom">;
+type Day = { day: string; salesKobo: number; expensesKobo: number; profitKobo?: number; costKobo?: number };
 
-// Enugu calendar ranges, as YYYY-MM-DD.
-const rangeFor = (r: Range) => {
-  const today = watToday();
-  const [y, m, d] = today.split("-").map(Number);
-  const iso = (dt: Date) => dt.toISOString().slice(0, 10);
-  if (r === "today") return { from: today, to: today };
-  if (r === "week") {
-    const t = new Date(Date.UTC(y, m - 1, d));
-    const monday = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 86_400_000);
-    return { from: iso(monday), to: today };
-  }
-  if (r === "month") return { from: `${today.slice(0, 8)}01`, to: today };
-  const first = new Date(Date.UTC(y, m - 2, 1));
-  const last = new Date(Date.UTC(y, m - 1, 0));
-  return { from: iso(first), to: iso(last) };
-};
+const naira = (kobo: number) => (kobo / 100).toFixed(2);
 
+// What the shop made: sales, less what the goods cost, less expenses. The statement on the left,
+// the same money day by day on the right, then where it came from and where it went.
 export default function ProfitPage() {
   const { shop, can, shopPath } = useSeller();
-  const toast = useToast();
   const [range, setRange] = useState<Range>("month");
-  const [report, setReport] = useState<ProfitReport | null>(null);
   const allowed = can("reports.view") && can("product.cost");
-
-  useEffect(() => {
-    if (!shop || !allowed) return;
-    let cancelled = false;
-    const { from, to } = rangeFor(range);
-    api<ProfitReport>(shopPath(`/reports/profit?from=${from}&to=${to}`), { auth: true })
-      .then((r) => !cancelled && setReport(r))
-      .catch((err) => toast(errorMessage(err), "error"));
-    return () => {
-      cancelled = true;
-    };
-  }, [shop, allowed, shopPath, range, toast]);
+  const { from, to } = range === "today" ? { from: watToday(), to: watToday() } : rangeDates(range);
+  const reportQ = useApi<ProfitReport>(shop && allowed && shopPath(`/reports/profit?from=${from}&to=${to}`), { keepPrevious: true });
+  const daysQ = useApi<{ series: Day[] }>(shop && allowed && shopPath(`/reports/overview?from=${from}&to=${to}`), { keepPrevious: true });
+  const report = reportQ.data;
 
   if (!shop) return null;
   if (!allowed) return <NoAccess what="profit" />;
 
-  const label = { today: "Today", week: "This week", month: "This month", lastMonth: "Last month" }[range];
-  return (
-    <div>
-      <PageHeader title="Profit" subtitle="What you made after the cost of goods and expenses." />
-      <Pills
-        value={range}
-        onChange={(r) => {
-          setReport(null);
-          setRange(r);
-        }}
-        options={[
-          { value: "today", label: "Today" },
-          { value: "week", label: "This week" },
-          { value: "month", label: "This month" },
-          { value: "lastMonth", label: "Last month" },
-        ]}
-      />
-      {!report ? (
-        <Skeleton className="mt-5 h-72" />
-      ) : (
-        // Desktop: the profit receipt on the left; expenses and best products on the right.
-        <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start [&>*]:min-w-0">
-          <section className="rounded-t-[28px] rounded-b-md bg-white p-6 shadow-soft">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{report.netProfitKobo >= 0 ? "Profit" : "Loss"}</p>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-400">{label}</p>
-            </div>
-            <FitAmount className={cn("mt-2 leading-none tracking-tight [font-stretch:78%]", report.netProfitKobo < 0 ? "text-red-700" : "text-brand-700")} max="4rem">
-              {money(Math.abs(report.netProfitKobo))}
-            </FitAmount>
-            <div aria-hidden className="my-5 border-t-2 border-dashed border-stone-200" />
-            <dl className="text-[15px] tabular">
-              <Line label={`Sales (${report.salesCount})`} value={money(report.salesKobo)} />
-              <Line label="Cost of goods sold" value={`− ${money(report.costKobo)}`} />
-              <Line label="Gross profit" value={money(report.grossProfitKobo)} strong />
-              <Line label="Expenses" value={`− ${money(report.expensesKobo)}`} />
-              <Line label={report.netProfitKobo >= 0 ? "Profit" : "Loss"} value={money(report.netProfitKobo)} strong />
-            </dl>
-            {report.linesWithoutCost > 0 && (
-              <p className="mt-4 flex gap-2 rounded-2xl bg-marigold-50 p-3 text-sm text-marigold-700">
-                <TriangleAlert className="size-4 shrink-0 translate-y-0.5" />
-                {money(report.salesWithoutCostKobo)} of sales had no cost price, so profit looks higher than it is. Add cost prices to your products.
-              </p>
-            )}
-            <p className="mt-3 text-xs text-stone-500">Credit sales count on the day they’re fully paid.</p>
-          </section>
+  const grain = grainFor(daysBetween(from, to));
+  const points = daysQ.data ? bucket(daysQ.data.series, grain, ["salesKobo", "expensesKobo", "profitKobo"]) : null;
+  const filename = (what: string) => `${shop.name} ${what} ${from} to ${to}`;
+  const loss = (report?.netProfitKobo ?? 0) < 0;
 
-          <div className="space-y-5">
-            <section className="rounded-3xl bg-white p-5 shadow-soft">
-              <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Most profitable products</h2>
-              {report.topProducts.length === 0 ? (
-                <p className="mt-3 text-sm text-stone-500">No product sales in this period.</p>
+  return (
+    <div className="space-y-5 pb-24">
+      <header>
+        <p className="text-sm font-medium text-stone-500">{shop.name}</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-ink sm:text-[2.5rem] sm:leading-[1.1]">Profit</h1>
+        <p className="mt-1.5 text-sm text-stone-500">{prettyRange(from, to)} · what you made after the cost of goods and expenses</p>
+      </header>
+      <Pills value={range} onChange={setRange} options={[{ value: "today" as Range, label: "Today" }, ...RANGES]} label="Period" />
+
+      {reportQ.error && !report ? (
+        <p className="rounded-2xl bg-red-50 p-4 text-sm text-red-700">{errorMessage(reportQ.error)}</p>
+      ) : !report ? (
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+          <Skeleton className="h-96 rounded-3xl" />
+          <Skeleton className="h-96 rounded-3xl" />
+        </div>
+      ) : (
+        <div className={cn("space-y-5 transition-opacity", reportQ.isPlaceholderData && "opacity-60")}>
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] [&>*]:min-w-0">
+            <section className="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-stone-900/5">
+              <p className="text-sm font-medium text-stone-500">{loss ? "Loss" : "Profit"}</p>
+              <FitAmount className={cn("mt-1 font-semibold leading-none tracking-tight", loss ? "text-red-700" : "text-brand-800")} max="3.25rem">
+                {money(Math.abs(report.netProfitKobo))}
+              </FitAmount>
+              {report.salesKobo > 0 && (
+                <p className="mt-2 text-sm text-stone-500">
+                  {Math.round((report.netProfitKobo / report.salesKobo) * 100)}% of every naira you sold for
+                </p>
+              )}
+              <Split report={report} />
+              <dl className="mt-5 text-[15px] tabular">
+                <Line label={`Sales (${report.salesCount})`} value={money(report.salesKobo)} color={CHART.green} />
+                <Line label="Cost of goods sold" value={`− ${money(report.costKobo)}`} color={CHART.muted} />
+                <Line label="Gross profit" value={money(report.grossProfitKobo)} strong />
+                <Line label="Expenses" value={`− ${money(report.expensesKobo)}`} color={CHART.marigold} />
+                <Line label={loss ? "Loss" : "Profit"} value={money(report.netProfitKobo)} strong color={CHART.deep} />
+              </dl>
+              {report.linesWithoutCost > 0 && (
+                <Link href="/dashboard/products" className="mt-4 flex gap-2 rounded-2xl bg-marigold-50 p-3 text-sm text-marigold-700">
+                  <TriangleAlert className="size-4 shrink-0 translate-y-0.5" />
+                  {money(report.salesWithoutCostKobo)} of sales had no cost price, so profit looks higher than it is. Add cost prices →
+                </Link>
+              )}
+              <p className="mt-3 text-xs text-stone-500">Credit sales count on the day they’re fully paid.</p>
+            </section>
+
+            <ChartCard
+              title={`Profit per ${grain}`}
+              subtitle="Bars: sales and expenses. Line: what was left."
+              filename={filename("profit")}
+              csv={() => (points ?? []).map((p) => ({ period: p.title, sales_naira: naira(p.salesKobo), expenses_naira: naira(p.expensesKobo), profit_naira: naira(p.profitKobo ?? 0) }))}
+            >
+              {points ? (
+                <InOutChart data={points.map((p) => ({ label: p.label, title: p.title, sales: p.salesKobo, expenses: p.expensesKobo, profit: p.profitKobo }))} withProfit height={380} />
               ) : (
-                <ol className="mt-2">
-                  {report.topProducts.map((p) => (
-                    <li key={p.productId} className="flex items-baseline justify-between gap-3 border-b border-dashed border-stone-200 py-2.5 text-sm last:border-0">
-                      <span className="min-w-0 truncate">
-                        <span className="font-semibold">{p.name}</span>
-                        <span className="text-stone-500"> · {p.quantity} sold</span>
-                      </span>
-                      <span className="font-bold text-brand-700 tabular">{money(p.profitKobo)}</span>
-                    </li>
-                  ))}
+                <Skeleton className="h-[380px] rounded-2xl" />
+              )}
+            </ChartCard>
+          </div>
+
+          <div className="grid gap-5 xl:grid-cols-2 [&>*]:min-w-0">
+            <ChartCard
+              title="Most profitable products"
+              subtitle="Only products with a cost price"
+              filename={filename("profitable products")}
+              csv={() => report.topProducts.map((p) => ({ product: p.name, quantity: p.quantity, sales_naira: naira(p.salesKobo), profit_naira: naira(p.profitKobo) }))}
+            >
+              {report.topProducts.length ? (
+                <ol className="space-y-3.5">
+                  {report.topProducts.map((p) => {
+                    const max = Math.max(1, ...report.topProducts.map((x) => x.profitKobo));
+                    return (
+                      <li key={p.productId} className="text-sm">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="min-w-0 truncate">
+                            <span className="font-medium">{p.name}</span>
+                            <span className="text-stone-500"> · {p.quantity} sold</span>
+                          </span>
+                          <span className={cn("shrink-0 font-semibold tabular", p.profitKobo < 0 ? "text-red-700" : "text-brand-700")}>{money(p.profitKobo)}</span>
+                        </div>
+                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-stone-100">
+                          <div className="h-full rounded-full bg-brand-700" style={{ width: `${Math.max(0, (p.profitKobo / max) * 100)}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ol>
-              )}
-            </section>
-            <section className="rounded-3xl bg-white p-5 shadow-soft">
-              <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Expenses</h2>
-              {report.expenses.length === 0 ? (
-                <p className="mt-3 text-sm text-stone-500">No expenses recorded in this period.</p>
               ) : (
-                <dl className="mt-1 text-sm tabular">
-                  {report.expenses.map((e) => (
-                    <Line key={e.category} label={EXPENSE_LABEL[e.category]} value={money(e.amountKobo)} />
-                  ))}
-                </dl>
+                <p className="grid h-40 place-content-center rounded-2xl border border-dashed border-stone-200 text-sm text-stone-500">No product sales with a cost price in this period.</p>
               )}
-            </section>
+            </ChartCard>
+
+            <ChartCard
+              title="Expenses"
+              subtitle={report.expenses.length ? `${money(report.expensesKobo)} spent` : undefined}
+              filename={filename("expenses")}
+              csv={() => report.expenses.map((e) => ({ category: EXPENSE_LABEL[e.category], amount_naira: naira(e.amountKobo) }))}
+            >
+              {report.expenses.length ? (
+                <Donut slices={report.expenses.map((e) => ({ label: EXPENSE_LABEL[e.category], value: e.amountKobo }))} centerLabel="Spent" />
+              ) : (
+                <div className="grid h-40 place-content-center justify-items-center gap-3 rounded-2xl border border-dashed border-stone-200 text-sm text-stone-500">
+                  No expenses recorded in this period.
+                  <Link href="/dashboard/expenses" className="rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white">
+                    Record an expense
+                  </Link>
+                </div>
+              )}
+            </ChartCard>
           </div>
         </div>
       )}
@@ -141,10 +158,31 @@ export default function ProfitPage() {
   );
 }
 
-function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+// One bar split into what the goods cost, expenses, and what was left, as parts of sales.
+function Split({ report }: { report: ProfitReport }) {
+  const total = Math.max(1, report.salesKobo);
+  const parts = [
+    { label: "Goods", value: Math.min(report.costKobo, total), color: CHART.muted },
+    { label: "Expenses", value: Math.min(report.expensesKobo, Math.max(0, total - report.costKobo)), color: CHART.marigold },
+    { label: "Left", value: Math.max(0, report.netProfitKobo), color: CHART.green },
+  ];
+  if (!report.salesKobo) return null;
   return (
-    <div className={cn("flex justify-between gap-3 border-b border-dashed border-stone-200 py-2.5 last:border-0", strong && "font-bold")}>
-      <dt className={strong ? "" : "text-stone-600"}>{label}</dt>
+    <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-stone-100" role="img" aria-label="How sales split between goods, expenses and profit">
+      {parts.map((p) => (
+        <span key={p.label} style={{ width: `${(p.value / total) * 100}%`, background: p.color }} />
+      ))}
+    </div>
+  );
+}
+
+function Line({ label, value, strong, color }: { label: string; value: string; strong?: boolean; color?: string }) {
+  return (
+    <div className={cn("flex justify-between gap-3 border-b border-dashed border-stone-200 py-2.5 last:border-0", strong && "font-semibold")}>
+      <dt className={cn("flex items-center gap-2", !strong && "text-stone-600")}>
+        {color && <span className="size-2.5 rounded-[3px]" style={{ background: color }} />}
+        {label}
+      </dt>
       <dd>{value}</dd>
     </div>
   );

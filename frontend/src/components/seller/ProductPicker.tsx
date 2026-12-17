@@ -1,8 +1,8 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Search } from "lucide-react";
-import { api } from "@/lib/api";
 import { cacheProducts, cachedProducts } from "@/lib/offline";
 import { formatPrice } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
@@ -34,21 +34,19 @@ export default function ProductPicker({
   title?: string;
 }) {
   const { shop, shopPath } = useSeller();
-  const [products, setProducts] = useState<Product[] | null>(null);
+  const q = useApi<{ products: Product[] }>((open || inline) && shop && shopPath("/products"), { quiet: true });
+  useEffect(() => {
+    if (shop && q.data) cacheProducts(shop.id, q.data.products);
+  }, [shop, q.data]);
+  // Offline: the last list this phone saw.
+  const products = useMemo(
+    () => (q.data ? q.data.products.filter((p) => p.isActive) : q.error ? (shop && cachedProducts(shop.id)?.filter((p) => p.isActive)) || [] : null),
+    [q.data, q.error, shop]
+  );
   const [query, setQuery] = useState("");
   // Product whose sizes/colours are being chosen.
   const [choosing, setChoosing] = useState<Product | null>(null);
 
-  useEffect(() => {
-    if ((!open && !inline) || products) return;
-    api<{ products: Product[] }>(shopPath("/products"), { auth: true })
-      .then((d) => {
-        if (shop) cacheProducts(shop.id, d.products);
-        setProducts(d.products.filter((p) => p.isActive));
-      })
-      // Offline: the last list this phone saw.
-      .catch(() => setProducts((shop && cachedProducts(shop.id)?.filter((p) => p.isActive)) || []));
-  }, [open, inline, products, shopPath, shop]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();

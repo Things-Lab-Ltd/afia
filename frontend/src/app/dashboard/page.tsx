@@ -1,14 +1,13 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import { storeUrl } from "@/lib/config";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight, CheckCircle2, ChevronRight, Copy, PackagePlus, Plus, ReceiptText, Share2 } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/format";
 import FitAmount from "@/components/ui/FitAmount";
-import { useLiveVersion } from "@/lib/realtime";
 import ShiftCard from "@/components/seller/ShiftCard";
 import PinCard from "@/components/seller/PinCard";
 import { useSeller } from "@/lib/seller";
@@ -32,21 +31,10 @@ export default function SellerHome() {
   const { shop, shopPath, can } = useSeller();
   const toast = useToast();
   const { t } = useT();
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // Reloads when a sale is recorded, paid or cancelled anywhere in this shop.
-  const live = useLiveVersion("sales", shop?.id);
-
-  useEffect(() => {
-    if (!shop) return;
-    let cancelled = false;
-    api<Summary>(shopPath("/summary"), { auth: true })
-      .then((s) => !cancelled && setSummary(s))
-      .catch((err) => !cancelled && setError(errorMessage(err)));
-    return () => {
-      cancelled = true;
-    };
-  }, [shop, shopPath, live]);
+  // Fresh after any sale recorded, paid or cancelled, here or on a staff phone.
+  const summaryQuery = useApi<Summary>(shop && shopPath("/summary"));
+  const summary = summaryQuery.data ?? null;
+  const error = summaryQuery.error && !summary ? errorMessage(summaryQuery.error) : null;
 
   const link = shop ? storeUrl(shop) : "";
   const shareStore = async () => {
@@ -104,7 +92,7 @@ export default function SellerHome() {
             {todayLabel()} · {t(greetingKey())}
             {user?.name ? `, ${user.name.split(" ")[0]}` : ""}
           </p>
-          <h1 className="mt-1.5 font-display text-[clamp(2.1rem,6vw,3.4rem)] font-bold leading-[0.92] tracking-tight text-brand-950 [font-stretch:80%]">
+          <h1 className="mt-1.5 font-display text-[clamp(2.1rem,6vw,3.4rem)] font-semibold leading-[0.92] tracking-tight text-brand-950">
             {mine ? t("home.yourSalesAt", { shop: shop?.name ?? "" }) : t("home.shopToday", { shop: shop?.name ?? "" })}
           </h1>
         </div>
@@ -218,7 +206,7 @@ export default function SellerHome() {
                       <Link href={`/dashboard/products/${p.id}`} className="flex items-center gap-3 border-b border-dashed border-stone-200 py-2.5 last:border-0">
                         <ProductThumb src={p.images[0]?.url} name={p.name} className="size-10 rounded-xl" />
                         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}</span>
-                        <span className={cn("font-display text-2xl font-bold tabular [font-stretch:80%]", p.quantity === 0 ? "text-xl text-stone-400" : "text-marigold-700")}>
+                        <span className={cn("font-display text-2xl font-semibold tabular", p.quantity === 0 ? "text-xl text-stone-400" : "text-marigold-700")}>
                           {p.quantity === 0 ? t("home.soldOut") : p.quantity}
                         </span>
                       </Link>
@@ -280,7 +268,7 @@ function Figure({
     >
       <p className={cn("text-[11px] font-bold uppercase tracking-[0.16em]", accent ? "text-marigold-400" : "text-brand-200")}>{label}</p>
       {value ? (
-        <FitAmount className={cn("mt-2 leading-none tracking-tight [font-stretch:78%]", accent && "text-marigold-400")} max={big ? max : "2.75rem"}>
+        <FitAmount className={cn("mt-2 leading-none tracking-tight", accent && "text-marigold-400")} max={big ? max : "2.75rem"}>
           {value}
         </FitAmount>
       ) : (

@@ -1,9 +1,8 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { ClipboardList, Plus } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import type { StockCount } from "@/lib/types";
@@ -12,24 +11,12 @@ import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
 import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
-import { useToast } from "@/components/ui/Toast";
 
 export default function CountsPage() {
   const { shop, can, shopPath } = useSeller();
-  const toast = useToast();
-  const [counts, setCounts] = useState<StockCount[] | null>(null);
   const allowed = can("stock.count");
+  const counts = useApi<{ counts: StockCount[] }>(shop && allowed && shopPath("/stock-counts?limit=50")).data?.counts ?? null;
 
-  useEffect(() => {
-    if (!shop || !allowed) return;
-    let cancelled = false;
-    api<{ counts: StockCount[] }>(shopPath("/stock-counts?limit=50"), { auth: true })
-      .then((d) => !cancelled && setCounts(d.counts))
-      .catch((err) => toast(errorMessage(err), "error"));
-    return () => {
-      cancelled = true;
-    };
-  }, [shop, allowed, shopPath, toast]);
 
   if (!shop) return null;
   if (!allowed) return <NoAccess what="stock counts" />;

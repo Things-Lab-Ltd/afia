@@ -61,7 +61,7 @@ export default function EditProduct() {
         <div>
           <p className="text-sm font-semibold">In stock{variants.length ? " (all variants)" : ""}</p>
           <div className="mt-1 flex items-center gap-2">
-            <span className="font-display text-2xl font-bold tabular">{product.quantity}</span>
+            <span className="font-display text-2xl font-semibold tabular">{product.quantity}</span>
             <StockPill quantity={product.quantity} />
           </div>
         </div>
@@ -207,7 +207,7 @@ function ReadOnlyProduct({ product, stockSlot }: { product: Product; stockSlot: 
       <Card className="flex gap-4 p-4">
         <ProductThumb src={product.images[0]?.url} name={product.name} className="size-24 shrink-0 rounded-2xl" />
         <div className="min-w-0">
-          <p className="font-display text-2xl font-bold">{formatPrice(product.priceKobo, product.priceMode)}</p>
+          <p className="font-display text-2xl font-semibold">{formatPrice(product.priceKobo, product.priceMode)}</p>
           {product.priceTiers?.map((t) => (
             <p key={t.minQty} className="text-sm text-stone-600">
               {t.minQty}+ : {money(t.priceKobo)} each

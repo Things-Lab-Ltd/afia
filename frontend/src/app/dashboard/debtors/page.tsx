@@ -1,12 +1,10 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { HandCoins } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
 import { daysSince } from "@/lib/debt";
 import { money, relativeDay } from "@/lib/format";
-import { useLiveVersion } from "@/lib/realtime";
 import { useSeller } from "@/lib/seller";
 import type { Debtor } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
@@ -14,25 +12,12 @@ import PageHeader from "@/components/seller/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState, Skeleton } from "@/components/ui/Display";
 import FitAmount from "@/components/ui/FitAmount";
-import { useToast } from "@/components/ui/Toast";
 
 export default function DebtorsPage() {
   const { shop, can, shopPath } = useSeller();
-  const toast = useToast();
-  const live = useLiveVersion("sales", shop?.id);
-  const [data, setData] = useState<{ debtors: Debtor[]; totalOwedKobo: number } | null>(null);
   const allowed = can("customer.view");
+  const data = useApi<{ debtors: Debtor[]; totalOwedKobo: number }>(shop && allowed && shopPath("/debtors")).data ?? null;
 
-  useEffect(() => {
-    if (!shop || !allowed) return;
-    let cancelled = false;
-    api<{ debtors: Debtor[]; totalOwedKobo: number }>(shopPath("/debtors"), { auth: true })
-      .then((d) => !cancelled && setData(d))
-      .catch((err) => toast(errorMessage(err), "error"));
-    return () => {
-      cancelled = true;
-    };
-  }, [shop, allowed, shopPath, toast, live]);
 
   if (!shop) return null;
   if (!allowed) return <NoAccess what="debtors" />;
@@ -59,7 +44,7 @@ export default function DebtorsPage() {
           <section className="relative overflow-hidden rounded-[28px] bg-brand-950 p-6 text-white lg:sticky lg:top-6">
             <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-brand-600/30 blur-3xl" />
             <p className="relative text-[11px] font-bold uppercase tracking-[0.16em] text-marigold-400">Owed to you</p>
-            <FitAmount className="relative mt-2 leading-none tracking-tight [font-stretch:78%]" max="3.5rem">
+            <FitAmount className="relative mt-2 leading-none tracking-tight" max="3.5rem">
               {money(data.totalOwedKobo)}
             </FitAmount>
             <p className="relative mt-2 text-sm text-brand-200">
@@ -83,7 +68,7 @@ export default function DebtorsPage() {
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="font-display text-2xl font-bold leading-none tracking-tight text-marigold-700 tabular [font-stretch:80%]">{money(d.owedKobo)}</p>
+                    <p className="font-display text-2xl font-semibold leading-none tracking-tight text-marigold-700 tabular">{money(d.owedKobo)}</p>
                     {old ? (
                       <span className="mt-1 inline-block rounded bg-marigold-400 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-950">{days} days</span>
                     ) : (

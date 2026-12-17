@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { ApiError, api } from "./api";
+import { ApiError, api, onWrite } from "./api";
 import type { Permission, Shop, ShopRole } from "./types";
 
 const STORAGE_KEY = "afia.activeShop";
@@ -81,6 +81,11 @@ export function SellerProvider({ children }: { children: React.ReactNode }) {
       })
       .finally(() => setLoading(false));
   }, [apply]);
+
+  // A change saved anywhere (shop settings, closed switch, staff) shows in the shop list without a reload.
+  useEffect(() => onWrite((path) => {
+    if (path.startsWith("/api/shops")) refresh().catch(() => {});
+  }), [refresh]);
 
   const setActiveShop = useCallback((id: string) => {
     setActiveId(id);

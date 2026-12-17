@@ -1,5 +1,6 @@
 "use client";
 
+import { QueryErrorToasts } from "@/lib/query";
 import { createContext, useCallback, useContext, useState } from "react";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { cn } from "./cn";
@@ -19,6 +20,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
+      <QueryErrorToasts toast={show} />
       <div className="pointer-events-none fixed inset-x-0 top-4 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
         {toasts.map((t) => (
           <div

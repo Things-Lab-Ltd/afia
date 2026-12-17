@@ -1,7 +1,8 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Smartphone, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -20,20 +21,12 @@ export default function ShopPhones() {
   const toast = useToast();
   const { logout, loadShopPhone } = useAuth();
   const { shop, shopPath, refresh } = useSeller();
-  const [devices, setDevices] = useState<ShopDevice[] | null>(null);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("Shop phone");
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => {
-    api<{ devices: ShopDevice[] }>(shopPath("/devices"), { auth: true })
-      .then((d) => setDevices(d.devices))
-      .catch(() => setDevices([]));
-  }, [shopPath]);
-
-  useEffect(() => {
-    if (shop) load();
-  }, [shop, load]);
+  const q = useApi<{ devices: ShopDevice[] }>(shop && shopPath("/devices"), { quiet: true });
+  const devices = q.data?.devices ?? (q.error ? [] : null);
 
   const setUp = async () => {
     setBusy(true);
@@ -53,7 +46,6 @@ export default function ShopPhones() {
     if (!window.confirm(`Remove "${d.name}"? Whoever is using it is signed out at once.`)) return;
     try {
       await api(shopPath(`/devices/${d.id}`), { method: "DELETE", auth: true });
-      setDevices((list) => list?.filter((x) => x.id !== d.id) ?? null);
       refresh().catch(() => {});
       toast("Shop phone removed");
     } catch (err) {

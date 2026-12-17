@@ -12,10 +12,10 @@ export default function NotFoundView({ title, message }: { title: string; messag
         <Logo className="text-2xl" />
       </a>
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center py-12 text-center">
-        <p aria-hidden className="font-display text-7xl font-bold tracking-tight text-brand-700 sm:text-8xl">
+        <p aria-hidden className="font-display text-7xl font-semibold tracking-tight text-brand-700 sm:text-8xl">
           4<span className="text-marigold-500">0</span>4
         </p>
-        <h1 className="mt-4 font-display text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-2 text-balance text-stone-600">{message}</p>
         <div className="mt-8 grid w-full gap-3 sm:grid-cols-2">
           <ButtonLink href={mainUrl("/")} icon={<Home className="size-4" />}>

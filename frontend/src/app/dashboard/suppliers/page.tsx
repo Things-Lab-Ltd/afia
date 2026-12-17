@@ -1,7 +1,8 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { PackagePlus, Truck, UserPlus } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { docNumber, localPhone, money, relativeDay } from "@/lib/format";
@@ -18,25 +19,17 @@ import { useToast } from "@/components/ui/Toast";
 
 export default function SuppliersPage() {
   const { shop, can, shopPath } = useSeller();
-  const toast = useToast();
   const [tab, setTab] = useState<"suppliers" | "purchases">("suppliers");
-  const [suppliers, setSuppliers] = useState<{ suppliers: Supplier[]; totalOwedKobo: number } | null>(null);
-  const [purchases, setPurchases] = useState<Purchase[] | null>(null);
   const [adding, setAdding] = useState(false);
   const allowed = can("purchase.manage");
-
-  const load = useCallback(() => {
-    api<{ suppliers: Supplier[]; totalOwedKobo: number }>(shopPath("/suppliers"), { auth: true })
-      .then(setSuppliers)
-      .catch((err) => toast(errorMessage(err), "error"));
-    api<{ purchases: Purchase[] }>(shopPath("/purchases?limit=50"), { auth: true })
-      .then((d) => setPurchases(d.purchases))
-      .catch(() => setPurchases([]));
-  }, [shopPath, toast]);
-
-  useEffect(() => {
-    if (shop && allowed) load();
-  }, [shop, allowed, load]);
+  const suppliersQ = useApi<{ suppliers: Supplier[]; totalOwedKobo: number }>(shop && allowed && shopPath("/suppliers"));
+  const purchasesQ = useApi<{ purchases: Purchase[] }>(shop && allowed && shopPath("/purchases?limit=50"));
+  const suppliers = suppliersQ.data ?? null;
+  const purchases = purchasesQ.data?.purchases ?? (purchasesQ.error ? [] : null);
+  const load = () => {
+    suppliersQ.refetch();
+    purchasesQ.refetch();
+  };
 
   if (!shop) return null;
   if (!allowed) return <NoAccess what="suppliers" />;
@@ -55,7 +48,7 @@ export default function SuppliersPage() {
       {suppliers && suppliers.totalOwedKobo > 0 && (
         <Card className="mb-4 p-5">
           <p className="text-sm font-semibold text-stone-500">You owe suppliers</p>
-          <p className="font-display text-3xl font-bold tabular text-red-700">{money(suppliers.totalOwedKobo)}</p>
+          <p className="font-display text-3xl font-semibold tabular text-red-700">{money(suppliers.totalOwedKobo)}</p>
         </Card>
       )}
       <Pills

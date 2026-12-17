@@ -45,7 +45,7 @@ export default function StorePage() {
     <div className="space-y-5">
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{role === "STAFF" ? shop.name : t("nav.store")}</p>
-        <h1 className="mt-1 font-display text-[clamp(2rem,7vw,2.8rem)] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">
+        <h1 className="mt-1 font-display text-[clamp(2rem,7vw,2.8rem)] font-semibold leading-[1.08] tracking-tight text-ink">
           {role === "STAFF" ? t("nav.me") : "How buyers see you"}
         </h1>
       </div>

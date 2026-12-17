@@ -1,38 +1,26 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ChevronRight, Phone } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
 import { owingFor, reminderMessage } from "@/lib/debt";
 import { localPhone, money, relativeDay, telUrl, whatsappUrl } from "@/lib/format";
-import { useLiveVersion } from "@/lib/realtime";
 import { useSeller } from "@/lib/seller";
 import type { DebtorInvoice } from "@/lib/types";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, EmptyState, Skeleton } from "@/components/ui/Display";
-import { useToast } from "@/components/ui/Toast";
 
 type Detail = { customer: { id: string; name: string; phone: string | null }; owedKobo: number; invoices: DebtorInvoice[] };
 
 export default function DebtorDetail() {
   const { customerId } = useParams<{ customerId: string }>();
   const { shop, shopPath } = useSeller();
-  const toast = useToast();
-  const live = useLiveVersion("sales", shop?.id);
-  const [data, setData] = useState<Detail | null>(null);
-
-  const load = useCallback(() => {
-    api<Detail>(shopPath(`/debtors/${customerId}`), { auth: true })
-      .then(setData)
-      .catch((err) => toast(errorMessage(err), "error"));
-  }, [customerId, shopPath, toast]);
-
-  useEffect(() => {
-    if (shop) load();
-  }, [shop, load, live]);
+  const q = useApi<Detail>(shop && shopPath(`/debtors/${customerId}`));
+  const data = q.data ?? null;
+  const load = () => q.refetch();
 
   if (!shop || !data) return <Skeleton className="mx-auto h-64 max-w-2xl" />;
   const { customer, owedKobo, invoices } = data;
@@ -54,7 +42,7 @@ export default function DebtorDetail() {
       <PageHeader title={customer.name} subtitle={customer.phone ? localPhone(customer.phone) : "No phone number"} back="/dashboard/debtors" />
       <Card className="mb-4 p-5">
         <p className="text-sm font-semibold text-stone-500">Owes you</p>
-        <p className="font-display text-3xl font-bold tabular text-red-700">{money(owedKobo)}</p>
+        <p className="font-display text-3xl font-semibold tabular text-red-700">{money(owedKobo)}</p>
         {lastReminded && <p className="mt-1 text-sm text-stone-500">Last reminded {relativeDay(lastReminded).toLowerCase()}</p>}
         {customer.phone ? (
           <div className="mt-4 flex gap-2">

@@ -100,7 +100,7 @@ export default function CartView({ slug }: { slug: string }) {
         </a>
         <div className="min-w-0">
           <p className="truncate text-xs font-bold uppercase tracking-[0.14em] text-[var(--st-muted)]">{shop.name}</p>
-          <h1 className="font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">Your order</h1>
+          <h1 className="font-display text-[34px] font-semibold leading-none tracking-tight">Your order</h1>
         </div>
       </header>
       {lines.length === 0 ? (
@@ -440,7 +440,7 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
             )}
             <div className="!mt-3 flex items-baseline justify-between border-t-2 border-dashed border-[var(--st-line)] pt-3">
               <dt className="font-bold">Total</dt>
-              <dd className="font-display text-2xl font-bold tabular">{money(total)}</dd>
+              <dd className="font-display text-2xl font-semibold tabular">{money(total)}</dd>
             </div>
             <p className="pt-1 text-xs text-[var(--st-muted)]">
               {payment === "ON_DELIVERY" ? "You pay the shop directly. Nothing is charged now." : `You pay ${money(payNow)} now${payment === "LAYAWAY" ? `, ${money(total - payNow)} later` : ""}.`}
@@ -491,7 +491,7 @@ function Placed({ order, back, style }: { order: PlacedOrder; back: string; styl
     <main style={style} className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 bg-[var(--st-bg)] px-5 py-8 text-[var(--st-text)]">
       <div className="text-center">
         <CheckCircle2 className="mx-auto size-11 text-[var(--st-accent)]" />
-        <h1 className="mt-3 font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">Order sent</h1>
+        <h1 className="mt-3 font-display text-[34px] font-semibold leading-none tracking-tight">Order sent</h1>
         <p className="mt-2 text-[var(--st-muted)]">{order.shop.name} has it. You pay the shop directly.</p>
       </div>
 
@@ -539,7 +539,7 @@ function Placed({ order, back, style }: { order: PlacedOrder; back: string; styl
         )}
         <div className="mt-3 flex items-baseline justify-between border-t-2 border-dashed border-[var(--st-line)] pt-3">
           <span className="font-bold">Total</span>
-          <span className="font-display text-2xl font-bold tabular">{money(order.totalKobo)}</span>
+          <span className="font-display text-2xl font-semibold tabular">{money(order.totalKobo)}</span>
         </div>
       </section>
 

@@ -70,7 +70,7 @@ export const avatarColor = (name: string) =>
 
 export function Avatar({ name, src, className }: { name: string; src?: string | null; className?: string }) {
   return (
-    <div className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-2xl font-display font-bold", !src && avatarColor(name), className)}>
+    <div className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-2xl font-display font-semibold", !src && avatarColor(name), className)}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" className="size-full object-cover" />
@@ -88,7 +88,7 @@ export function ProductThumb({ src, name, className }: { src?: string | null; na
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={name} className="size-full object-cover" loading="lazy" />
       ) : (
-        <div className="flex size-full items-center justify-center font-display text-2xl font-bold text-stone-300">
+        <div className="flex size-full items-center justify-center font-display text-2xl font-semibold text-stone-300">
           {name.charAt(0).toUpperCase()}
         </div>
       )}

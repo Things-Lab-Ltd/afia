@@ -1,7 +1,8 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { HandCoins, Layers, Phone, Plus, Tag, Trash2, X, Zap } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { formatDateTime, localPhone, money, nairaToKobo, telUrl, whatsappUrl } from "@/lib/format";
@@ -51,24 +52,13 @@ export default function PromotionsView() {
   );
 }
 
+// One list of promotions from the shared cache: fresh after any change, kept while switching tabs.
 function useList<T>(path: string, key: string) {
   const { shop, shopPath } = useSeller();
-  const [items, setItems] = useState<T[] | null>(null);
+  const q = useApi<Record<string, T[]>>(shop && shopPath(path));
   // When the list was loaded: "now" for running / ended labels, kept stable across renders.
-  const [at, setAt] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
-    api<Record<string, T[]>>(shopPath(path), { auth: true })
-      .then((d) => {
-        setItems(d[key]);
-        setAt(Date.now());
-      })
-      .catch((err) => setError(errorMessage(err)));
-  }, [shopPath, path, key]);
-  useEffect(() => {
-    if (shop) load();
-  }, [shop, load]);
-  return { items, at, error, load };
+  const at = q.dataUpdatedAt;
+  return { items: q.data?.[key] ?? null, at, error: q.error && !q.data ? errorMessage(q.error) : null, load: () => void q.refetch() };
 }
 
 function Loading({ error }: { error: string | null }) {

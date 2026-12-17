@@ -17,7 +17,7 @@ export default function StallTag({ children, size = "md", tone = "afia", classNa
   return (
     <span
       className={cn(
-        "inline-block max-w-full -rotate-1 truncate rounded-md font-display font-bold uppercase leading-none tracking-wide shadow-[0_2px_0_rgb(11_66_49/0.25)] [font-stretch:80%]",
+        "inline-block max-w-full -rotate-1 truncate rounded-md font-display font-semibold uppercase leading-none tracking-wide shadow-[0_2px_0_rgb(11_66_49/0.25)]",
         tone === "afia" ? "bg-marigold-400 text-brand-950" : "bg-[var(--st-accent)] text-[var(--st-accent-ink)]",
         size === "sm" ? "px-2 py-[5px] text-[11px]" : "px-2.5 py-1 text-[13px]",
         className

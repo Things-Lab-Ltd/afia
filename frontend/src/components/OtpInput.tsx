@@ -50,7 +50,7 @@ export default function OtpInput({ value, onChange, onComplete, disabled }: { va
           }}
           onFocus={(e) => e.target.select()}
           className={cn(
-            "h-14 w-full min-w-0 rounded-2xl bg-white text-center font-display text-2xl font-bold ring-1 ring-inset transition focus:outline-none focus:ring-2 focus:ring-brand-500",
+            "h-14 w-full min-w-0 rounded-2xl bg-white text-center font-display text-2xl font-semibold ring-1 ring-inset transition focus:outline-none focus:ring-2 focus:ring-brand-500",
             d ? "ring-brand-300" : "ring-stone-200"
           )}
         />

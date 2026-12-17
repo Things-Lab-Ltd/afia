@@ -38,7 +38,7 @@ function RequestView() {
         </Link>
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Ask the market</p>
-          <h1 className="truncate font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">Your request</h1>
+          <h1 className="truncate font-display text-[34px] font-semibold leading-none tracking-tight">Your request</h1>
         </div>
       </header>
       {!req ? (

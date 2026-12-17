@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useApi } from "@/lib/query";
 import { MapPin } from "lucide-react";
-import { api } from "@/lib/api";
 import { useSeller } from "@/lib/seller";
 import { Badge, Card, EmptyState } from "@/components/ui/Display";
 
@@ -11,17 +10,7 @@ interface Demand { available: boolean; days?: number; terms: { term: string; sea
 // What buyers around the shop searched for on the Afia map, and whether the shop sells it.
 export default function NearbyDemand() {
   const { shop, shopPath } = useSeller();
-  const [data, setData] = useState<Demand | null>(null);
-  useEffect(() => {
-    if (!shop) return;
-    let cancelled = false;
-    api<Demand>(shopPath("/demand"), { auth: true })
-      .then((d) => !cancelled && setData(d))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [shop, shopPath]);
+  const data = useApi<Demand>(shop && shopPath("/demand"), { quiet: true }).data ?? null;
   if (!data || !data.available) return null;
   return (
     <Card className="p-4">

@@ -1,11 +1,10 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, ReceiptText, Search } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useLiveVersion } from "@/lib/realtime";
+import { useApiPages } from "@/lib/query";
 import { useSeller } from "@/lib/seller";
 import type { InvoiceListItem, InvoiceStatus } from "@/lib/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -43,69 +42,26 @@ export default function SalesView() {
   ) as Tab;
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [invoices, setInvoices] = useState<InvoiceListItem[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const live = useLiveVersion("sales", shop?.id);
-
-  const load = useCallback(
-    (cursor?: string) => {
-      const qs = new URLSearchParams({ limit: "30" });
-      if (status === "UNCONFIRMED") qs.set("unconfirmed", "1");
-      else if (status === "OWING") qs.set("owing", "1");
-      else if (status !== "ALL") qs.set("status", status);
-      if (debounced) qs.set("q", debounced);
-      if (cursor) qs.set("cursor", cursor);
-      return api<{ invoices: InvoiceListItem[]; nextCursor: string | null }>(`${shopPath("/invoices")}?${qs}`, { auth: true });
-    },
-    [status, debounced, shopPath]
-  );
-
-  useEffect(() => {
-    if (!shop) return;
-    let cancelled = false;
-    load()
-      .then((d) => {
-        if (cancelled) return;
-        setInvoices(d.invoices);
-        setNext(d.nextCursor);
-        setError(null);
-      })
-      .catch((err) => !cancelled && setError(errorMessage(err)));
-    return () => {
-      cancelled = true;
-    };
-  }, [load, shop, live]);
+  const qs = new URLSearchParams({ limit: "30" });
+  if (status === "UNCONFIRMED") qs.set("unconfirmed", "1");
+  else if (status === "OWING") qs.set("owing", "1");
+  else if (status !== "ALL") qs.set("status", status);
+  if (debounced) qs.set("q", debounced);
+  const { items: invoices, error, hasMore, loadingMore, loadMore } = useApiPages<InvoiceListItem>(shop && `${shopPath("/invoices")}?${qs}`, "invoices");
 
   const setStatus = (key: string) => {
-    setInvoices(null);
     router.replace(key === "ALL" ? pathname : `${pathname}?status=${key}`, { scroll: false });
   };
 
   const days = groupByDay(invoices ?? []);
   const { openId, onOpen } = useOpenSale(invoices?.[0]?.id);
-  const loadMore = async () => {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const d = await load(next);
-      setInvoices((list) => [...(list ?? []), ...d.invoices]);
-      setNext(d.nextCursor);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{shop?.name}</p>
-          <h1 className="mt-1 font-display text-[clamp(2rem,7vw,2.8rem)] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">Sales</h1>
+          <h1 className="mt-1 font-display text-[clamp(2rem,7vw,2.8rem)] font-semibold leading-[1.08] tracking-tight text-ink">Sales</h1>
           <p className="mt-1.5 text-sm text-stone-500">
             {can("sale.viewAll") ? "Every sale, day by day. Invoices become receipts when they\u2019re paid." : "Sales you recorded. The owner sees every sale."}
           </p>
@@ -180,14 +136,14 @@ export default function SalesView() {
         <div className="space-y-4">
           {days.map((d, i) => {
             // The last day may continue on the next page, so its total would be short: leave it off.
-            const partial = i === days.length - 1 && Boolean(next);
+            const partial = i === days.length - 1 && hasMore;
             return (
               <section key={d.key} aria-label={d.label} className="rounded-3xl bg-white px-5 pb-2 pt-4 shadow-soft">
                 <div className="flex items-end justify-between gap-4 border-b-2 border-dashed border-stone-200 pb-3">
                   <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{d.label}</h2>
                   {!partial && (
                     <div className="w-[45%] max-w-56 shrink-0 text-right">
-                      <FitAmount className="ml-auto leading-none tracking-tight text-brand-950 [font-stretch:80%]" max="1.75rem">
+                      <FitAmount className="ml-auto leading-none tracking-tight text-brand-950" max="1.75rem">
                         {money(d.totalKobo)}
                       </FitAmount>
                       <p className="mt-1 text-[11px] font-semibold text-stone-400">{d.count === 1 ? "1 sale" : `${d.count} sales`}</p>
@@ -202,7 +158,7 @@ export default function SalesView() {
               </section>
             );
           })}
-          {next && (
+          {hasMore && (
             <Button variant="secondary" className="w-full" loading={loadingMore} onClick={loadMore}>
               Load more
             </Button>

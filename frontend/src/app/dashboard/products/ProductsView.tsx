@@ -1,10 +1,11 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { EyeOff, Package, Plus, Search, Tag } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import type { Product } from "@/lib/types";
@@ -34,28 +35,15 @@ export default function ProductsView() {
   const { shop, shopPath, can } = useSeller();
   const canEdit = can("product.edit");
   const params = useSearchParams();
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const productsQuery = useApi<{ products: Product[] }>(shop && shopPath("/products"));
+  const products = productsQuery.data?.products ?? null;
+  const error = productsQuery.error && !products ? errorMessage(productsQuery.error) : null;
   // Prices shown to buyers that haven't changed in 30 days.
-  const [stale, setStale] = useState(0);
+  const [cutoff] = useState(() => Date.now() - 30 * 86_400_000);
+  const stale = (products ?? []).filter((p) => p.isActive && p.priceMode === "SHOWN" && p.priceUpdatedAt && new Date(p.priceUpdatedAt).getTime() < cutoff).length;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKey>((FILTERS.find((f) => f.key === params.get("filter"))?.key as FilterKey) ?? "all");
 
-  useEffect(() => {
-    if (!shop) return;
-    let cancelled = false;
-    api<{ products: Product[] }>(shopPath("/products"), { auth: true })
-      .then((d) => {
-        if (cancelled) return;
-        setProducts(d.products);
-        const cutoff = Date.now() - 30 * 86_400_000;
-        setStale(d.products.filter((p) => p.isActive && p.priceMode === "SHOWN" && p.priceUpdatedAt && new Date(p.priceUpdatedAt).getTime() < cutoff).length);
-      })
-      .catch((err) => !cancelled && setError(errorMessage(err)));
-    return () => {
-      cancelled = true;
-    };
-  }, [shop, shopPath]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -70,7 +58,7 @@ export default function ProductsView() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{shop?.name}</p>
-          <h1 className="mt-1 font-display text-[clamp(2rem,7vw,2.8rem)] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">Products</h1>
+          <h1 className="mt-1 font-display text-[clamp(2rem,7vw,2.8rem)] font-semibold leading-[1.08] tracking-tight text-ink">Products</h1>
           <p className="mt-1.5 text-sm text-stone-500 tabular">
             {products ? (
               <>
@@ -209,7 +197,7 @@ function StockCount({ quantity }: { quantity: number }) {
   const low = quantity > 0 && quantity <= LOW_AT;
   return (
     <div className="flex w-14 shrink-0 flex-col items-end text-right">
-      <span className={cn("font-display text-[2rem] font-bold leading-none tracking-tight tabular [font-stretch:78%]", quantity === 0 ? "text-stone-300" : low ? "text-marigold-700" : "text-brand-950")}>
+      <span className={cn("font-display text-[2rem] font-semibold leading-none tracking-tight tabular", quantity === 0 ? "text-stone-300" : low ? "text-marigold-700" : "text-brand-950")}>
         {quantity}
       </span>
       {low ? (

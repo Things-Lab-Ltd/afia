@@ -71,6 +71,25 @@ export const refreshAccessToken = () => {
   return refreshing;
 };
 
+// Told after any change the server accepted (POST, PUT, PATCH, DELETE), so screens can re-read
+// their data instead of waiting for a reload. Bursts are merged into one call.
+const writeListeners = new Set<(path: string) => void>();
+export const onWrite = (listener: (path: string) => void) => {
+  writeListeners.add(listener);
+  return () => {
+    writeListeners.delete(listener);
+  };
+};
+let writeTimer: ReturnType<typeof setTimeout> | undefined;
+let writtenPath = "";
+const notifyWrite = (path: string) => {
+  writtenPath = path;
+  clearTimeout(writeTimer);
+  writeTimer = setTimeout(() => writeListeners.forEach((l) => l(writtenPath)), 60);
+};
+// Calls that don't change shop data: signing in, analytics, reading in bulk.
+const QUIET_WRITES = /^\/api\/(auth|track|events|analytics)\b/;
+
 type Options = Omit<RequestInit, "body"> & { body?: unknown; auth?: boolean };
 
 export async function api<T>(path: string, { body, auth = false, headers, ...init }: Options = {}): Promise<T> {
@@ -91,9 +110,15 @@ export async function api<T>(path: string, { body, auth = false, headers, ...ini
   let res = await send();
   if (res.status === 401 && auth && (await refreshAccessToken())) res = await send();
 
-  if (res.status === 204) return undefined as T;
+  const method = (init.method ?? "GET").toUpperCase();
+  const wrote = res.ok && method !== "GET" && method !== "HEAD" && !QUIET_WRITES.test(path);
+  if (res.status === 204) {
+    if (wrote) notifyWrite(path);
+    return undefined as T;
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.message ?? "Something went wrong. Try again.", data.errors, data.code, data.fields);
+  if (wrote) notifyWrite(path);
   return data as T;
 }
 

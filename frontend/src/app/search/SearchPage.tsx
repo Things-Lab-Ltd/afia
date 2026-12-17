@@ -234,7 +234,7 @@ export default function SearchPage() {
             <>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-stone-500">{filters.q ? "Who sells" : "Browse"}</p>
-                <h1 className="mt-1 inline-block max-w-full break-words border-b-[5px] border-marigold-400 pb-1 font-display text-[clamp(2.4rem,7vw,4rem)] font-bold leading-[0.95] tracking-[-0.03em] text-brand-950 [font-stretch:80%]">
+                <h1 className="mt-1 inline-block max-w-full break-words border-b-[5px] border-marigold-400 pb-1 font-display text-[clamp(2.4rem,7vw,4rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-ink">
                   {heading}
                 </h1>
                 <p className="mt-3 text-sm text-stone-500" aria-live="polite">

@@ -7,7 +7,7 @@ export default function FitAmount({ children, max = "2.25rem", className }: { ch
   const em = children.length * 0.64;
   return (
     <div className="@container min-w-0">
-      <p className={cn("whitespace-nowrap font-display font-bold leading-tight tabular", className)} style={{ fontSize: `min(${max}, calc(100cqw / ${em.toFixed(2)}))` }}>
+      <p className={cn("whitespace-nowrap font-display font-semibold leading-tight tabular", className)} style={{ fontSize: `min(${max}, calc(100cqw / ${em.toFixed(2)}))` }}>
         {children}
       </p>
     </div>

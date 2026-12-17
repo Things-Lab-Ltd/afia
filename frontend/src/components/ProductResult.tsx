@@ -10,7 +10,7 @@ export default function ProductResult({ product }: { product: SearchProduct }) {
       <ProductThumb src={product.imageUrl} name={product.name} className="size-20 shrink-0 rounded-2xl" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{product.name}</p>
-        <p className={`font-display text-lg font-bold tabular ${product.priceMode === "CALL_FOR_PRICE" ? "text-stone-500" : ""}`}>
+        <p className={`font-display text-lg font-semibold tabular ${product.priceMode === "CALL_FOR_PRICE" ? "text-stone-500" : ""}`}>
           {formatPrice(product.priceKobo, product.priceMode)}
         </p>
         <p className="flex items-center gap-1 truncate text-sm text-stone-600">

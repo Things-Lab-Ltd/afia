@@ -1,5 +1,6 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Cake, Gift, MessageCircle, Search, UserRound } from "lucide-react";
@@ -66,20 +67,15 @@ function CustomersView() {
 function CustomerList() {
   const { shopPath } = useSeller();
   const [query, setQuery] = useState("");
-  const [rows, setRows] = useState<Customer[] | null>(null);
+  const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  // Search a moment after typing stops; the last results stay up meanwhile.
   useEffect(() => {
-    let cancelled = false;
-    const t = setTimeout(() => {
-      api<{ customers: Customer[] }>(`${shopPath("/customers")}?q=${encodeURIComponent(query.trim())}`, { auth: true })
-        .then((d) => !cancelled && setRows(d.customers))
-        .catch(() => !cancelled && setRows([]));
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [query, shopPath]);
+    const t = setTimeout(() => setSearch(query.trim()), 250);
+    return () => clearTimeout(t);
+  }, [query]);
+  const q = useApi<{ customers: Customer[] }>(`${shopPath("/customers")}?q=${encodeURIComponent(search)}`, { keepPrevious: true });
+  const rows = q.data?.customers ?? (q.error ? [] : null);
   return (
     <>
       <div className="relative lg:max-w-md">
@@ -94,13 +90,13 @@ function CustomerList() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((c) => (
             <button key={c.id} type="button" onClick={() => setOpen(c.id)} className="flex w-full min-w-0 items-center gap-3 rounded-3xl bg-white p-4 text-left shadow-soft ring-1 ring-stone-900/5 transition hover:shadow-lift">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 font-display text-lg font-bold text-brand-700">{c.name.charAt(0).toUpperCase()}</span>
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 font-display text-lg font-semibold text-brand-700">{c.name.charAt(0).toUpperCase()}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{c.name}</p>
                 <p className="text-sm text-stone-500">{localPhone(c.phone) || "No phone"}</p>
               </div>
               <span className="shrink-0 text-right">
-                <span className="block font-display text-2xl font-bold leading-none tabular [font-stretch:80%]">{c._count.invoices}</span>
+                <span className="block font-display text-2xl font-semibold leading-none tabular">{c._count.invoices}</span>
                 <span className="text-[11px] font-semibold text-stone-400">{c._count.invoices === 1 ? "sale" : "sales"}</span>
               </span>
             </button>
@@ -192,11 +188,9 @@ function CustomerSheet({ id, onClose }: { id: string | null; onClose: () => void
 
 function Birthdays() {
   const { shopPath } = useSeller();
-  const [rows, setRows] = useState<Birthday[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    api<{ birthdays: Birthday[] }>(shopPath("/birthdays"), { auth: true }).then((d) => setRows(d.birthdays)).catch((err) => setError(errorMessage(err)));
-  }, [shopPath]);
+  const q = useApi<{ birthdays: Birthday[] }>(shopPath("/birthdays"));
+  const rows = q.data?.birthdays ?? null;
+  const error = q.error && !rows ? errorMessage(q.error) : null;
   if (!rows) return error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-40" />;
   if (!rows.length) return <EmptyState icon={<Cake className="size-7" />} title="No birthdays this week" body="Add customers' birthdays from the Customers tab. Afia reminds you on the day." />;
   return (

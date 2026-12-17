@@ -111,7 +111,7 @@ function Login() {
       <section className="relative hidden overflow-hidden bg-brand-900 p-12 text-white lg:flex lg:flex-col">
         <div className="absolute -right-24 -top-24 size-96 rounded-full bg-brand-700/50 blur-2xl" />
         <div className="absolute -bottom-32 -left-16 size-96 rounded-full bg-marigold-500/20 blur-3xl" />
-        <Link href="/" className="relative font-display text-2xl font-bold">
+        <Link href="/" className="relative font-display text-2xl font-semibold">
           <Logo tone="light" />
         </Link>
         <div className="relative mt-auto max-w-md">
@@ -146,7 +146,7 @@ function Login() {
 
       {/* Form */}
       <section className="flex flex-col px-6 py-8 sm:px-12">
-        <Link href="/" className="font-display text-xl font-bold text-brand-800 lg:hidden">
+        <Link href="/" className="font-display text-xl font-semibold text-brand-800 lg:hidden">
           <Logo />
         </Link>
         <div className="mx-auto my-auto w-full max-w-sm py-10">

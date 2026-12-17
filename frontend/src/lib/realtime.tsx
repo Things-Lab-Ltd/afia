@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, getAccessToken, refreshAccessToken } from "./api";
 import { API_URL } from "./config";
 import type { AppNotification } from "./types";
@@ -35,10 +36,18 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const [connected, setConnected] = useState(false);
   const [unread, setUnread] = useState(0);
 
+  const client = useQueryClient();
+  const staleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const emit = useCallback((event: RealtimeEvent) => {
     if (event.type === "notification") setUnread((n) => n + 1);
+    // Something changed on the server (a new order, a staff sale on another phone): re-read
+    // what's on screen. Bursts are merged into one refresh.
+    if (event.type === "changed" || event.type === "notification") {
+      clearTimeout(staleTimer.current);
+      staleTimer.current = setTimeout(() => client.invalidateQueries({ queryKey: ["api"] }), 400);
+    }
     for (const l of listeners.current) l(event);
-  }, []);
+  }, [client]);
 
   useEffect(() => {
     let stopped = false;

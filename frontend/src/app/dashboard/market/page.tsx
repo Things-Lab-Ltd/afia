@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useApi } from "@/lib/query";
 import Link from "next/link";
 import { Megaphone } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import type { MarketRequest } from "@/lib/types";
@@ -13,11 +13,9 @@ import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
 // Buyers asking "who has it?" that matched this shop's products.
 export default function MarketRequestsPage() {
   const { shop, shopPath } = useSeller();
-  const [rows, setRows] = useState<MarketRequest[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (shop) api<{ requests: MarketRequest[] }>(shopPath("/market-requests"), { auth: true }).then((d) => setRows(d.requests)).catch((err) => setError(errorMessage(err)));
-  }, [shop, shopPath]);
+  const q = useApi<{ requests: MarketRequest[] }>(shop && shopPath("/market-requests"));
+  const rows = q.data?.requests ?? null;
+  const error = q.error && !rows ? errorMessage(q.error) : null;
   if (!shop) return null;
   return (
     <div className="space-y-4 pb-24">

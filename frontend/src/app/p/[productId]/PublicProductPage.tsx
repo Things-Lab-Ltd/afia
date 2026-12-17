@@ -146,7 +146,7 @@ export default function PublicProductPage() {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={img.url} alt={i === 0 ? product.name : ""} className="size-full object-cover" />
                 ) : (
-                  <div className="flex size-full items-center justify-center font-display text-7xl font-bold text-stone-300">{product.name.charAt(0)}</div>
+                  <div className="flex size-full items-center justify-center font-display text-7xl font-semibold text-stone-300">{product.name.charAt(0)}</div>
                 )}
               </div>
             ))}
@@ -189,7 +189,7 @@ export default function PublicProductPage() {
           {product.category && <p className="text-sm font-semibold text-brand-700">{product.category.name}</p>}
           <h1 className="mt-1 text-[28px] font-bold leading-tight sm:text-4xl">{product.name}</h1>
           <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-            <span className={cn("font-display text-3xl font-bold tabular", product.priceMode === "CALL_FOR_PRICE" && "text-stone-500")}>{price}</span>
+            <span className={cn("font-display text-3xl font-semibold tabular", product.priceMode === "CALL_FOR_PRICE" && "text-stone-500")}>{price}</span>
             {was && <s className="text-lg tabular text-stone-400">{was}</s>}
             {badge && <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-sm font-bold text-white">{badge}</span>}
           </p>

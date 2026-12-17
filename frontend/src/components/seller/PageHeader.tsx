@@ -24,7 +24,7 @@ export default function PageHeader({ title, subtitle, action, back }: { title: s
         </button>
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="break-words font-display text-[clamp(1.9rem,6vw,2.6rem)] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">{title}</h1>
+        <h1 className="break-words font-display text-[clamp(1.9rem,6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight text-ink">{title}</h1>
         {subtitle && <p className="mt-1.5 text-sm text-stone-500">{subtitle}</p>}
       </div>
       {action}

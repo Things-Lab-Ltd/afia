@@ -65,22 +65,42 @@ const buildReport = async (shop, role, period, now = new Date()) => {
   const owed = Number(unpaid._sum.totalKobo ?? 0) - Number(unpaid._sum.paidKobo ?? 0);
   const label = period === "day" ? `today (${watDate(start)})` : `last week (${watDate(start)} to ${watDate(new Date(end.getTime() - DAY_MS))})`;
 
+  // Plain lines with bold labels: they read well in WhatsApp without emoji.
   const lines = [`*${shop.name}* — ${label}`, ""];
-  lines.push(`💰 Sales: ${naira(salesKobo)} from ${sales._count} sale${sales._count === 1 ? "" : "s"}${change(salesKobo, prevKobo)}`);
+  lines.push(`*Sales:* ${naira(salesKobo)} from ${sales._count} sale${sales._count === 1 ? "" : "s"}${change(salesKobo, prevKobo)}`);
+  let profitKobo = null;
+  let spentKobo = null;
   if (showCost && cost) {
-    const profit = Number(cost.profit);
-    const spent = Number(expenses?._sum.amountKobo ?? 0);
-    lines.push(`📈 Profit on goods: ${naira(profit)}${cost.missing ? " (some items have no cost price)" : ""}`);
-    if (spent) lines.push(`🧾 Expenses: ${naira(spent)}, so ${naira(profit - spent)} after expenses`);
+    profitKobo = Number(cost.profit);
+    spentKobo = Number(expenses?._sum.amountKobo ?? 0);
+    lines.push(`*Profit on goods:* ${naira(profitKobo)}${cost.missing ? " (some items have no cost price)" : ""}`);
+    if (spentKobo) lines.push(`*Expenses:* ${naira(spentKobo)}, so ${naira(profitKobo - spentKobo)} after expenses`);
   }
-  if (top.length) lines.push(`🏆 Best sellers: ${top.map((t) => `${t.name} (${t.quantity})`).join(", ")}`);
-  if (unpaid._count) lines.push(`📒 Owed to you: ${naira(owed)} by ${unpaid._count} customer${unpaid._count === 1 ? "" : "s"}`);
-  if (waiting) lines.push(`📦 ${waiting} new order${waiting === 1 ? "" : "s"} waiting`);
-  if (lowStock) lines.push(`⚠️ ${lowStock} product${lowStock === 1 ? "" : "s"} running low`);
+  if (top.length) lines.push(`*Best sellers:* ${top.map((t) => `${t.name} (${t.quantity})`).join(", ")}`);
+  if (unpaid._count) lines.push(`*Owed to you:* ${naira(owed)} by ${unpaid._count} customer${unpaid._count === 1 ? "" : "s"}`);
+  if (waiting) lines.push(`*New orders waiting:* ${waiting}`);
+  if (lowStock) lines.push(`*Running low:* ${lowStock} product${lowStock === 1 ? "" : "s"}`);
   const views = visits._sum.count ?? 0;
-  if (views) lines.push(`👀 ${views} store visit${views === 1 ? "" : "s"}`);
+  if (views) lines.push(`*Store visits:* ${views}`);
   lines.push("", `Open Afia: ${appUrl("/dashboard")}`);
-  return { period, from: watDate(start), to: watDate(new Date(end.getTime() - 1)), salesKobo, salesCount: sales._count, text: lines.join("\n") };
+  return {
+    period,
+    from: watDate(start),
+    to: watDate(new Date(end.getTime() - 1)),
+    salesKobo,
+    salesCount: sales._count,
+    previousSalesKobo: prevKobo,
+    // Null for people who can't see costs.
+    profitKobo,
+    expensesKobo: spentKobo,
+    missingCost: Boolean(cost?.missing),
+    top: top.map((t) => ({ name: t.name, quantity: Number(t.quantity) })),
+    owed: { kobo: owed, customers: unpaid._count },
+    waitingOrders: waiting,
+    lowStock,
+    visits: views,
+    text: lines.join("\n"),
+  };
 };
 
 const ownerReport = async (shopId, userId, period) => {

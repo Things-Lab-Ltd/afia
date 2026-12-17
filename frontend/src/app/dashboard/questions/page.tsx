@@ -1,7 +1,8 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { EyeOff, MessageCircleQuestion } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -28,16 +29,10 @@ type Q = {
 export default function QuestionsPage() {
   const { shop, shopPath, can } = useSeller();
   const [status, setStatus] = useState<"open" | "answered">("open");
-  const [data, setData] = useState<{ status: string; list: Q[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
-    api<{ questions: Q[] }>(shopPath(`/questions?status=${status}`), { auth: true })
-      .then((d) => setData({ status, list: d.questions }))
-      .catch((err) => setError(errorMessage(err)));
-  }, [shopPath, status]);
-  useEffect(() => {
-    if (shop && can("question.answer")) load();
-  }, [shop, can, load]);
+  const q = useApi<{ questions: Q[] }>(shop && can("question.answer") && shopPath(`/questions?status=${status}`));
+  const data = q.data ? { status, list: q.data.questions } : null;
+  const error = q.error && !data ? errorMessage(q.error) : null;
+  const load = () => q.refetch();
 
   if (!shop) return null;
   if (!can("question.answer")) return <NoAccess />;

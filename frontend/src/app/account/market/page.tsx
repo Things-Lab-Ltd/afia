@@ -64,7 +64,7 @@ function AskMarket() {
         </Link>
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Your account</p>
-          <h1 className="truncate font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">Ask the market</h1>
+          <h1 className="truncate font-display text-[34px] font-semibold leading-none tracking-tight">Ask the market</h1>
         </div>
       </header>
       <Card className="space-y-4 p-4">

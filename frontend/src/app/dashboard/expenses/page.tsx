@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useApi } from "@/lib/query";
+import { useState } from "react";
 import { Plus, Trash2, Wallet } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { EXPENSE_CATEGORIES, EXPENSE_LABEL, watToday } from "@/lib/expenses";
@@ -23,22 +24,13 @@ type Page = { expenses: Expense[]; nextCursor: string | null; totalKobo?: number
 export default function ExpensesPage() {
   const { shop, can, shopPath } = useSeller();
   const toast = useToast();
-  const [page, setPage] = useState<Page | null>(null);
   const [open, setOpen] = useState(false);
   const allowed = can("expense.record");
   const manager = can("expense.manage");
-
-  const load = useCallback(() => {
-    // This month so far.
-    const today = watToday();
-    api<Page>(shopPath(`/expenses?from=${today.slice(0, 8)}01&limit=100`), { auth: true })
-      .then(setPage)
-      .catch((err) => toast(errorMessage(err), "error"));
-  }, [shopPath, toast]);
-
-  useEffect(() => {
-    if (shop && allowed) load();
-  }, [shop, allowed, load]);
+  // This month so far.
+  const q = useApi<Page>(shop && allowed && shopPath(`/expenses?from=${watToday().slice(0, 8)}01&limit=100`));
+  const page = q.data ?? null;
+  const load = () => q.refetch();
 
   if (!shop) return null;
   if (!allowed) return <NoAccess what="expenses" />;
@@ -79,7 +71,7 @@ export default function ExpensesPage() {
           <Card className="mb-4 flex items-end justify-between gap-3 p-5">
             <div>
               <p className="text-sm font-semibold text-stone-500">Spent this month</p>
-              <p className="font-display text-3xl font-bold tabular">{money(page.totalKobo ?? 0)}</p>
+              <p className="font-display text-3xl font-semibold tabular">{money(page.totalKobo ?? 0)}</p>
             </div>
             {manager && <ExportButton what="expenses" />}
           </Card>

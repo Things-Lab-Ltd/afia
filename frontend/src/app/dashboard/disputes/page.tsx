@@ -1,9 +1,10 @@
 "use client";
 
+import { useApi } from "@/lib/query";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Flag } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { formatDate, money } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import type { Dispute } from "@/lib/types";
@@ -17,14 +18,9 @@ import { Pills } from "@/components/ui/Pills";
 export default function DisputesPage() {
   const { shop, shopPath, can } = useSeller();
   const [open, setOpen] = useState<"open" | "all">("open");
-  const [data, setData] = useState<{ key: string; rows: Dispute[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!shop || !can("order.manage")) return;
-    api<{ disputes: Dispute[] }>(shopPath(`/disputes${open === "open" ? "?open=1" : ""}`), { auth: true })
-      .then((d) => setData({ key: open, rows: d.disputes }))
-      .catch((err) => setError(errorMessage(err)));
-  }, [shop, can, shopPath, open]);
+  const q = useApi<{ disputes: Dispute[] }>(shop && can("order.manage") && shopPath(`/disputes${open === "open" ? "?open=1" : ""}`));
+  const data = q.data ? { key: open, rows: q.data.disputes } : null;
+  const error = q.error && !data ? errorMessage(q.error) : null;
   if (!shop) return null;
   if (!can("order.manage")) return <NoAccess />;
   const rows = data?.key === open ? data.rows : null;

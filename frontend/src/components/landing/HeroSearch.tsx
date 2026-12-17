@@ -38,7 +38,7 @@ export default function HeroSearch() {
     return () => clearTimeout(timer);
   }, [typing]);
 
-  const line = "block font-display font-bold leading-[0.9] tracking-[-0.035em] text-brand-950 [font-stretch:78%] text-[clamp(3.2rem,10.5vw,5.6rem)]";
+  const line = "block font-display font-bold leading-[0.9] tracking-[-0.035em] text-brand-950 text-[clamp(3.2rem,10.5vw,5.6rem)]";
 
   return (
     <form action="/search" id="search" className="scroll-mt-24" role="search">

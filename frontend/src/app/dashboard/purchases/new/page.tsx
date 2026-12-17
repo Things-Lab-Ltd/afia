@@ -176,7 +176,7 @@ export default function NewPurchase() {
         <div className="mx-auto flex max-w-2xl items-center gap-3 p-3 sm:p-0">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-wide text-stone-400">Total</p>
-            <p className="font-display text-2xl font-bold tabular">{money(total)}</p>
+            <p className="font-display text-2xl font-semibold tabular">{money(total)}</p>
           </div>
           <Button size="lg" loading={busy} disabled={!lines.length} onClick={save}>
             Add to stock

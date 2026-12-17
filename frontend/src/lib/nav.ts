@@ -87,6 +87,7 @@ export const NAV: NavGroup[] = [
     label: "nav.reports",
     icon: ChartNoAxesCombined,
     pages: [
+      { href: "/dashboard/reports", label: "nav.overview", needs: "reports.view", width: "full" },
       { href: "/dashboard/profit", label: "nav.profit", needs: "product.cost", width: "full" },
       { href: "/dashboard/expenses", label: "nav.expenses", needs: "expense.record", width: "full" },
       { href: "/dashboard/report", label: "nav.report", needs: "reports.view", width: "full" },

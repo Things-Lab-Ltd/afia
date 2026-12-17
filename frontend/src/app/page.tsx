@@ -242,7 +242,7 @@ function AnswerCard() {
           {rows.map((r) => (
             <li key={r.name} className="rounded-3xl bg-canvas/70 p-4">
               <div className="flex items-start gap-3">
-                <span className={`flex size-10 shrink-0 items-center justify-center rounded-2xl font-display font-bold ${r.tone}`}>{r.letter}</span>
+                <span className={`flex size-10 shrink-0 items-center justify-center rounded-2xl font-display font-semibold ${r.tone}`}>{r.letter}</span>
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1 truncate font-bold">
                     {r.name} {r.verified && <BadgeCheck className="size-4 shrink-0 text-brand-600" />}
@@ -250,7 +250,7 @@ function AnswerCard() {
                   <p className="mt-0.5 text-xs text-stone-500">{r.how}</p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="font-display text-lg font-bold tabular-nums">{r.price}</p>
+                  <p className="font-display text-lg font-semibold tabular-nums">{r.price}</p>
                   <p className="text-[11px] text-stone-500">{r.unit}</p>
                 </div>
               </div>
@@ -271,7 +271,7 @@ function Pin({ x, y, letter, tone, selected }: { x: string; y: string; letter: s
   return (
     <span className={`absolute -translate-x-1/2 -translate-y-full ${selected ? "scale-125" : ""}`} style={{ left: x, top: y }}>
       <span className={`flex size-10 -rotate-45 items-center justify-center rounded-[999px_999px_999px_4px] p-[3px] shadow-lift ${selected ? "bg-brand-700" : "bg-white"}`}>
-        <span className={`flex size-full rotate-45 items-center justify-center rounded-full font-display text-sm font-bold ${tone}`}>{letter}</span>
+        <span className={`flex size-full rotate-45 items-center justify-center rounded-full font-display text-sm font-semibold ${tone}`}>{letter}</span>
       </span>
     </span>
   );
@@ -304,7 +304,7 @@ function SellerVisual() {
     <div className="relative min-w-0" aria-hidden>
       <div className="rounded-[32px] bg-canvas p-4 text-ink shadow-float sm:p-5">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-sky-100 font-display font-bold text-sky-800">A</span>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-sky-100 font-display font-semibold text-sky-800">A</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold">Ada Fabrics</p>
             <p className="text-xs text-stone-500">2 branches</p>
@@ -315,11 +315,11 @@ function SellerVisual() {
           {/* Amounts are sized to their tile (container query), never shortened. */}
           <div className="@container min-w-0 rounded-2xl bg-brand-800 p-3.5 text-white sm:p-4">
             <p className="text-xs text-brand-200">Sales today</p>
-            <p className="whitespace-nowrap font-display text-[clamp(1rem,21cqw,1.5rem)] font-bold tabular-nums [font-stretch:85%]">₦184,500</p>
+            <p className="whitespace-nowrap font-display text-[clamp(1rem,21cqw,1.5rem)] font-semibold tabular-nums">₦184,500</p>
           </div>
           <div className="@container min-w-0 rounded-2xl bg-white p-3.5 ring-1 ring-stone-900/5 sm:p-4">
             <p className="text-xs text-stone-500">Unpaid</p>
-            <p className="whitespace-nowrap font-display text-[clamp(1rem,21cqw,1.5rem)] font-bold tabular-nums [font-stretch:85%]">₦62,000</p>
+            <p className="whitespace-nowrap font-display text-[clamp(1rem,21cqw,1.5rem)] font-semibold tabular-nums">₦62,000</p>
           </div>
         </div>
         <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-stone-900/5">

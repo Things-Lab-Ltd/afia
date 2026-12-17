@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useApi } from "@/lib/query";
+import { useState } from "react";
 import { Trophy } from "lucide-react";
-import { api } from "@/lib/api";
 import { money } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import type { StaffBoardRow } from "@/lib/types";
@@ -15,18 +15,9 @@ type Period = "today" | "week" | "month";
 export default function StaffBoard() {
   const { shop, shopPath } = useSeller();
   const [period, setPeriod] = useState<Period>("week");
-  const [rows, setRows] = useState<StaffBoardRow[] | null>(null);
+  const q = useApi<{ people: StaffBoardRow[] }>(shop && shopPath(`/staff-board?period=${period}`), { keepPrevious: true, quiet: true });
+  const rows = q.data?.people ?? (q.error ? [] : null);
 
-  useEffect(() => {
-    if (!shop) return;
-    let cancelled = false;
-    api<{ people: StaffBoardRow[] }>(shopPath(`/staff-board?period=${period}`), { auth: true })
-      .then((d) => !cancelled && setRows(d.people))
-      .catch(() => !cancelled && setRows([]));
-    return () => {
-      cancelled = true;
-    };
-  }, [shop, shopPath, period]);
 
   const top = rows?.[0]?.salesKobo ?? 0;
   return (
@@ -37,10 +28,7 @@ export default function StaffBoard() {
         </h2>
         <Segmented
           value={period}
-          onChange={(p) => {
-            setRows(null);
-            setPeriod(p);
-          }}
+          onChange={setPeriod}
           options={[
             { value: "today", label: "Today" },
             { value: "week", label: "This week" },

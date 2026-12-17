@@ -1,14 +1,14 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Check, MapPin, ShoppingBag, Truck } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { money, relativeDay, whatsappUrl } from "@/lib/format";
 import { nextOrderAction, nextOrderStatus, orderStatusText } from "@/lib/orders";
 import { useToast } from "@/components/ui/Toast";
-import { useLiveVersion } from "@/lib/realtime";
+import { useApiPages, usePatchPages } from "@/lib/query";
 import { useSeller } from "@/lib/seller";
 import type { Invoice, InvoiceListItem, OrderStatus } from "@/lib/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -30,37 +30,9 @@ export default function OrdersView() {
   const router = useRouter();
   const pathname = usePathname();
   const tab = (TABS.find((t) => t.key === params.get("tab"))?.key ?? "open") as Tab;
-  const [orders, setOrders] = useState<InvoiceListItem[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const live = useLiveVersion("sales", shop?.id);
   const allowed = can("order.manage");
-
-  const load = useCallback(
-    (cursor?: string) => {
-      const qs = new URLSearchParams({ limit: "30", orders: tab });
-      if (cursor) qs.set("cursor", cursor);
-      return api<{ invoices: InvoiceListItem[]; nextCursor: string | null }>(`${shopPath("/invoices")}?${qs}`, { auth: true });
-    },
-    [tab, shopPath]
-  );
-
-  useEffect(() => {
-    if (!shop || !allowed) return;
-    let cancelled = false;
-    load()
-      .then((d) => {
-        if (cancelled) return;
-        setOrders(d.invoices);
-        setNext(d.nextCursor);
-        setError(null);
-      })
-      .catch((err) => !cancelled && setError(errorMessage(err)));
-    return () => {
-      cancelled = true;
-    };
-  }, [load, shop, live, allowed]);
+  const { items: orders, error, hasMore, loadingMore, loadMore } = useApiPages<InvoiceListItem>(shop && allowed && `${shopPath("/invoices")}?limit=30&orders=${tab}`, "invoices");
+  const patch = usePatchPages<InvoiceListItem>();
 
   const { openId, onOpen } = useOpenSale(orders?.[0]?.id);
 
@@ -72,7 +44,7 @@ export default function OrdersView() {
     <div className="space-y-5">
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">From your online store</p>
-        <h1 className="mt-1 font-display text-[clamp(2rem,7vw,2.8rem)] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">Orders</h1>
+        <h1 className="mt-1 font-display text-[clamp(2rem,7vw,2.8rem)] font-semibold leading-[1.08] tracking-tight text-ink">Orders</h1>
         <p className="mt-1.5 text-sm text-stone-500">Confirm, send out and mark as delivered. Buyers see the same four steps.</p>
       </div>
 
@@ -84,7 +56,6 @@ export default function OrdersView() {
             role="radio"
             aria-checked={tab === t.key}
             onClick={() => {
-              setOrders(null);
               router.replace(t.key === "open" ? pathname : `${pathname}?tab=${t.key}`, { scroll: false });
             }}
             className={cn("h-9 rounded-full px-4 text-sm font-semibold transition", tab === t.key ? "bg-ink text-white" : "bg-white text-stone-600 ring-1 ring-stone-900/10 hover:ring-stone-900/25")}
@@ -119,26 +90,15 @@ export default function OrdersView() {
         <>
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 [&>*]:min-w-0">
             {orders.map((o) => (
-              <OrderCard key={o.id} order={o} active={o.id === openId} onOpen={onOpen(o.id)} onChange={(u) => setOrders((list) => (list ?? []).map((x) => (x.id === u.id ? { ...x, ...u } : x)))} />
+              <OrderCard key={o.id} order={o} active={o.id === openId} onOpen={onOpen(o.id)} onChange={(u) => patch("invoices", u)} />
             ))}
           </ul>
-          {next && (
+          {hasMore && (
             <Button
               variant="secondary"
               className="w-full"
               loading={loadingMore}
-              onClick={async () => {
-                setLoadingMore(true);
-                try {
-                  const d = await load(next);
-                  setOrders((list) => [...(list ?? []), ...d.invoices]);
-                  setNext(d.nextCursor);
-                } catch (err) {
-                  setError(errorMessage(err));
-                } finally {
-                  setLoadingMore(false);
-                }
-              }}
+              onClick={() => loadMore()}
             >
               Load more
             </Button>
@@ -190,7 +150,7 @@ function OrderCard({ order, onChange, active, onOpen }: { order: InvoiceListItem
           </Link>
           <p className="truncate font-mono text-[11px] text-stone-400">{order.invoiceRef}</p>
         </div>
-        <p className={cn("shrink-0 font-display text-2xl font-bold leading-none tracking-tight tabular [font-stretch:80%]", cancelled && "text-stone-400 line-through")}>{money(order.totalKobo)}</p>
+        <p className={cn("shrink-0 font-display text-2xl font-semibold leading-none tracking-tight tabular", cancelled && "text-stone-400 line-through")}>{money(order.totalKobo)}</p>
       </div>
 
       <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-stone-600 [&>svg]:shrink-0">

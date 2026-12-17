@@ -17,6 +17,7 @@ export const ig: Record<MessageKey, string> = {
   "nav.counts": "Ịgụ ngwa ahịa",
   "nav.debtors": "Ndị ji m ụgwọ",
   "nav.expenses": "Ego m mefuru",
+  "nav.overview": "Nchịkọta",
   "nav.profit": "Uru",
   "nav.suppliers": "Ndị m na-azụta n'aka ha",
   "nav.promotions": "Mbelata ọnụahịa",

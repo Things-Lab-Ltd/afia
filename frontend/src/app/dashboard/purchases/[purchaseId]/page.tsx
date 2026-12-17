@@ -64,7 +64,7 @@ export default function PurchaseDetail() {
         {purchase.supplier?.phone && <p className="text-sm text-stone-500">{localPhone(purchase.supplier.phone)}</p>}
         <div className="mt-4 flex items-baseline justify-between">
           <span className="text-stone-600">Total</span>
-          <span className="font-display text-2xl font-bold tabular">{money(purchase.totalKobo)}</span>
+          <span className="font-display text-2xl font-semibold tabular">{money(purchase.totalKobo)}</span>
         </div>
         {left > 0 ? (
           <p className="mt-1 text-right font-semibold text-red-700 tabular">You owe {money(left)}</p>

@@ -35,7 +35,7 @@ export default function BuyerDisputeView() {
         </Link>
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Problem with an order</p>
-          <h1 className="truncate font-display text-[34px] font-bold leading-none tracking-tight [font-stretch:80%]">{dispute ? dispute.shop.name : "Your order"}</h1>
+          <h1 className="truncate font-display text-[34px] font-semibold leading-none tracking-tight">{dispute ? dispute.shop.name : "Your order"}</h1>
         </div>
       </header>
       {error ? (

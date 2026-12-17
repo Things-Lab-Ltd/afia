@@ -1,18 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import { mainUrl } from "@/lib/config";
-import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
+import { QueryProvider } from "@/lib/query";
 import { ToastProvider } from "@/components/ui/Toast";
 import { BRAND, TAGLINE } from "@/lib/brand";
 import { LanguageProvider } from "@/lib/i18n";
 import CartSync from "@/components/CartSync";
 import CartSavePrompt from "@/components/CartSavePrompt";
 
-const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
-// Width and optical size too: the home page sets its big line narrow, like a painted market signboard.
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], axes: ["opsz", "wdth"] });
+// Geist for everything; Geist Mono for figures that must line up (money in tables and charts).
+const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: `${BRAND} — ${TAGLINE}`, template: `%s · ${BRAND}` },
@@ -30,16 +31,18 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${bricolage.variable} h-full antialiased`}>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full bg-canvas font-sans text-ink">
         <LanguageProvider>
-          <AuthProvider>
-            <ToastProvider>
-              {children}
-              <CartSync />
-              <CartSavePrompt />
-            </ToastProvider>
-          </AuthProvider>
+          <QueryProvider>
+            <AuthProvider>
+              <ToastProvider>
+                {children}
+                <CartSync />
+                <CartSavePrompt />
+              </ToastProvider>
+            </AuthProvider>
+          </QueryProvider>
         </LanguageProvider>
       </body>
     </html>

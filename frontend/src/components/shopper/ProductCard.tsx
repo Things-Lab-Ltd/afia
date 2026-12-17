@@ -59,7 +59,7 @@ export default function ProductCard({ product: p }: { product: CatalogProduct })
 
       <div className="flex flex-1 flex-col px-2.5 pb-2.5 pt-3 sm:px-3">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <p className={cn("font-display text-xl font-bold tabular leading-tight tracking-tight", askPrice && "text-base text-stone-500")}>
+          <p className={cn("font-display text-xl font-semibold tabular leading-tight tracking-tight", askPrice && "text-base text-stone-500")}>
             {askPrice ? "Call for price" : `${p.priceVaries ? "From " : ""}${money(p.priceKobo!)}`}
           </p>
           {p.wasKobo != null && <p className="text-sm text-stone-400 line-through tabular">{money(p.wasKobo)}</p>}
