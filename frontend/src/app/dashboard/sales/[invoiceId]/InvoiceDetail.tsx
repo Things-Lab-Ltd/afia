@@ -16,6 +16,7 @@ import OrderPanel from "@/components/seller/OrderPanel";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Display";
+import FitAmount from "@/components/ui/FitAmount";
 import { Field, MoneyInput, Textarea } from "@/components/ui/Field";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
@@ -176,7 +177,7 @@ export default function InvoiceDetail() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl pb-28 sm:pb-8">
+    <div className="mx-auto max-w-2xl pb-28 sm:pb-8 lg:max-w-none">
       <div className="no-print">
         <PageHeader title={title} subtitle={invoice.customerName || "Walk-in customer"} back="/dashboard/sales" />
         {isNew && (
@@ -191,6 +192,21 @@ export default function InvoiceDetail() {
           </div>
         )}
 
+      </div>
+
+      {/* Desktop: the receipt on the left, what to do with it on the right. Phones: actions first, then the receipt. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-8">
+      <aside className="no-print lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
+        <div className="mb-4 hidden rounded-3xl bg-brand-950 p-5 text-white lg:block">
+          <p className={cn("text-[11px] font-bold uppercase tracking-[0.16em]", invoice.status === "PAID" ? "text-brand-200" : invoice.status === "CANCELLED" ? "text-stone-400" : "text-marigold-400")}>
+            {invoice.status === "PAID" ? `Paid${invoice.paymentMethod ? ` · ${paymentWord(invoice.paymentMethod)}` : ""}` : invoice.status === "CANCELLED" ? "Cancelled" : onCredit ? "Owes" : "Waiting to be paid"}
+          </p>
+          <FitAmount className={cn("mt-2 leading-none tracking-tight [font-stretch:78%]", invoice.status === "CANCELLED" && "text-stone-400 line-through")} max="3rem">
+            {money(invoice.totalKobo)}
+          </FitAmount>
+          {onCredit && <p className="mt-2 text-sm font-semibold text-marigold-400 tabular">{money(leftKobo)} left to pay</p>}
+          <p className="mt-2 text-sm text-brand-200">{formatDateTime(invoice.paidAt ?? invoice.issuedAt)}</p>
+        </div>
         {invoice.source === "STOREFRONT" && <OrderPanel invoice={invoice} onChange={setInvoice} />}
 
         <div className="mb-4 grid grid-cols-3 gap-2">
@@ -249,7 +265,6 @@ export default function InvoiceDetail() {
             </button>
           )}
         </div>
-      </div>
 
       {people.length > 0 && <p className="no-print mb-3 px-1 text-sm text-stone-500">{people.join(" · ")}</p>}
 
@@ -291,27 +306,26 @@ export default function InvoiceDetail() {
         </div>
       ) : null}
 
-      <DocumentView doc={doc} />
 
       {invoice.status !== "CANCELLED" && (
-        <div className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur-lg sm:static sm:mt-5 sm:border-0 sm:bg-transparent">
-          <div className="mx-auto flex max-w-2xl gap-2 p-3 sm:p-0">
+        <div className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur-lg sm:static sm:mb-5 sm:border-0 sm:bg-transparent lg:mb-0 lg:mt-4">
+          <div className="mx-auto flex max-w-2xl gap-2 p-3 sm:p-0 lg:flex-col-reverse">
             <Button
               variant={canCancel ? "danger" : "secondary"}
               icon={<Ban className="size-4" />}
               onClick={() => setCancelOpen(true)}
-              className={isReceipt ? "flex-1 sm:flex-none" : ""}
+              className={cn(isReceipt ? "flex-1 sm:flex-none" : "", "lg:w-full")}
             >
               {canCancel ? (isReceipt ? "Cancel sale" : "Cancel") : "Ask to cancel"}
             </Button>
             {onCredit && can("sale.pay") ? (
-              <Button className="flex-1" size="lg" icon={<Banknote className="size-5" />} onClick={() => setPartOpen(true)}>
+              <Button className="flex-1 lg:w-full lg:flex-none" size="lg" icon={<Banknote className="size-5" />} onClick={() => setPartOpen(true)}>
                 Record payment
               </Button>
             ) : (
               !isReceipt &&
               can("sale.pay") && (
-                <Button className="flex-1" size="lg" icon={<Check className="size-5" />} onClick={() => setPayOpen(true)}>
+                <Button className="flex-1 lg:w-full lg:flex-none" size="lg" icon={<Check className="size-5" />} onClick={() => setPayOpen(true)}>
                   Mark as paid · {money(invoice.totalKobo)}
                 </Button>
               )
@@ -319,6 +333,12 @@ export default function InvoiceDetail() {
           </div>
         </div>
       )}
+
+      </aside>
+      <div className="lg:col-start-1 lg:row-start-1">
+        <DocumentView doc={doc} />
+      </div>
+      </div>
 
       <Sheet
         open={payOpen}

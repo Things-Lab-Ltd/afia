@@ -99,21 +99,32 @@ export const rollTime = (iso: string) => {
 };
 
 // One sale as a line on a till roll: time, who, amount, and paid / owes. Tapping opens the sale.
-export function RollLine({ invoice, viewerId }: { invoice: RollInvoice; viewerId?: string }) {
+// `clock` always shows the time (the list is already grouped by day); `detail` adds item count and number.
+export function RollLine({ invoice, viewerId, clock, detail }: { invoice: RollInvoice & { _count?: { items: number } }; viewerId?: string; clock?: boolean; detail?: boolean }) {
   const state = rollState(invoice);
   const by = viewerId && invoice.createdBy && invoice.createdBy.id !== viewerId ? invoice.createdBy.name || "staff" : null;
+  const when = invoice.paidAt ?? invoice.issuedAt;
+  const owed = invoice.status === "UNPAID" && invoice.creditAt && invoice.paidKobo ? invoice.totalKobo - invoice.paidKobo : null;
+  const items = invoice._count?.items;
+  const ref = invoice.status === "PAID" ? (invoice.receiptRef ?? invoice.invoiceRef) : invoice.invoiceRef;
   return (
-    <Link href={`/dashboard/sales/${invoice.id}`} className="flex items-baseline gap-3 border-b border-dashed border-stone-200 py-3 last:border-0 hover:bg-stone-50/60">
-      <span className="w-11 shrink-0 font-mono text-[11px] text-stone-400 tabular">{rollTime(invoice.paidAt ?? invoice.issuedAt)}</span>
-      <span className="min-w-0 flex-1 truncate">
-        <span className="font-semibold">{invoice.customerName || "Walk-in"}</span>
-        {by && <span className="text-sm text-stone-500"> · by {by}</span>}
+    <Link href={`/dashboard/sales/${invoice.id}`} className="-mx-2 flex items-baseline gap-3 rounded-lg border-b border-dashed border-stone-200 px-2 py-3 last:border-0 hover:bg-stone-50/80">
+      <span className="w-11 shrink-0 font-mono text-[11px] text-stone-400 tabular">{clock ? lagosTime.format(new Date(when)) : rollTime(when)}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">
+          <span className="font-semibold">{invoice.customerName || "Walk-in"}</span>
+          {detail && items != null && <span className="text-sm text-stone-500"> · {items === 1 ? "1 item" : `${items} items`}</span>}
+          {invoice.source === "STOREFRONT" && <span className="text-sm font-semibold text-brand-700"> · {invoice.fulfillment === "DELIVERY" ? "Delivery" : "Pickup"}</span>}
+          {by && <span className="text-sm text-stone-500"> · by {by}</span>}
+        </span>
+        {detail && <span className="block truncate font-mono text-[11px] text-stone-400">{ref}</span>}
       </span>
       <span className="shrink-0 text-right">
         <span className={cn("font-bold tabular", state.tone === "off" && "text-stone-400 line-through")}>{money(invoice.totalKobo)}</span>
         <span className={cn("ml-1.5 text-[10px] font-extrabold uppercase tracking-wide", state.tone === "paid" ? "text-brand-700" : state.tone === "due" ? "text-marigold-700" : "text-stone-400")}>
           {state.word}
         </span>
+        {owed != null && <span className="block text-[11px] font-semibold text-marigold-700 tabular">{money(owed)} left</span>}
       </span>
     </Link>
   );
