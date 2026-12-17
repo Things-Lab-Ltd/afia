@@ -67,11 +67,18 @@ export default function ProductsView() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight sm:text-3xl">Products</h1>
-          <p className="text-sm text-stone-500">
-            {products ? `${products.length} items · ${formatPrice(stockValue, "SHOWN")} in stock` : "Loading…"}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{shop?.name}</p>
+          <h1 className="mt-1 font-display text-[clamp(2rem,7vw,2.8rem)] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">Products</h1>
+          <p className="mt-1.5 text-sm text-stone-500 tabular">
+            {products ? (
+              <>
+                {products.length === 1 ? "1 product" : `${products.length} products`} · <span className="font-semibold text-stone-700">{formatPrice(stockValue, "SHOWN")}</span> in stock at your prices
+              </>
+            ) : (
+              "Loading…"
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -94,31 +101,36 @@ export default function ProductsView() {
         </Link>
       )}
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-stone-400" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search your products"
-          className="h-12 w-full rounded-2xl bg-white pl-12 pr-4 text-[15px] shadow-soft ring-1 ring-stone-900/5 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
-        />
-      </div>
-
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            onClick={() => setFilter(f.key)}
-            className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition",
-              filter === f.key ? "bg-ink text-white" : "bg-white text-stone-600 ring-1 ring-stone-200 hover:ring-stone-300"
-            )}
-          >
-            {f.label}
-            {products && <span className={cn("tabular", filter === f.key ? "text-white/60" : "text-stone-400")}>{counts[f.key]}</span>}
-          </button>
-        ))}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative lg:w-80 lg:shrink-0">
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-stone-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search your products"
+            aria-label="Search products"
+            className="h-12 w-full rounded-2xl bg-white pl-12 pr-4 text-[15px] shadow-soft ring-1 ring-stone-900/5 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Show">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              role="radio"
+              aria-checked={filter === f.key}
+              onClick={() => setFilter(f.key)}
+              className={cn(
+                "flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition",
+                filter === f.key ? "bg-ink text-white" : "bg-white text-stone-600 ring-1 ring-stone-900/10 hover:ring-stone-900/25"
+              )}
+            >
+              {(f.key === "low" || f.key === "out") && products && counts[f.key] > 0 && <span className="size-2 rounded-full bg-marigold-400" aria-hidden />}
+              {f.label}
+              {products && <span className={cn("tabular", filter === f.key ? "text-white/60" : "text-stone-400")}>{counts[f.key]}</span>}
+            </button>
+          ))}
+        </div>
       </div>
 
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
@@ -141,31 +153,32 @@ export default function ProductsView() {
       ) : shown.length === 0 ? (
         <p className="py-10 text-center text-stone-500">No products match.</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {shown.map((p) => (
-            <li key={p.id}>
-              <Link href={`/dashboard/products/${p.id}`} className="flex gap-3 rounded-3xl bg-white p-3 shadow-soft ring-1 ring-stone-900/5 transition hover:shadow-lift">
-                <ProductThumb src={p.images[0]?.url} name={p.name} className={cn("size-20 shrink-0 rounded-2xl", !p.isActive && "opacity-50")} />
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <p className="truncate font-semibold">{p.name}</p>
-                  <p className={cn("font-display text-lg font-bold tabular", p.priceMode === "CALL_FOR_PRICE" ? "text-stone-500" : "text-ink")}>
-                    {formatPrice(p.priceKobo, p.priceMode)}
-                  </p>
-                  <div className="mt-auto flex items-center gap-2">
-                    <StockPill quantity={p.quantity} />
-                    {p.variants.some((v) => v.isActive !== false) && (
-                      <span className="text-xs font-semibold text-stone-500">{p.variants.filter((v) => v.isActive !== false).length} variants</span>
-                    )}
-                    {!p.isActive && (
-                      <span className="flex items-center gap-1 text-xs font-semibold text-stone-500">
-                        <EyeOff className="size-3.5" /> Hidden
-                      </span>
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map((p) => {
+            const options = p.variants.filter((v) => v.isActive !== false).length;
+            return (
+              <li key={p.id}>
+                <Link href={`/dashboard/products/${p.id}`} className="flex items-center gap-3 rounded-3xl bg-white p-3 pr-4 shadow-soft ring-1 ring-stone-900/5 transition hover:shadow-lift">
+                  <ProductThumb src={p.images[0]?.url} name={p.name} className={cn("size-16 shrink-0 rounded-2xl", !p.isActive && "opacity-50")} />
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 font-semibold leading-snug">{p.name}</p>
+                    <p className={cn("text-sm tabular", p.priceMode === "CALL_FOR_PRICE" ? "text-stone-400" : "text-stone-600")}>{formatPrice(p.priceKobo, p.priceMode)}</p>
+                    {(options > 0 || !p.isActive) && (
+                      <p className="mt-0.5 flex items-center gap-2 text-xs font-semibold text-stone-500">
+                        {options > 0 && <span>{options} options</span>}
+                        {!p.isActive && (
+                          <span className="flex items-center gap-1">
+                            <EyeOff className="size-3.5" /> Hidden
+                          </span>
+                        )}
+                      </p>
                     )}
                   </div>
-                </div>
-              </Link>
-            </li>
-          ))}
+                  <StockCount quantity={p.quantity} />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -188,5 +201,22 @@ export function StockPill({ quantity }: { quantity: number }) {
     <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold tabular", tone)}>
       {quantity === 0 ? "Sold out" : `${quantity} in stock`}
     </span>
+  );
+}
+
+// The count is the biggest thing on the row. Low and sold out get the marigold tag.
+function StockCount({ quantity }: { quantity: number }) {
+  const low = quantity > 0 && quantity <= LOW_AT;
+  return (
+    <div className="flex w-14 shrink-0 flex-col items-end text-right">
+      <span className={cn("font-display text-[2rem] font-bold leading-none tracking-tight tabular [font-stretch:78%]", quantity === 0 ? "text-stone-300" : low ? "text-marigold-700" : "text-brand-950")}>
+        {quantity}
+      </span>
+      {low ? (
+        <span className="mt-1 rounded bg-marigold-400 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-950">Low</span>
+      ) : (
+        <span className="mt-1 text-[11px] font-semibold text-stone-400">{quantity === 0 ? "sold out" : "in stock"}</span>
+      )}
+    </div>
   );
 }
