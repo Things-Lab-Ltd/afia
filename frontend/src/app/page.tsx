@@ -7,8 +7,9 @@ import { CategoryIcon, SHORT_NAMES } from "@/lib/categoryIcons";
 import type { Category } from "@/lib/types";
 import Logo from "@/components/brand/Logo";
 import LandingAuthLinks from "@/components/LandingAuthLinks";
-import HeroSearch from "@/components/landing/HeroSearch";
-import StallTag from "@/components/shopper/StallTag";
+import SearchHero from "@/components/landing/SearchHero";
+import StallTag, { stallText } from "@/components/shopper/StallTag";
+import { money } from "@/lib/format";
 import LandingCartLink from "@/components/landing/LandingCartLink";
 import { BRAND, TAGLINE } from "@/lib/brand";
 
@@ -30,6 +31,39 @@ async function getCategories(): Promise<Category[]> {
   }
 }
 
+type Found = {
+  id: string;
+  name: string;
+  priceMode: string;
+  priceKobo: number | null;
+  imageUrl: string | null;
+  quantity: number;
+  shop: { name: string; type: string; status: string; area: string | null; building: string | null; line: string | null; shopNumber: string | null };
+};
+
+// A few real things in stock right now, from searches people make: proof of what a search finds.
+// Cached for an hour; empty when the API can't be reached (the sample card shows instead).
+async function getInStock(): Promise<Found[]> {
+  "use cache";
+  try {
+    const lists = await Promise.all(
+      ["ankara", "phone", "rice", "shoe", "bag", "lace"].map(async (q) => {
+        const res = await fetch(`${SERVER_API_URL}/api/discover/products?q=${q}&inStock=1`, { signal: AbortSignal.timeout(5000) });
+        if (!res.ok) return [];
+        const data: { products: Found[] } = await res.json();
+        return data.products.filter((p) => p.imageUrl).slice(0, 3);
+      })
+    );
+    const seen = new Set<string>();
+    const picked = lists.flat().filter((p) => !seen.has(p.id) && seen.add(p.id));
+    cacheLife("hours");
+    return picked.slice(0, 8);
+  } catch {
+    cacheLife("minutes");
+    return [];
+  }
+}
+
 // Cached rather than read on each render, so the page can still be prerendered.
 async function CurrentYear() {
   "use cache";
@@ -38,7 +72,7 @@ async function CurrentYear() {
 }
 
 export default async function Home() {
-  const categories = await getCategories();
+  const [categories, inStock] = await Promise.all([getCategories(), getInStock()]);
 
   return (
     <div className="min-h-dvh overflow-x-hidden">
@@ -48,6 +82,9 @@ export default async function Home() {
             <Logo />
           </Link>
           <nav className="flex items-center gap-1 text-sm sm:gap-2">
+            <Link href="/login?as=seller" className="mr-2 hidden items-center gap-1 font-medium text-stone-600 hover:text-brand-800 lg:flex">
+              Have something to sell? <span className="font-semibold text-brand-700">Get a space</span> <ArrowRight className="size-3.5 text-brand-700" />
+            </Link>
             <Link href="/explore" className="hidden rounded-full px-4 py-2 font-semibold text-stone-600 hover:bg-stone-100 sm:block">
               Map
             </Link>
@@ -58,24 +95,28 @@ export default async function Home() {
       </header>
 
       <main>
-        {/* The search is the headline. Beside it, what an answer looks like. */}
-        <section className="mx-auto grid max-w-6xl gap-x-14 gap-y-12 px-4 pb-20 pt-10 sm:pt-16 lg:grid-cols-[1.45fr_1fr] lg:items-center lg:pb-24 lg:pt-20 [&>*]:min-w-0">
-          <div>
-            <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-stone-500">
+        {/* One job: search. Centred, with nothing competing for attention. */}
+        <section className="relative isolate overflow-hidden px-4 pb-16 pt-16 sm:pb-20 sm:pt-24 lg:pt-28">
+          <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(60%_55%_at_50%_0%,var(--color-brand-100),transparent)]" />
+          <div className="mx-auto max-w-4xl text-center">
+            <p className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3.5 py-1.5 text-sm font-medium text-stone-600 ring-1 ring-stone-900/5">
               <span className="size-2 rounded-full bg-marigold-400" /> Shops in Enugu&apos;s markets, and stores online
             </p>
-            <HeroSearch />
-            <div className="mt-8 flex flex-wrap items-center gap-2 text-sm">
-              <span className="mr-1 text-stone-500">People are looking for</span>
-              {POPULAR.map((q) => (
-                <Link key={q} href={`/search?q=${encodeURIComponent(q)}`} className="rounded-full bg-white px-3.5 py-1.5 font-medium text-stone-700 ring-1 ring-stone-900/10 transition hover:text-brand-800 hover:ring-brand-600">
-                  {q}
-                </Link>
-              ))}
-            </div>
+            <h1 className="mx-auto mt-6 max-w-3xl text-balance text-[clamp(2.5rem,7vw,4.75rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-ink">
+              Find your local stores <span className="text-brand-700">online</span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl text-balance text-lg text-stone-600">See who has it in stock, the price, and where their stall is.</p>
           </div>
-          <AnswerCard />
+          <div className="mt-10 sm:mt-12">
+            <SearchHero />
+          </div>
         </section>
+
+        {inStock.length >= 4 ? <InStock items={inStock} /> : (
+          <section className="px-4 pb-20">
+            <AnswerCard />
+          </section>
+        )}
 
         {/* Categories, laid out like the market's lines: one trade per line. */}
         {categories.length > 0 && (
@@ -217,7 +258,50 @@ export default async function Home() {
   );
 }
 
-const POPULAR = ["Phone charger", "Ankara", "Brake pads", "Rice"];
+// Real products from the search, as a row to scroll on phones and a grid on wide screens.
+function InStock({ items }: { items: Found[] }) {
+  return (
+    <section className="pb-20">
+      <div className="mx-auto max-w-6xl px-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">In stock in Enugu now</h2>
+            <p className="mt-1 text-stone-600">Real shops, real prices. Tap one to see where to find it.</p>
+          </div>
+          <Link href="/search?q=ankara" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800">
+            See more <ArrowRight className="size-4" />
+          </Link>
+        </div>
+      </div>
+      <ul className="mx-auto mt-6 flex max-w-6xl snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:grid lg:grid-cols-4 lg:overflow-visible">
+        {items.map((p) => {
+          const place = p.shop.type === "PHYSICAL" ? stallText(p.shop) : null;
+          return (
+            <li key={p.id} className="w-60 shrink-0 snap-start lg:w-auto">
+              <Link href={`/p/${p.id}`} className="group block overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-stone-900/5 transition hover:shadow-lift">
+                <div className="aspect-[4/3] overflow-hidden bg-stone-100">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.imageUrl!} alt={p.name} loading="lazy" className="size-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                </div>
+                <div className="p-4">
+                  <p className="truncate font-semibold">{p.name}</p>
+                  <p className="mt-0.5 text-lg font-semibold tracking-tight tabular-nums text-brand-800">
+                    {p.priceMode === "SHOWN" && p.priceKobo != null ? money(p.priceKobo) : <span className="text-base text-stone-500">Ask for the price</span>}
+                  </p>
+                  <p className="mt-2 flex items-center gap-1 truncate text-sm text-stone-600">
+                    {p.shop.name}
+                    {p.shop.status === "VERIFIED" && <BadgeCheck className="size-4 shrink-0 text-brand-600" />}
+                  </p>
+                  <div className="mt-2.5 h-6">{place ? <StallTag size="sm">{place}</StallTag> : <span className="text-xs font-medium text-stone-500">Online store · Delivers in Enugu</span>}</div>
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 /* ——— Product visuals built from the real UI pieces, not stock art ——— */
 
@@ -229,7 +313,7 @@ function AnswerCard() {
     { letter: "N", tone: "bg-violet-100 text-violet-800", name: "Nkem Wax Prints", verified: false, place: null, price: "₦21,500", unit: "6 yards", how: "Online store · Delivers in Enugu" },
   ];
   return (
-    <div className="relative mx-auto w-full max-w-md lg:mx-0 lg:ml-auto" aria-hidden>
+    <div className="relative mx-auto w-full max-w-md" aria-hidden>
       <div className="absolute -inset-3 -z-10 rotate-2 rounded-[40px] bg-brand-100/70" />
       <div className="rounded-[32px] bg-white p-2 shadow-float ring-1 ring-stone-900/5">
         <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 pb-2 pt-3">
