@@ -20,6 +20,7 @@ import { useSeller } from "@/lib/seller";
 import { useShopImage } from "@/lib/useShopImage";
 import type { Shop } from "@/lib/types";
 import ClosedSwitch from "@/components/seller/ClosedSwitch";
+import StallTag, { stallText } from "@/components/shopper/StallTag";
 import { Avatar, Badge, Card } from "@/components/ui/Display";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
@@ -41,9 +42,17 @@ export default function StorePage() {
   const editable = can("shop.edit");
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <h1 className="text-[28px] font-bold leading-tight sm:text-3xl">{role === "STAFF" ? t("nav.me") : t("nav.store")}</h1>
+    <div className="space-y-5">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{role === "STAFF" ? shop.name : t("nav.store")}</p>
+        <h1 className="mt-1 font-display text-[clamp(2rem,7vw,2.8rem)] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">
+          {role === "STAFF" ? t("nav.me") : "How buyers see you"}
+        </h1>
+      </div>
 
+      {/* Desktop: the storefront and its status on the left, settings on the right. */}
+      <div className="grid gap-5 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start [&>*]:min-w-0">
+      <div className="space-y-5 lg:sticky lg:top-6">
       {/* Storefront preview */}
       <Card className="overflow-hidden">
         {editable && photos.inputs}
@@ -53,7 +62,7 @@ export default function StorePage() {
           disabled={!editable}
           onClick={() => photos.pick("cover")}
           aria-label="Change cover photo"
-          className="relative block h-24 w-full bg-gradient-to-br from-brand-800 via-brand-700 to-brand-500 disabled:cursor-default"
+          className="relative block h-28 w-full bg-gradient-to-br from-brand-800 via-brand-700 to-brand-500 disabled:cursor-default"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {shop.coverUrl && <img src={shop.coverUrl} alt="" className="absolute inset-0 size-full object-cover" />}
@@ -95,8 +104,9 @@ export default function StorePage() {
               </Badge>
             )}
           </div>
+          {physical && stallText({ ...shop, area: null }) && <StallTag className="mt-3">{stallText({ ...shop, area: null })}</StallTag>}
           {physical && shop.status === "VERIFIED" && (
-            <Badge tone="green" className="mt-3" icon={<MapPin className="size-3" />}>
+            <Badge tone="green" className="mt-3 ml-2" icon={<MapPin className="size-3" />}>
               {t("store.visitInStore")}
             </Badge>
           )}
@@ -128,73 +138,7 @@ export default function StorePage() {
       {physical && <ClosedSwitch />}
 
       {role === "OWNER" && <StatusNotice shop={shop} />}
-
-      {can("shop.edit") && (
-        <Card className="divide-y divide-stone-100">
-          <Row href={editHref} icon={<Pencil className="size-4.5" />} title="Shop details" sub="Name, phone, description, logo" />
-          <Row href="/dashboard/store/design" icon={<Palette className="size-4.5" />} title="Store design" sub="Theme, colour, layout and sections" />
-          <Row href="/dashboard/store/ordering" icon={<ShoppingBag className="size-4.5" />} title="Online orders" sub="Taking orders, delivery areas and fees" />
-          <Row href="/dashboard/payments" icon={<CreditCard className="size-4.5" />} title="Payments" sub="Card payments, pay small small, your shop account number" />
-          {physical ? (
-            <>
-              <Row href={editHref} icon={<MapPin className="size-4.5" />} title="Location" sub={locationLine(shop) || shop.landmark || "Pin on the map"} />
-              <Row
-                href={editHref}
-                icon={<Camera className="size-4.5" />}
-                title="Shop-front photo"
-                sub={shop.shopFrontUrl ? "Added" : "Add one to get the “Visit in store” badge"}
-              />
-              <Row href={editHref} icon={<Clock className="size-4.5" />} title="Opening hours" sub={shop.hours ? "Shown on the map" : "Not set"} />
-            </>
-          ) : (
-            <Row href={editHref} icon={<Globe className="size-4.5" />} title="Online store" sub="Not on the map. Add a location if buyers can visit." />
-          )}
-        </Card>
-      )}
-
-      {user?.role === "ADMIN" && (
-        <Card className="divide-y divide-stone-100">
-          <Row href="/admin" icon={<BadgeCheck className="size-4.5" />} title="Afia admin" sub="Verification queue, shops, platform stats" />
-        </Card>
-      )}
-
-      {(can("staff.manage") || can("activity.view")) && (
-        <Card className="divide-y divide-stone-100">
-          {can("staff.manage") && <Row href="/dashboard/staff" icon={<Users className="size-4.5" />} title={t("nav.staff")} sub="Sales staff and managers, what they can do" />}
-          {can("activity.view") && <Row href="/dashboard/activity" icon={<History className="size-4.5" />} title={t("nav.activity")} sub="Every sale, price change and stock change" />}
-        </Card>
-      )}
-
-      {shops.length > 1 || ownsAShop ? (
-        <div>
-          <div className="mb-2 flex items-center justify-between px-1">
-            <h2 className="font-bold">Branches</h2>
-            {ownsAShop && (
-              <Link href="/dashboard/shops/new" className="flex items-center gap-1 text-sm font-semibold text-brand-700">
-                <Plus className="size-4" /> Add branch
-              </Link>
-            )}
-          </div>
-          <Card className="divide-y divide-stone-100">
-            {shops.map((s) => (
-              <button key={s.id} type="button" onClick={() => setActiveShop(s.id)} className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-stone-50">
-                <Avatar name={s.name} src={s.logoUrl} className="size-11" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{s.name}</span>
-                  <span className="block truncate text-sm text-stone-500">
-                    {[s.myRole && s.myRole !== "OWNER" ? t(`role.${s.myRole}`) : null, s.type === "ONLINE" ? t("store.online") : s.area || s.landmark || "Enugu"]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </span>
-                {s.id === shop.id ? <Badge tone="green">Current</Badge> : <span className="text-sm font-semibold text-stone-500">Switch</span>}
-              </button>
-            ))}
-          </Card>
-        </div>
-      ) : null}
-
-      <Card className="divide-y divide-stone-100">
+      <Group label="You">
         <div className="flex items-center gap-3 p-4">
           <span className="flex size-10 items-center justify-center rounded-2xl bg-stone-100 text-stone-600">
             {role === "OWNER" ? <Store className="size-4.5" /> : <UserRound className="size-4.5" />}
@@ -250,8 +194,89 @@ export default function StorePage() {
             <LogOut className="size-4.5" /> {t("nav.logout")}
           </button>
         )}
-      </Card>
+      </Group>
+      </div>
+
+      <div className="space-y-5">
+
+      {can("shop.edit") && (
+        <Group label="Settings">
+          <Row href={editHref} icon={<Pencil className="size-4.5" />} title="Shop details" sub="Name, phone, description, logo" />
+          <Row href="/dashboard/store/design" icon={<Palette className="size-4.5" />} title="Store design" sub="Theme, colour, layout and sections" />
+          <Row href="/dashboard/store/ordering" icon={<ShoppingBag className="size-4.5" />} title="Online orders" sub="Taking orders, delivery areas and fees" />
+          <Row href="/dashboard/payments" icon={<CreditCard className="size-4.5" />} title="Payments" sub="Card payments, pay small small, your shop account number" />
+          {physical ? (
+            <>
+              <Row href={editHref} icon={<MapPin className="size-4.5" />} title="Location" sub={locationLine(shop) || shop.landmark || "Pin on the map"} />
+              <Row
+                href={editHref}
+                icon={<Camera className="size-4.5" />}
+                title="Shop-front photo"
+                sub={shop.shopFrontUrl ? "Added" : "Add one to get the “Visit in store” badge"}
+              />
+              <Row href={editHref} icon={<Clock className="size-4.5" />} title="Opening hours" sub={shop.hours ? "Shown on the map" : "Not set"} />
+            </>
+          ) : (
+            <Row href={editHref} icon={<Globe className="size-4.5" />} title="Online store" sub="Not on the map. Add a location if buyers can visit." />
+          )}
+        </Group>
+      )}
+
+      {user?.role === "ADMIN" && (
+        <Group label="Afia">
+          <Row href="/admin" icon={<BadgeCheck className="size-4.5" />} title="Afia admin" sub="Verification queue, shops, platform stats" />
+        </Group>
+      )}
+
+      {(can("staff.manage") || can("activity.view")) && (
+        <Group label="Team">
+          {can("staff.manage") && <Row href="/dashboard/staff" icon={<Users className="size-4.5" />} title={t("nav.staff")} sub="Sales staff and managers, what they can do" />}
+          {can("activity.view") && <Row href="/dashboard/activity" icon={<History className="size-4.5" />} title={t("nav.activity")} sub="Every sale, price change and stock change" />}
+        </Group>
+      )}
+
+      {shops.length > 1 || ownsAShop ? (
+        <div>
+          <div className="mb-2 flex items-center justify-between px-1">
+            <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Branches</h2>
+            {ownsAShop && (
+              <Link href="/dashboard/shops/new" className="flex items-center gap-1 text-sm font-semibold text-brand-700">
+                <Plus className="size-4" /> Add branch
+              </Link>
+            )}
+          </div>
+          <Card className="divide-y divide-dashed divide-stone-200">
+            {shops.map((s) => (
+              <button key={s.id} type="button" onClick={() => setActiveShop(s.id)} className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-stone-50">
+                <Avatar name={s.name} src={s.logoUrl} className="size-11" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{s.name}</span>
+                  <span className="block truncate text-sm text-stone-500">
+                    {[s.myRole && s.myRole !== "OWNER" ? t(`role.${s.myRole}`) : null, s.type === "ONLINE" ? t("store.online") : s.area || s.landmark || "Enugu"]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+                {s.id === shop.id ? <Badge tone="green">Current</Badge> : <span className="text-sm font-semibold text-stone-500">Switch</span>}
+              </button>
+            ))}
+          </Card>
+        </div>
+      ) : null}
+
+      </div>
+      </div>
     </div>
+  );
+}
+
+// A titled group of rows: small grey label, white card, dashed lines between rows.
+function Group({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={label}>
+      <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{label}</h2>
+      <Card className="divide-y divide-dashed divide-stone-200">{children}</Card>
+    </section>
   );
 }
 

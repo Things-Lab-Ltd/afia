@@ -99,7 +99,7 @@ export const NAV: NavGroup[] = [
     label: "nav.store",
     icon: Store,
     pages: [
-      { href: "/dashboard/store", label: "nav.store", also: ["/dashboard/shops"] },
+      { href: "/dashboard/store", label: "nav.store", also: ["/dashboard/shops"], width: "full" },
       { href: "/dashboard/payments", label: "nav.payments", needs: "sale.confirmTransfer" },
       { href: "/dashboard/staff", label: "nav.staff", needs: "staff.manage" },
       { href: "/dashboard/activity", label: "nav.activity", needs: "activity.view" },
