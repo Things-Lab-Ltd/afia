@@ -103,7 +103,8 @@ export const rollTime = (iso: string) => {
 export function RollLine({ invoice, viewerId, clock, detail }: { invoice: RollInvoice & { _count?: { items: number } }; viewerId?: string; clock?: boolean; detail?: boolean }) {
   const state = rollState(invoice);
   const by = viewerId && invoice.createdBy && invoice.createdBy.id !== viewerId ? invoice.createdBy.name || "staff" : null;
-  const when = invoice.paidAt ?? invoice.issuedAt;
+  // In a day-grouped list the time is when the sale was made, matching its group.
+  const when = clock ? invoice.issuedAt : (invoice.paidAt ?? invoice.issuedAt);
   const owed = invoice.status === "UNPAID" && invoice.creditAt && invoice.paidKobo ? invoice.totalKobo - invoice.paidKobo : null;
   const items = invoice._count?.items;
   const ref = invoice.status === "PAID" ? (invoice.receiptRef ?? invoice.invoiceRef) : invoice.invoiceRef;

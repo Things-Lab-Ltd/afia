@@ -216,7 +216,8 @@ function groupByDay(list: InvoiceListItem[]) {
   const yesterday = dayKey.format(new Date(Date.now() - 86_400_000));
   const days: { key: string; label: string; totalKobo: number; count: number; items: InvoiceListItem[] }[] = [];
   for (const inv of list) {
-    const when = new Date(inv.paidAt ?? inv.issuedAt);
+    // Grouped by when the sale was made, the order the list comes in.
+    const when = new Date(inv.issuedAt);
     const key = dayKey.format(when);
     let day = days.find((d) => d.key === key);
     if (!day) {
