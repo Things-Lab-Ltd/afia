@@ -47,7 +47,7 @@ export default function PublicDocumentView() {
             <div className="no-print mt-5 flex flex-col gap-2 sm:flex-row">
               <Button
                 variant="secondary"
-                className="flex-1"
+                className="sm:flex-1"
                 loading={pdfBusy}
                 icon={<FileDown className="size-4.5" />}
                 onClick={async () => {
@@ -63,7 +63,7 @@ export default function PublicDocumentView() {
               >
                 Download PDF
               </Button>
-              <ButtonLink href={`/s/${doc.shop.slug}`} className="flex-1" icon={<MapPin className="size-4.5" />}>
+              <ButtonLink href={`/s/${doc.shop.slug}`} className="sm:flex-1" icon={<MapPin className="size-4.5" />}>
                 Visit {doc.shop.name}
               </ButtonLink>
             </div>

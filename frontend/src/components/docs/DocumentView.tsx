@@ -40,11 +40,7 @@ export default function DocumentView({ doc }: { doc: PublicDocument }) {
         </div>
 
         {order && doc.orderStatus && !cancelled && (
-          <div className="mt-6 rounded-2xl bg-stone-50 p-4">
-            <p className="text-sm text-stone-500">{doc.fulfillment === "DELIVERY" ? `Delivery${doc.deliveryZone ? ` to ${doc.deliveryZone}` : ""}` : "Pickup from the shop"}</p>
-            <p className="font-bold">{orderStatusText(doc.orderStatus, doc.fulfillment)}</p>
-            {doc.holdUntil && doc.orderStatus !== "COMPLETED" && <p className="text-sm text-stone-600">Kept aside for you until {formatDateTime(doc.holdUntil)}</p>}
-          </div>
+          <OrderTracker status={doc.orderStatus} fulfillment={doc.fulfillment} zone={doc.deliveryZone} holdUntil={doc.holdUntil} />
         )}
 
         {isReceipt && (
@@ -143,5 +139,49 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className="text-stone-500">{label}</dt>
       <dd className="font-semibold">{value}</dd>
     </div>
+  );
+}
+
+// Where the order is, as steps: sent, confirmed, ready / on the way, collected / delivered.
+// Worded so it reads right to both the shopper and the seller (who sees the same document).
+function OrderTracker({
+  status,
+  fulfillment,
+  zone,
+  holdUntil,
+}: {
+  status: NonNullable<PublicDocument["orderStatus"]>;
+  fulfillment: PublicDocument["fulfillment"];
+  zone: PublicDocument["deliveryZone"];
+  holdUntil: PublicDocument["holdUntil"];
+}) {
+  const delivery = fulfillment === "DELIVERY";
+  const steps = ["NEW", "CONFIRMED", delivery ? "ON_THE_WAY" : "READY_FOR_PICKUP", "COMPLETED"] as const;
+  const at = steps.indexOf(status as (typeof steps)[number]);
+  const words = { NEW: "Sent", CONFIRMED: "Confirmed", ON_THE_WAY: "On the way", READY_FOR_PICKUP: "Ready", COMPLETED: orderStatusText("COMPLETED", fulfillment) };
+  const next = {
+    NEW: "Waiting for the shop to confirm.",
+    CONFIRMED: delivery ? "The shop is getting it ready to send." : "The shop is getting it ready.",
+    ON_THE_WAY: "It's on the way.",
+    READY_FOR_PICKUP: "It's ready. Collect it at the shop.",
+    COMPLETED: delivery ? "Delivered. All done." : "Collected. All done.",
+  }[status];
+
+  return (
+    <section aria-label="Order progress" className="mt-6 rounded-2xl bg-stone-50 p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-bold">{next}</p>
+        <p className="shrink-0 text-xs font-semibold text-stone-500">{delivery ? `Delivery${zone ? ` · ${zone}` : ""}` : "Pickup"}</p>
+      </div>
+      <ol className="mt-4 grid grid-cols-4 gap-1.5">
+        {steps.map((step, i) => (
+          <li key={step} aria-current={i === at ? "step" : undefined}>
+            <span className={cn("block h-1.5 rounded-full", i <= at ? "bg-brand-600" : "bg-stone-200")} />
+            <span className={cn("mt-1.5 block truncate text-xs", i === at ? "font-bold text-ink" : i < at ? "text-stone-600" : "text-stone-400")}>{words[step]}</span>
+          </li>
+        ))}
+      </ol>
+      {holdUntil && status !== "COMPLETED" && <p className="mt-3 text-sm text-stone-600">Kept aside for you until {formatDateTime(holdUntil)}</p>}
+    </section>
   );
 }
