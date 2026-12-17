@@ -132,7 +132,8 @@ export default function SellerShell({ children }: { children: React.ReactNode })
       <AccessWatcher />
       <ShopPhoneIdleLock />
 
-      <main className={cn("mx-auto px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8", here?.page.width === "wide" || here?.page.width === "full" || WIDE.has(pathname) ? "max-w-[88rem]" : "max-w-5xl")}>
+      {/* Wide pages (lists, reports) use the whole space beside the sidebar; forms stay a readable column. */}
+      <main className={cn("px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8", here?.page.width === "wide" || here?.page.width === "full" || WIDE.has(pathname) ? "max-w-none" : "mx-auto max-w-5xl")}>
         {sectionTabs && here && <SectionTabs group={sectionTabs} pathname={pathname} attention={attention} label={(k) => t(k)} width={here.page.width} />}
         {children}
       </main>
