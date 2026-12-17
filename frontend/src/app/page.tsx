@@ -169,7 +169,7 @@ export default async function Home() {
         <section className="pb-20">
           <div className="mx-auto max-w-6xl px-4">
             <div className="overflow-hidden rounded-[40px] bg-brand-900 text-white">
-              <div className="grid items-center gap-10 p-8 sm:p-12 lg:grid-cols-[1fr_1.1fr] lg:p-16">
+              <div className="grid items-center gap-10 p-6 sm:p-12 lg:grid-cols-[1fr_1.1fr] lg:p-16 [&>*]:min-w-0">
                 <div>
                   <p className="text-sm font-bold uppercase tracking-wider text-marigold-400">For sellers</p>
                   <h2 className="mt-2 text-4xl font-bold leading-tight">Your whole shop, in your pocket.</h2>
@@ -301,24 +301,25 @@ function MapSketch() {
 function SellerVisual() {
   const bars = [35, 55, 42, 70, 48, 82, 100];
   return (
-    <div className="relative" aria-hidden>
-      <div className="rounded-[32px] bg-canvas p-5 text-ink shadow-float">
+    <div className="relative min-w-0" aria-hidden>
+      <div className="rounded-[32px] bg-canvas p-4 text-ink shadow-float sm:p-5">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-sky-100 font-display font-bold text-sky-800">A</span>
-          <div className="flex-1">
-            <p className="text-sm font-bold">Ada Fabrics</p>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-sky-100 font-display font-bold text-sky-800">A</span>
+          <div className="min-w-0 flex-1">
+            <p className="whitespace-nowrap text-sm font-bold">Ada Fabrics</p>
             <p className="text-xs text-stone-500">2 branches</p>
           </div>
-          <span className="rounded-full bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white">+ New sale</span>
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white">+ New sale</span>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-brand-800 p-4 text-white">
+          {/* Amounts are sized to their tile (container query), never shortened. */}
+          <div className="@container min-w-0 rounded-2xl bg-brand-800 p-3.5 text-white sm:p-4">
             <p className="text-xs text-brand-200">Sales today</p>
-            <p className="font-display text-2xl font-bold tabular-nums">₦184,500</p>
+            <p className="whitespace-nowrap font-display text-[clamp(1rem,21cqw,1.5rem)] font-bold tabular-nums [font-stretch:85%]">₦184,500</p>
           </div>
-          <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-900/5">
+          <div className="@container min-w-0 rounded-2xl bg-white p-3.5 ring-1 ring-stone-900/5 sm:p-4">
             <p className="text-xs text-stone-500">Unpaid</p>
-            <p className="font-display text-2xl font-bold tabular-nums">₦62,000</p>
+            <p className="whitespace-nowrap font-display text-[clamp(1rem,21cqw,1.5rem)] font-bold tabular-nums [font-stretch:85%]">₦62,000</p>
           </div>
         </div>
         <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-stone-900/5">
@@ -335,12 +336,12 @@ function SellerVisual() {
             { n: "Emeka N.", s: "INV-0231 · Today", a: "₦62,000", paid: false },
           ].map((r) => (
             <div key={r.n} className="flex items-center gap-3 p-2">
-              <span className={`flex size-9 items-center justify-center rounded-xl text-xs font-bold ${r.paid ? "bg-brand-50 text-brand-700" : "bg-marigold-50 text-marigold-700"}`}>{r.n[0]}</span>
-              <div className="flex-1">
-                <p className="text-sm font-semibold">{r.n}</p>
-                <p className="text-xs text-stone-500">{r.s}</p>
+              <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${r.paid ? "bg-brand-50 text-brand-700" : "bg-marigold-50 text-marigold-700"}`}>{r.n[0]}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{r.n}</p>
+                <p className="truncate text-xs text-stone-500">{r.s}</p>
               </div>
-              <div className="text-right">
+              <div className="shrink-0 text-right">
                 <p className="text-sm font-bold">{r.a}</p>
                 <p className={`text-[10px] font-bold ${r.paid ? "text-brand-700" : "text-marigold-700"}`}>{r.paid ? "PAID" : "UNPAID"}</p>
               </div>
