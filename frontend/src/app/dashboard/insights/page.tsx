@@ -8,7 +8,7 @@ import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import NearbyDemand from "@/components/seller/NearbyDemand";
 import { Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
-import { Segmented } from "@/components/ui/Field";
+import { Pills } from "@/components/ui/Pills";
 import { cn } from "@/components/ui/cn";
 
 type Kind = "STORE_VIEW" | "PRODUCT_VIEW" | "WHATSAPP_TAP" | "CALL_TAP" | "DIRECTIONS_TAP" | "SHARE" | "SEARCH";
@@ -52,9 +52,9 @@ export default function InsightsPage() {
   if (!can("reports.view")) return <NoAccess />;
   const current = data && String(data.days) === days ? data : null;
   return (
-    <div className="mx-auto max-w-3xl space-y-4 pb-24">
+    <div className="space-y-5 pb-24">
       <PageHeader title="Insights" subtitle="How buyers find and contact you" />
-      <Segmented
+      <Pills
         value={days}
         onChange={setDays}
         options={[
@@ -62,13 +62,12 @@ export default function InsightsPage() {
           { value: "30", label: "30 days" },
           { value: "90", label: "90 days" },
         ]}
-        className="max-w-sm"
       />
       {!current ? (
         error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-64" />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
             {TILES.map((t) => {
               const now = current.totals[t.kind] ?? 0;
               const before = current.previous[t.kind] ?? 0;
@@ -78,7 +77,7 @@ export default function InsightsPage() {
                   <p className="flex items-center gap-1.5 text-sm text-stone-500">
                     {t.icon} {t.label}
                   </p>
-                  <p className="mt-1 font-display text-3xl font-bold tabular">{now.toLocaleString("en-NG")}</p>
+                  <p className="mt-1 font-display text-[2.4rem] font-bold leading-none tracking-tight tabular [font-stretch:80%]">{now.toLocaleString("en-NG")}</p>
                   {change != null && (
                     <p className={cn("text-xs font-semibold", change >= 0 ? "text-brand-700" : "text-red-600")}>
                       {change >= 0 ? "▲" : "▼"} {Math.abs(change)}% vs the {days} days before
@@ -88,13 +87,14 @@ export default function InsightsPage() {
               );
             })}
           </div>
-          <Card className="p-4">
-            <p className="mb-3 font-bold">Visits and views per day</p>
+          {/* Desktop: the chart beside the most viewed products, searches beside nearby demand. */}
+          <div className="grid gap-4 lg:grid-cols-3 [&>*]:min-w-0">
+          <Card className="p-5 lg:col-span-2">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Visits and views per day</p>
             <ViewsChart series={current.series} />
           </Card>
-          <div className="grid gap-4 sm:grid-cols-2">
             <Card className="p-4">
-              <p className="mb-2 font-bold">Most viewed products</p>
+              <p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Most viewed products</p>
               {current.topProducts.length === 0 ? (
                 <p className="text-sm text-stone-500">No product views yet. Share your store link to get buyers in.</p>
               ) : (
@@ -110,7 +110,7 @@ export default function InsightsPage() {
               )}
             </Card>
             <Card className="p-4">
-              <p className="mb-2 flex items-center gap-1.5 font-bold">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-stone-500">
                 <Search className="size-4 text-stone-400" /> What buyers searched in your store
               </p>
               {current.topSearches.length === 0 ? (
@@ -126,8 +126,10 @@ export default function InsightsPage() {
                 </ol>
               )}
             </Card>
+          <div className="min-w-0 lg:col-span-2">
+            <NearbyDemand />
           </div>
-          <NearbyDemand />
+          </div>
         </>
       )}
     </div>

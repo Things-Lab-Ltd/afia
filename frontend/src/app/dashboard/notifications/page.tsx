@@ -90,7 +90,7 @@ export default function NotificationsPage() {
       ) : rows.length === 0 ? (
         <EmptyState className="mt-10" icon={<Bell className="size-7" />} title="No notifications yet" body="Approvals, sales and alerts for your shops show up here." />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <Card className="divide-y divide-dashed divide-stone-200">
           {rows.map((n) => (
             <button key={n.id} type="button" onClick={() => open(n)} className="flex w-full gap-3 p-4 text-left transition hover:bg-stone-50">
               <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", n.readAt ? "bg-transparent" : "bg-brand-600")} aria-hidden />

@@ -134,11 +134,17 @@ export function RollLine({
       <span className="min-w-0 flex-1">
         <span className="block truncate">
           <span className="font-semibold">{invoice.customerName || "Walk-in"}</span>
-          {detail && items != null && <span className="text-sm text-stone-500"> · {items === 1 ? "1 item" : `${items} items`}</span>}
-          {invoice.source === "STOREFRONT" && <span className="text-sm font-semibold text-brand-700"> · {invoice.fulfillment === "DELIVERY" ? "Delivery" : "Pickup"}</span>}
+          {!detail && invoice.source === "STOREFRONT" && <span className="text-sm font-semibold text-brand-700"> · {invoice.fulfillment === "DELIVERY" ? "Delivery" : "Pickup"}</span>}
           {by && <span className="text-sm text-stone-500"> · by {by}</span>}
         </span>
-        {detail && <span className="block truncate font-mono text-[11px] text-stone-400">{ref}</span>}
+        {/* Second line: what and how, then the number people search for. The name keeps the first line. */}
+        {detail && (
+          <span className="block truncate text-xs text-stone-500">
+            {items != null && (items === 1 ? "1 item" : `${items} items`)}
+            {invoice.source === "STOREFRONT" && <span className="font-semibold text-brand-700"> · {invoice.fulfillment === "DELIVERY" ? "Delivery" : "Pickup"}</span>}
+            <span className="font-mono text-[11px] text-stone-400"> · {ref}</span>
+          </span>
+        )}
       </span>
       <span className="shrink-0 text-right">
         <span className={cn("font-bold tabular", state.tone === "off" && "text-stone-400 line-through")}>{money(invoice.totalKobo)}</span>

@@ -72,7 +72,7 @@ export default function DebtorDetail() {
       {invoices.length === 0 ? (
         <EmptyState className="mt-6" icon={<CheckCircle2 className="size-7" />} title="All paid up" body={`${customer.name} doesn't owe anything now.`} />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <Card className="divide-y divide-dashed divide-stone-200">
           {invoices.map((i) => {
             const left = i.totalKobo - i.paidKobo;
             return (

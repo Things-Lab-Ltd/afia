@@ -35,7 +35,7 @@ export default function CountsPage() {
   if (!allowed) return <NoAccess what="stock counts" />;
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div >
       <PageHeader
         title="Stock count"
         subtitle={can("stock.adjust") ? "Spot-check what's on the shelf against what Afia thinks." : "Count what's on the shelf. The owner checks it."}
@@ -56,7 +56,7 @@ export default function CountsPage() {
           action={<ButtonLink href="/dashboard/counts/new">Start counting</ButtonLink>}
         />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <Card className="divide-y divide-dashed divide-stone-200">
           {counts.map((c) => (
             <Link key={c.id} href={`/dashboard/counts/${c.id}`} className="flex items-center gap-3 p-4 transition hover:bg-stone-50">
               <div className="min-w-0 flex-1">

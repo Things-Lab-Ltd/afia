@@ -49,7 +49,7 @@ export default function StaffPage() {
   if (!allowed) return <NoAccess what="staff settings" />;
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div>
       <PageHeader
         title="Staff"
         subtitle={`People who work at ${shop.name}`}
@@ -60,6 +60,9 @@ export default function StaffPage() {
         }
       />
 
+      {/* Desktop: the people on the left, the rules and shop phones on the right. */}
+      <div className="grid gap-5 lg:grid-cols-2 lg:items-start [&>*]:min-w-0">
+      <div>
       {members === null ? (
         <div className="space-y-2">
           <Skeleton className="h-18" />
@@ -74,7 +77,7 @@ export default function StaffPage() {
           action={<Button onClick={() => setInviting(true)}>Add staff</Button>}
         />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <Card className="divide-y divide-dashed divide-stone-200">
           {members.map((m) => (
             <button key={m.id} type="button" onClick={() => setSelected(m)} className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-stone-50">
               <Avatar name={m.name} className={cn("size-11", m.status === "SUSPENDED" && "opacity-40 grayscale")} />
@@ -89,10 +92,14 @@ export default function StaffPage() {
         </Card>
       )}
 
+      </div>
+      <div className="[&>*:first-child]:mt-0">
       {/* Keyed so the form resets when the branch or saved value changes. */}
       <StaffRules key={`${shop.id}:${shop.staffMaxDiscountBps}`} />
       <StaffBoard />
       <ShopPhones />
+      </div>
+      </div>
 
       <InviteSheet open={inviting} onClose={() => setInviting(false)} onDone={load} />
       {selected && <MemberSheet member={selected} onClose={() => setSelected(null)} onDone={load} />}

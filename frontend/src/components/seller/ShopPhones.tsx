@@ -70,7 +70,7 @@ export default function ShopPhones() {
         One phone at the counter for everyone. Each person taps their name and enters their own 4-digit PIN, so every sale shows who made it.
       </p>
       {devices && devices.length > 0 && (
-        <ul className="mt-4 divide-y divide-stone-100 rounded-2xl ring-1 ring-stone-200">
+        <ul className="mt-4 divide-y divide-dashed divide-stone-200 rounded-2xl ring-1 ring-stone-200">
           {devices.map((d) => (
             <li key={d.id} className="flex items-center gap-3 p-3">
               <div className="min-w-0 flex-1">

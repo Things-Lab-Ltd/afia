@@ -39,7 +39,7 @@ export default function ReviewsPage() {
   const visible = rows?.filter((r) => !r.hidden) ?? [];
   const avg = visible.length ? visible.reduce((s, r) => s + r.rating, 0) / visible.length : 0;
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="space-y-4 pb-24">
       <PageHeader title="Reviews" subtitle="Only buyers who paid can review you" />
       {!rows ? (
         error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-40" />

@@ -36,14 +36,14 @@ export default function StalePricesPage() {
     }
   };
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="space-y-4 pb-24">
       <PageHeader title="Check your prices" subtitle="Not updated in 30 days. Buyers trust fresh prices." back="/dashboard/products" />
       {!rows ? (
         error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-40" />
       ) : !rows.length ? (
         <EmptyState icon={<Tag className="size-7" />} title="All prices are fresh" body="We'll list products here when their price hasn't changed for 30 days." />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <Card className="divide-y divide-dashed divide-stone-200">
           {rows.map((p) => (
             <div key={p.id} className="flex items-center gap-3 px-4 py-3">
               <ProductThumb src={p.images[0]?.url} name={p.name} className="size-10" />

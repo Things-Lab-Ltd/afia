@@ -62,7 +62,7 @@ export default function DailyPostPage() {
   const totals = useMemo(() => (posts ?? []).reduce((t, p) => ({ visits: t.visits + p.visits, orders: t.orders + p.orders }), { visits: 0, orders: 0 }), [posts]);
 
   if (!shop) return null;
-  if (!plan || !posts) return <div className="mx-auto max-w-2xl">{error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-60" />}</div>;
+  if (!plan || !posts) return <div>{error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-60" />}</div>;
 
   const set = (patch: Partial<PostPlan>) => setPlan({ ...plan, ...patch });
   const save = async () => {
@@ -90,8 +90,10 @@ export default function DailyPostPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="space-y-5 pb-24">
       <PageHeader title="Daily Post" subtitle="A WhatsApp Status post ready every day, and what it brought you" />
+      {/* Desktop: today's post and the schedule side by side, results under them. */}
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start [&>*]:min-w-0">
 
       <Card className="space-y-3 p-4">
         <div className="flex items-center justify-between">
@@ -152,7 +154,7 @@ export default function DailyPostPage() {
             {!products ? (
               <Skeleton className="h-24" />
             ) : (
-              <div className="max-h-64 divide-y divide-stone-100 overflow-y-auto rounded-2xl ring-1 ring-stone-200">
+              <div className="max-h-64 divide-y divide-dashed divide-stone-200 overflow-y-auto rounded-2xl ring-1 ring-stone-200">
                 {products.map((p) => {
                   const on = plan.productIds.includes(p.id);
                   return (
@@ -189,7 +191,7 @@ export default function DailyPostPage() {
         {!posts.length ? (
           <EmptyState icon={<Megaphone className="size-7" />} title="No posts yet" body="Post on your status every day. Each post's link counts the visits and orders it brings." />
         ) : (
-          <Card className="divide-y divide-stone-100">
+          <Card className="divide-y divide-dashed divide-stone-200">
             {posts.map((p) => (
               <Link key={p.id} href={`/dashboard/post/${p.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50">
                 <ProductThumb src={p.product?.image} name={p.product?.name ?? shop.name} className="size-10" />
@@ -207,6 +209,7 @@ export default function DailyPostPage() {
           </Card>
         )}
       </section>
+      </div>
     </div>
   );
 }

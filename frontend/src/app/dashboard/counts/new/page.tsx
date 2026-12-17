@@ -90,7 +90,7 @@ export default function NewCountPage() {
       {products === null ? (
         <Skeleton className="h-64" />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <Card className="divide-y divide-dashed divide-stone-200">
           {visible.map((r) => {
             const value = counts[r.key] ?? "";
             const typed = value.trim() !== "" && Number.isFinite(Number(value));

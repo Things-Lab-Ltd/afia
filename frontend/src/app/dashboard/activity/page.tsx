@@ -100,7 +100,7 @@ export default function ActivityPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div >
       <PageHeader title="Activity" subtitle="Who did what, and when. Entries can't be edited or deleted." />
 
       <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
@@ -136,7 +136,7 @@ export default function ActivityPage() {
           {groups.map((g) => (
             <section key={g.day}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-stone-500">{g.day}</h2>
-              <Card className="divide-y divide-stone-100">
+              <Card className="divide-y divide-dashed divide-stone-200">
                 {g.items.map((row) => {
                   const { icon: Icon, className } = styleFor(row.action);
                   return (

@@ -11,7 +11,7 @@ import { REASON_LABEL, STATUS_LABEL, statusTone } from "@/components/trust/Dispu
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
-import { Segmented } from "@/components/ui/Field";
+import { Pills } from "@/components/ui/Pills";
 
 // Problems buyers raised about orders. Reply within 3 days, or the buyer can ask Afia to decide.
 export default function DisputesPage() {
@@ -29,9 +29,9 @@ export default function DisputesPage() {
   if (!can("order.manage")) return <NoAccess />;
   const rows = data?.key === open ? data.rows : null;
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="space-y-4 pb-24">
       <PageHeader title="Problems" subtitle="Buyers' problems with orders" />
-      <Segmented value={open} onChange={setOpen} options={[{ value: "open", label: "Open" }, { value: "all", label: "All" }]} className="max-w-xs" />
+      <Pills value={open} onChange={setOpen} options={[{ value: "open", label: "Open" }, { value: "all", label: "All" }]} className="max-w-xs" />
       {!rows ? (
         error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-40" />
       ) : !rows.length ? (

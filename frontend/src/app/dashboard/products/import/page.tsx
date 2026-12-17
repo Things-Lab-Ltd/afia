@@ -101,7 +101,7 @@ export default function ImportProductsPage() {
           {preview.format === "META" && <p className="text-sm text-stone-500">Read as a WhatsApp/Facebook catalogue file.</p>}
           {preview.duplicates > 0 && <ToggleRow checked={includeDuplicates} onChange={setIncludeDuplicates} label="Also add products with the same name as ones I have" />}
           {problems.length > 0 && (
-            <Card className="max-h-96 divide-y divide-stone-100 overflow-y-auto">
+            <Card className="max-h-96 divide-y divide-dashed divide-stone-200 overflow-y-auto">
               {problems.map((r) => (
                 <div key={r.line} className="px-4 py-2.5 text-sm">
                   <div className="flex items-center gap-2">

@@ -25,11 +25,12 @@ export default function InvitePage() {
   useEffect(() => {
     api<ReferralInfo>("/api/me/referral", { auth: true }).then(setInfo).catch((err) => setError(errorMessage(err)));
   }, []);
-  if (!info) return <div className="mx-auto max-w-2xl">{error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-60" />}</div>;
+  if (!info) return <div>{error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-60" />}</div>;
   const message = `I use Afia to run my shop: sales, stock, debts and my own online store. Join with my link: ${info.link}`;
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="space-y-5 pb-24">
       <PageHeader title="Invite a trader" subtitle="Get a month of Afia Pro free for each one who starts selling" />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start [&>*]:min-w-0">
       <Card className="space-y-4 p-5 text-center">
         <Gift className="mx-auto size-10 text-brand-700" />
         <div>
@@ -48,6 +49,7 @@ export default function InvitePage() {
           It counts when their shop has {info.rule.sales} paid sales on {info.rule.days} different days. Pro isn&apos;t out yet: your free months are saved and start when it is.
         </p>
       </Card>
+      <div className="space-y-3">
       <div className="flex items-baseline justify-between px-1">
         <h2 className="font-semibold">People you invited</h2>
         {info.monthsEarned > 0 && <Badge tone="green">{info.monthsEarned} free month{info.monthsEarned === 1 ? "" : "s"}</Badge>}
@@ -55,7 +57,7 @@ export default function InvitePage() {
       {!info.referrals.length ? (
         <EmptyState icon={<UserPlus className="size-7" />} title="No one yet" body="Share your link with traders you know. They sign up with it, or type your code." />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <Card className="divide-y divide-dashed divide-stone-200">
           {info.referrals.map((r) => (
             <div key={r.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
@@ -67,6 +69,8 @@ export default function InvitePage() {
           ))}
         </Card>
       )}
+      </div>
+      </div>
     </div>
   );
 }

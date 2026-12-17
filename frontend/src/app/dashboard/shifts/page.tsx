@@ -53,7 +53,7 @@ export default function ShiftsPage() {
   const physical = shop.type === "PHYSICAL";
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div >
       <PageHeader title="Shifts" subtitle="Who clocked in, when, and from where." />
       <Select
         value={date}
@@ -75,7 +75,7 @@ export default function ShiftsPage() {
       ) : data.shifts.length === 0 ? (
         <EmptyState className="mt-10" icon={<Clock3 className="size-7" />} title="No shifts" body="Staff clock in from their home screen." />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <Card className="divide-y divide-dashed divide-stone-200">
           {data.shifts.map((s) => {
             const name = s.user?.name || s.user?.phone || "Staff";
             const far = s.clockInDistanceM != null && s.clockInDistanceM > data.farMetres;

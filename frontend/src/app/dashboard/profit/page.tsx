@@ -9,8 +9,9 @@ import { useSeller } from "@/lib/seller";
 import type { ProfitReport } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
-import { Card, Skeleton } from "@/components/ui/Display";
-import { Segmented } from "@/components/ui/Field";
+import { Skeleton } from "@/components/ui/Display";
+import { Pills } from "@/components/ui/Pills";
+import FitAmount from "@/components/ui/FitAmount";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 
@@ -55,11 +56,11 @@ export default function ProfitPage() {
   if (!shop) return null;
   if (!allowed) return <NoAccess what="profit" />;
 
+  const label = { today: "Today", week: "This week", month: "This month", lastMonth: "Last month" }[range];
   return (
-    <div className="mx-auto max-w-2xl">
+    <div>
       <PageHeader title="Profit" subtitle="What you made after the cost of goods and expenses." />
-      <Segmented
-        className="mb-4"
+      <Pills
         value={range}
         onChange={(r) => {
           setReport(null);
@@ -73,13 +74,20 @@ export default function ProfitPage() {
         ]}
       />
       {!report ? (
-        <Skeleton className="h-72" />
+        <Skeleton className="mt-5 h-72" />
       ) : (
-        <div className="space-y-4">
-          <Card className="p-5">
-            <p className="text-sm font-semibold text-stone-500">{report.netProfitKobo >= 0 ? "Profit" : "Loss"}</p>
-            <p className={cn("font-display text-4xl font-bold tabular", report.netProfitKobo < 0 && "text-red-700")}>{money(Math.abs(report.netProfitKobo))}</p>
-            <dl className="mt-4 space-y-2 text-sm tabular">
+        // Desktop: the profit receipt on the left; expenses and best products on the right.
+        <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start [&>*]:min-w-0">
+          <section className="rounded-t-[28px] rounded-b-md bg-white p-6 shadow-soft">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{report.netProfitKobo >= 0 ? "Profit" : "Loss"}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-400">{label}</p>
+            </div>
+            <FitAmount className={cn("mt-2 leading-none tracking-tight [font-stretch:78%]", report.netProfitKobo < 0 ? "text-red-700" : "text-brand-700")} max="4rem">
+              {money(Math.abs(report.netProfitKobo))}
+            </FitAmount>
+            <div aria-hidden className="my-5 border-t-2 border-dashed border-stone-200" />
+            <dl className="text-[15px] tabular">
               <Line label={`Sales (${report.salesCount})`} value={money(report.salesKobo)} />
               <Line label="Cost of goods sold" value={`− ${money(report.costKobo)}`} />
               <Line label="Gross profit" value={money(report.grossProfitKobo)} strong />
@@ -93,35 +101,40 @@ export default function ProfitPage() {
               </p>
             )}
             <p className="mt-3 text-xs text-stone-500">Credit sales count on the day they’re fully paid.</p>
-          </Card>
+          </section>
 
-          {report.expenses.length > 0 && (
-            <Card className="p-5">
-              <h2 className="font-bold">Expenses</h2>
-              <dl className="mt-3 space-y-2 text-sm tabular">
-                {report.expenses.map((e) => (
-                  <Line key={e.category} label={EXPENSE_LABEL[e.category]} value={money(e.amountKobo)} />
-                ))}
-              </dl>
-            </Card>
-          )}
-
-          {report.topProducts.length > 0 && (
-            <Card className="p-5">
-              <h2 className="font-bold">Most profitable products</h2>
-              <ol className="mt-3 space-y-3">
-                {report.topProducts.map((p) => (
-                  <li key={p.productId} className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="min-w-0 truncate">
-                      <span className="font-semibold">{p.name}</span>
-                      <span className="text-stone-500"> · {p.quantity} sold</span>
-                    </span>
-                    <span className="font-bold tabular">{money(p.profitKobo)}</span>
-                  </li>
-                ))}
-              </ol>
-            </Card>
-          )}
+          <div className="space-y-5">
+            <section className="rounded-3xl bg-white p-5 shadow-soft">
+              <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Most profitable products</h2>
+              {report.topProducts.length === 0 ? (
+                <p className="mt-3 text-sm text-stone-500">No product sales in this period.</p>
+              ) : (
+                <ol className="mt-2">
+                  {report.topProducts.map((p) => (
+                    <li key={p.productId} className="flex items-baseline justify-between gap-3 border-b border-dashed border-stone-200 py-2.5 text-sm last:border-0">
+                      <span className="min-w-0 truncate">
+                        <span className="font-semibold">{p.name}</span>
+                        <span className="text-stone-500"> · {p.quantity} sold</span>
+                      </span>
+                      <span className="font-bold text-brand-700 tabular">{money(p.profitKobo)}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+            <section className="rounded-3xl bg-white p-5 shadow-soft">
+              <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Expenses</h2>
+              {report.expenses.length === 0 ? (
+                <p className="mt-3 text-sm text-stone-500">No expenses recorded in this period.</p>
+              ) : (
+                <dl className="mt-1 text-sm tabular">
+                  {report.expenses.map((e) => (
+                    <Line key={e.category} label={EXPENSE_LABEL[e.category]} value={money(e.amountKobo)} />
+                  ))}
+                </dl>
+              )}
+            </section>
+          </div>
         </div>
       )}
     </div>
@@ -130,7 +143,7 @@ export default function ProfitPage() {
 
 function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={cn("flex justify-between gap-3", strong && "border-t border-stone-100 pt-2 font-bold")}>
+    <div className={cn("flex justify-between gap-3 border-b border-dashed border-stone-200 py-2.5 last:border-0", strong && "font-bold")}>
       <dt className={strong ? "" : "text-stone-600"}>{label}</dt>
       <dd>{value}</dd>
     </div>

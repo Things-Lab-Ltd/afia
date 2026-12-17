@@ -88,7 +88,7 @@ export default function CloseOfDay() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div>
       <PageHeader title="Close of day" subtitle={owner ? "Count the cash and check it against today's sales." : "Count the cash in the drawer."} />
 
       <Select value={date} onChange={(ev) => { setDay(null); setDate(ev.target.value); }} className="mb-4 w-full sm:w-60" aria-label="Day">
@@ -102,10 +102,12 @@ export default function CloseOfDay() {
       {!day ? (
         <Skeleton className="h-72" />
       ) : (
-        <div className="space-y-4">
+        // Desktop: what came in on the left, the count on the right.
+        <div className="grid gap-5 lg:grid-cols-2 lg:items-start [&>*]:min-w-0">
+          <div className="space-y-4">
           {e && (
-            <Card className="p-4 sm:p-5">
-              <h2 className="mb-3 font-bold">{e.salesCount} sale{e.salesCount === 1 ? "" : "s"}</h2>
+            <Card className="p-5">
+              <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-stone-500">What came in · {e.salesCount} sale{e.salesCount === 1 ? "" : "s"}</h2>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 {[
                   ["Cash", e.cashSalesKobo],
@@ -115,7 +117,7 @@ export default function CloseOfDay() {
                 ].map(([label, kobo]) => (
                   <div key={label as string} className="rounded-2xl bg-stone-50 p-3">
                     <dt className="text-stone-500">{label}</dt>
-                    <dd className="font-display text-lg font-bold tabular">{money(kobo as number)}</dd>
+                    <dd className="font-display text-2xl font-bold leading-tight tracking-tight tabular [font-stretch:80%]">{money(kobo as number)}</dd>
                   </div>
                 ))}
               </dl>
@@ -158,6 +160,8 @@ export default function CloseOfDay() {
             </Card>
           )}
 
+          </div>
+          <div className="lg:sticky lg:top-6">
           {locked ? (
             <p className="rounded-2xl bg-stone-50 p-4 text-sm text-stone-600">This day is closed. If the count was wrong, ask the owner to recount.</p>
           ) : (
@@ -184,6 +188,7 @@ export default function CloseOfDay() {
               </Button>
             </Card>
           )}
+          </div>
         </div>
       )}
     </div>

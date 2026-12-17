@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/components/ui/cn";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowDownLeft, BadgeCheck, Banknote, Building2, Copy, CreditCard, Landmark, ShieldAlert, ShieldCheck } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
@@ -35,8 +36,11 @@ export default function PaymentsPage() {
   if (!shop) return null;
   if (!can("sale.confirmTransfer")) return <NoAccess />;
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="space-y-5 pb-24">
       <PageHeader title="Payments" subtitle="Get paid online, safely" />
+      {/* Desktop: setting up online payments on the left, transfers to check on the right. */}
+      <div className={cn("grid gap-5 [&>*]:min-w-0", owner && "lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start")}>
+      <div className="space-y-4">
       {owner &&
         (!settings ? (
           error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-64" />
@@ -50,7 +54,11 @@ export default function PaymentsPage() {
             <ShopAccount settings={settings} onDone={load} />
           </>
         ))}
-      <Transfers />
+      </div>
+      <div className={cn(owner && "lg:sticky lg:top-6")}>
+        <Transfers />
+      </div>
+      </div>
     </div>
   );
 }

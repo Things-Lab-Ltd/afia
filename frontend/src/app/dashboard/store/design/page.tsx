@@ -159,7 +159,7 @@ export default function StoreDesignPage() {
       <Card className="p-4">
         <h2 className="mb-1 font-bold">Sections</h2>
         <p className="mb-3 text-sm text-stone-500">Turn sections on or off and move them up or down.</p>
-        <ul className="divide-y divide-stone-100">
+        <ul className="divide-y divide-dashed divide-stone-200">
           {draft.sections.map((s, i) => (
             <li key={s.type} className="py-3">
               <div className="flex items-center gap-2">
@@ -299,7 +299,7 @@ function SectionFields({
             Picked {ids.length} of {MAX_FEATURED}
           </p>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your products" />
-          <ul className="max-h-72 divide-y divide-stone-100 overflow-y-auto rounded-2xl ring-1 ring-stone-200">
+          <ul className="max-h-72 divide-y divide-dashed divide-stone-200 overflow-y-auto rounded-2xl ring-1 ring-stone-200">
             {shown.map((p) => {
               const on = ids.includes(p.id);
               return (

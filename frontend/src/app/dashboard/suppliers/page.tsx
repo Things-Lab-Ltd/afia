@@ -11,7 +11,8 @@ import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
-import { Field, Input, Segmented } from "@/components/ui/Field";
+import { Field, Input } from "@/components/ui/Field";
+import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 
@@ -41,7 +42,7 @@ export default function SuppliersPage() {
   if (!allowed) return <NoAccess what="suppliers" />;
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div >
       <PageHeader
         title="Suppliers"
         subtitle="Stock you bought in and what you still owe."
@@ -57,7 +58,7 @@ export default function SuppliersPage() {
           <p className="font-display text-3xl font-bold tabular text-red-700">{money(suppliers.totalOwedKobo)}</p>
         </Card>
       )}
-      <Segmented
+      <Pills
         className="mb-4"
         value={tab}
         onChange={setTab}
@@ -84,7 +85,7 @@ export default function SuppliersPage() {
                 }
               />
             ) : (
-              <Card className="divide-y divide-stone-100">
+              <Card className="divide-y divide-dashed divide-stone-200">
                 {suppliers.suppliers.map((s) => (
                   <div key={s.id} className="flex items-center gap-3 p-4">
                     <div className="min-w-0 flex-1">
@@ -110,7 +111,7 @@ export default function SuppliersPage() {
       ) : purchases.length === 0 ? (
         <EmptyState className="mt-6" icon={<PackagePlus className="size-7" />} title="No purchases yet" body="Record stock you buy so it adds to your stock and your cost prices stay right." />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <Card className="divide-y divide-dashed divide-stone-200">
           {purchases.map((p) => {
             const left = p.totalKobo - p.paidKobo;
             return (

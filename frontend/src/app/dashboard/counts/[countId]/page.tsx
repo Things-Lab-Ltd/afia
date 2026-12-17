@@ -59,7 +59,7 @@ export default function CountDetail() {
         <Badge tone={COUNT_STATUS[count.status].tone}>{COUNT_STATUS[count.status].label}</Badge>
         {count.note && <p className="text-sm italic text-stone-600">“{count.note}”</p>}
       </div>
-      <Card className="divide-y divide-stone-100">
+      <Card className="divide-y divide-dashed divide-stone-200">
         <div className={cn("grid gap-2 px-4 py-2 text-xs font-semibold text-stone-500", reviewer ? "grid-cols-[1fr_4rem_4rem_4rem]" : "grid-cols-[1fr_4rem]")}>
           <span>Item</span>
           {reviewer && <span className="text-right">Afia</span>}

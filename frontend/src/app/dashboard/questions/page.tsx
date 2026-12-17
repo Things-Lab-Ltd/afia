@@ -10,7 +10,8 @@ import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
-import { Segmented, Textarea } from "@/components/ui/Field";
+import { Textarea } from "@/components/ui/Field";
+import { Pills } from "@/components/ui/Pills";
 import { useToast } from "@/components/ui/Toast";
 
 type Q = {
@@ -42,9 +43,9 @@ export default function QuestionsPage() {
   if (!can("question.answer")) return <NoAccess />;
   const list = data?.status === status ? data.list : null;
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="space-y-4 pb-24">
       <PageHeader title="Questions" subtitle="What buyers ask about your products" />
-      <Segmented
+      <Pills
         value={status}
         onChange={setStatus}
         options={[

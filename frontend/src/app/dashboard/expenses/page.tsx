@@ -12,7 +12,8 @@ import ExportButton from "@/components/seller/ExportButton";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, EmptyState, Skeleton } from "@/components/ui/Display";
-import { Field, Input, MoneyInput, Segmented } from "@/components/ui/Field";
+import { Field, Input, MoneyInput } from "@/components/ui/Field";
+import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
@@ -53,7 +54,7 @@ export default function ExpensesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div >
       <PageHeader
         title="Expenses"
         subtitle={manager ? "What the shop spent this month." : "What you spent for the shop this month."}
@@ -82,7 +83,7 @@ export default function ExpensesPage() {
             </div>
             {manager && <ExportButton what="expenses" />}
           </Card>
-          <Card className="divide-y divide-stone-100">
+          <Card className="divide-y divide-dashed divide-stone-200">
             {page.expenses.map((e) => (
               <div key={e.id} className="flex items-center gap-3 p-4">
                 <div className="min-w-0 flex-1">
@@ -174,7 +175,7 @@ function AddExpense({ open, onClose, onSaved, backdateDays }: { open: boolean; o
         <MoneyInput id="exp-amount" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
       </Field>
       <p className="mb-2 mt-4 text-sm font-semibold text-stone-700">Paid with</p>
-      <Segmented
+      <Pills
         value={method}
         onChange={setMethod}
         options={[

@@ -127,7 +127,7 @@ export default function NewPurchase() {
               <Truck className="size-6" /> Tap to pick products
             </button>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <ul className="divide-y divide-dashed divide-stone-200">
               {lines.map((l) => (
                 <li key={l.key} className="flex flex-wrap items-center gap-3 py-3">
                   <ProductThumb src={l.image} name={l.name} className="size-11 shrink-0 rounded-xl" />

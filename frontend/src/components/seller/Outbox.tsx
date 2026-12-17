@@ -105,7 +105,7 @@ export default function Outbox() {
         {list.length === 0 ? (
           <p className="text-sm text-stone-600">Nothing waiting.</p>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-dashed divide-stone-200">
             {list.map((s) => (
               <li key={s.clientRef} className="py-3">
                 <div className="flex justify-between gap-2">

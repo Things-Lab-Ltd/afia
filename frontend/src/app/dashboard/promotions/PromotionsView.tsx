@@ -14,6 +14,7 @@ import { WhatsAppGlyph } from "@/components/PlaceDetails";
 import { Button } from "@/components/ui/Button";
 import { Badge, Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
 import { Field, Input, MoneyInput, Segmented, Stepper, Toggle } from "@/components/ui/Field";
+import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 
@@ -39,9 +40,9 @@ export default function PromotionsView() {
   if (!shop) return null;
   if (!can("promo.manage")) return <NoAccess />;
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="space-y-5 pb-24">
       <PageHeader title="Promotions" subtitle="Offers, discount codes, flash sales and bundles" back="/dashboard/store" />
-      <Segmented value={tab} onChange={(t) => router.replace(`${pathname}?tab=${t}`)} options={TABS} tight />
+      <Pills value={tab} onChange={(t) => router.replace(`${pathname}?tab=${t}`)} options={TABS} />
       {tab === "offers" && <Offers />}
       {tab === "codes" && <Codes />}
       {tab === "flash" && <FlashSales />}

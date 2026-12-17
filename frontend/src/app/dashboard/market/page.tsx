@@ -20,14 +20,14 @@ export default function MarketRequestsPage() {
   }, [shop, shopPath]);
   if (!shop) return null;
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="space-y-4 pb-24">
       <PageHeader title="Buyer requests" subtitle="People nearby looking for things you sell" />
       {!rows ? (
         error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-40" />
       ) : !rows.length ? (
         <EmptyState icon={<Megaphone className="size-7" />} title="No requests yet" body="When a buyer asks for something you list, it shows here and you get a notification. Answer fast to win the sale." />
       ) : (
-        <Card className="divide-y divide-stone-100">
+        <Card className="divide-y divide-dashed divide-stone-200">
           {rows.map((r) => (
             <Link key={r.id} href={`/dashboard/market/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50">
               <div className="min-w-0 flex-1">

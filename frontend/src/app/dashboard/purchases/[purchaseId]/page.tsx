@@ -77,7 +77,7 @@ export default function PurchaseDetail() {
           </Button>
         )}
       </Card>
-      <Card className="mb-4 divide-y divide-stone-100">
+      <Card className="mb-4 divide-y divide-dashed divide-stone-200">
         {purchase.items?.map((i) => (
           <div key={i.id} className="flex items-center justify-between gap-3 p-4 text-sm tabular">
             <span className="min-w-0 truncate">

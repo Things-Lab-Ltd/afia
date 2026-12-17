@@ -14,7 +14,8 @@ import type { ApprovalRequest, ApprovalStatus, ApprovalType } from "@/lib/types"
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
-import { Field, Segmented, Textarea } from "@/components/ui/Field";
+import { Field, Textarea } from "@/components/ui/Field";
+import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 
@@ -111,12 +112,12 @@ export default function Approvals() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div >
       <PageHeader
         title="Approvals"
         subtitle={approver ? "Requests from your staff. Nothing happens until you approve." : "Things you asked the owner to approve."}
       />
-      <Segmented
+      <Pills
         className="mb-4"
         value={tab}
         onChange={(next) => {
