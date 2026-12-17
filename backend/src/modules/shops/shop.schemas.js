@@ -1,7 +1,8 @@
 const { z } = require("zod");
 const { usernameField } = require("./subdomain.service");
 const { normalizeNigerianPhone } = require("../../utils/phone");
-const { isInEnugu } = require("../../utils/geo");
+const { isInNigeria } = require("../../utils/geo");
+const { STATE_NAMES } = require("../../utils/states");
 
 const nigerianPhone = z.string().transform((value, ctx) => {
   const phone = normalizeNigerianPhone(value);
@@ -43,12 +44,13 @@ const shopFields = {
   shopNumber: optionalText(40),
   landmark: optionalText(200),
   area: optionalText(80),
+  state: z.enum(STATE_NAMES, { message: "Pick the state your shop is in" }).nullable().optional(),
   hours: hoursSchema.nullable().optional(),
 };
 
 const hasPin = (shop) => shop.latitude != null && shop.longitude != null;
-const pinInEnugu = (shop) => !hasPin(shop) || isInEnugu(shop.latitude, shop.longitude);
-const pinMessage = { message: "The map pin must be inside Enugu State", path: ["latitude"] };
+const pinInNigeria = (shop) => !hasPin(shop) || isInNigeria(shop.latitude, shop.longitude);
+const pinMessage = { message: "The map pin must be in Nigeria", path: ["latitude"] };
 const pinPair = (shop) => (shop.latitude === undefined) === (shop.longitude === undefined);
 
 // Online stores have no map pin; any pin sent with one is dropped.
@@ -64,14 +66,14 @@ const createShopSchema = z
     username: usernameField.optional(),
   })
   .refine((s) => s.type === "ONLINE" || hasPin(s), { message: "Drop a pin on the map so buyers can find your shop", path: ["latitude"] })
-  .refine(pinInEnugu, pinMessage)
+  .refine(pinInNigeria, pinMessage)
   .transform(dropPinIfOnline);
 
 const updateShopSchema = z
   .object(shopFields)
   .partial()
   .refine(pinPair, { message: "Send latitude and longitude together", path: ["longitude"] })
-  .refine(pinInEnugu, pinMessage)
+  .refine(pinInNigeria, pinMessage)
   .transform(dropPinIfOnline);
 
 // "Closed today" switch. reopenOn is the Enugu date the shop opens again; null opens it now.

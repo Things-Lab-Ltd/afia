@@ -26,7 +26,7 @@ const buyerPoint = (lat, lng) => Prisma.sql`ST_SetSRID(ST_MakePoint(${lng}, ${la
 
 const shopsInBbox = ({ minLng, minLat, maxLng, maxLat }, category) =>
   prisma.$queryRaw`
-    SELECT s.id, s.name, s.slug, s.latitude, s.longitude, s.status, s."logoUrl", s.area,
+    SELECT s.id, s.name, s.slug, s.latitude, s.longitude, s.status, s."logoUrl", s.area, s.state,
            ${closedColumn},
            c.slug AS "categorySlug"
     FROM "Shop" s
@@ -39,7 +39,7 @@ const shopsInBbox = ({ minLng, minLat, maxLng, maxLat }, category) =>
 
 const nearbyShops = ({ lat, lng, radius, category }) =>
   prisma.$queryRaw`
-    SELECT s.id, s.name, s.slug, s.latitude, s.longitude, s.status, s."logoUrl", s.area, s.landmark,
+    SELECT s.id, s.name, s.slug, s.latitude, s.longitude, s.status, s."logoUrl", s.area, s.state, s.landmark,
            s.building, s.line, s."shopNumber",
            ${closedColumn},
            c.slug AS "categorySlug", c.name AS "categoryName",
@@ -60,7 +60,7 @@ const searchProducts = ({ q, lat, lng, radius, category }) => {
     WITH matches AS (
       SELECT p.id, p.name, p."priceKobo", p."priceMode", p.quantity,
              s.id AS "shopId", s.name AS "shopName", s.slug AS "shopSlug", s.status AS "shopStatus",
-             s.latitude, s.longitude, s.area,
+             s.latitude, s.longitude, s.area, s.state,
              ST_Distance(s.location, ${buyerPoint(lat, lng)}) AS distance,
              CASE WHEN p.name ILIKE ${like} THEN 1.0 ELSE afia_text_score(${q}, p.name) END AS text_score
       FROM "Product" p
@@ -76,7 +76,7 @@ const searchProducts = ({ q, lat, lng, radius, category }) => {
         ${categoryFilter('p."categoryId"', category)}
     )
     SELECT m.id, m.name, m."priceKobo", m."priceMode", m.quantity,
-           m."shopId", m."shopName", m."shopSlug", m."shopStatus", m.latitude, m.longitude, m.area,
+           m."shopId", m."shopName", m."shopSlug", m."shopStatus", m.latitude, m.longitude, m.area, m.state,
            ROUND(m.distance::numeric)::int AS "distanceM",
            (SELECT i.url FROM "ProductImage" i WHERE i."productId" = m.id ORDER BY i.position LIMIT 1) AS "imageUrl"
     FROM matches m
@@ -92,7 +92,7 @@ const searchProducts = ({ q, lat, lng, radius, category }) => {
 const searchShops = ({ q, lat, lng, radius, category }) => {
   const like = `%${escapeLike(q)}%`;
   return prisma.$queryRaw`
-    SELECT s.id, s.name, s.slug, s.latitude, s.longitude, s.status, s."logoUrl", s.area,
+    SELECT s.id, s.name, s.slug, s.latitude, s.longitude, s.status, s."logoUrl", s.area, s.state,
            s.building, s.line, s."shopNumber",
            ${closedColumn},
            ROUND(ST_Distance(s.location, ${buyerPoint(lat, lng)})::numeric)::int AS "distanceM"

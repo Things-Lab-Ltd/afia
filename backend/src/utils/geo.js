@@ -1,12 +1,12 @@
-const { ENUGU_BOUNDS, SEARCH_RADII, DEFAULT_RADIUS_KM } = require("../config/constants");
+const { NIGERIA_BOUNDS, SEARCH_RADII, DEFAULT_RADIUS_KM } = require("../config/constants");
 
-const isInEnugu = (lat, lng) =>
+const isInNigeria = (lat, lng) =>
   Number.isFinite(lat) &&
   Number.isFinite(lng) &&
-  lat >= ENUGU_BOUNDS.minLat &&
-  lat <= ENUGU_BOUNDS.maxLat &&
-  lng >= ENUGU_BOUNDS.minLng &&
-  lng <= ENUGU_BOUNDS.maxLng;
+  lat >= NIGERIA_BOUNDS.minLat &&
+  lat <= NIGERIA_BOUNDS.maxLat &&
+  lng >= NIGERIA_BOUNDS.minLng &&
+  lng <= NIGERIA_BOUNDS.maxLng;
 
 // bbox query param: "minLng,minLat,maxLng,maxLat" (MapLibre's getBounds().toArray().flat() order).
 const parseBbox = (value) => {
@@ -34,4 +34,4 @@ const distanceMeters = (lat1, lng1, lat2, lng2) => {
   return Math.round(2 * R * Math.asin(Math.sqrt(a)));
 };
 
-module.exports = { isInEnugu, parseBbox, radiusToMeters, distanceMeters };
+module.exports = { isInNigeria, parseBbox, radiusToMeters, distanceMeters };

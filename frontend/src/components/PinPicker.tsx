@@ -10,15 +10,18 @@ import { AFIA_MAP_STYLE } from "@/lib/mapStyle";
 interface Props {
   value: { lat: number; lng: number } | null;
   onChange: (value: { lat: number; lng: number }) => void;
+  // Where to look before there's a pin, e.g. the capital of the state the seller picked.
+  near?: [number, number] | null;
 }
 
 // Owner pin drop: the pin stays in the middle of the map and the owner moves the map under it.
 // Easier on a phone than dragging a small marker.
-export default function PinPicker({ value, onChange }: Props) {
+export default function PinPicker({ value, onChange, near }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const onChangeRef = useRef(onChange);
   const initial = useRef(value);
+  const lastNear = useRef(near);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
 
@@ -32,7 +35,7 @@ export default function PinPicker({ value, onChange }: Props) {
     const map = new maplibregl.Map({
       container: container.current,
       style: AFIA_MAP_STYLE,
-      center: start ? [start.lng, start.lat] : ENUGU_CENTER,
+      center: start ? [start.lng, start.lat] : (lastNear.current ?? ENUGU_CENTER),
       zoom: start ? 17 : 13,
       attributionControl: { compact: true },
     });
@@ -53,6 +56,14 @@ export default function PinPicker({ value, onChange }: Props) {
       mapRef.current = null;
     };
   }, []);
+
+  // A different state picked before any pin is placed: go there. Once there's a pin, changing the
+  // state (say, correcting a wrong guess near a border) leaves the pin where it is.
+  const hasPin = value != null;
+  useEffect(() => {
+    if (near && near !== lastNear.current && !hasPin) mapRef.current?.flyTo({ center: near, zoom: 13, duration: 900 });
+    lastNear.current = near;
+  }, [near, hasPin]);
 
   const useMyLocation = () => {
     if (!navigator.geolocation) return setGeoError("Your browser can't share location. Move the map instead.");

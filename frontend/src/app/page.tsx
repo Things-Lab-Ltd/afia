@@ -10,6 +10,7 @@ import LandingAuthLinks from "@/components/LandingAuthLinks";
 import SearchHero from "@/components/landing/SearchHero";
 import StallTag, { stallText } from "@/components/shopper/StallTag";
 import { money } from "@/lib/format";
+import { stateLabel } from "@/lib/states";
 import LandingCartLink from "@/components/landing/LandingCartLink";
 import { BRAND, TAGLINE } from "@/lib/brand";
 
@@ -38,7 +39,7 @@ type Found = {
   priceKobo: number | null;
   imageUrl: string | null;
   quantity: number;
-  shop: { name: string; type: string; status: string; area: string | null; building: string | null; line: string | null; shopNumber: string | null };
+  shop: { name: string; type: string; status: string; area: string | null; state?: string | null; building: string | null; line: string | null; shopNumber: string | null };
 };
 
 // A few real things in stock right now, from searches people make: proof of what a search finds.
@@ -96,10 +97,7 @@ export default async function Home() {
         <section className="relative isolate overflow-hidden px-4 pb-16 pt-16 sm:pb-20 sm:pt-24 lg:pt-28">
           <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(60%_55%_at_50%_0%,var(--color-brand-100),transparent)]" />
           <div className="mx-auto max-w-4xl text-center">
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3.5 py-1.5 text-sm font-medium text-stone-600 ring-1 ring-stone-900/5">
-              <span className="size-2 rounded-full bg-marigold-400" /> Shops in Enugu&apos;s markets, and stores online
-            </p>
-            <h1 className="mx-auto mt-6 max-w-3xl text-balance text-[clamp(2.5rem,7vw,4.75rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-ink">
+            <h1 className="mx-auto max-w-3xl text-balance text-[clamp(2.5rem,7vw,4.75rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-ink">
               Find your local stores <span className="text-brand-700">online</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-balance text-lg text-stone-600">See who has it in stock, the price, and where their stall is.</p>
@@ -190,7 +188,7 @@ export default async function Home() {
                 <h3 className="flex items-center gap-2 text-xl font-bold">
                   <Truck className="size-5 text-brand-600" /> Order online
                 </h3>
-                <p className="mt-2 text-stone-600">Stores that deliver across Enugu or keep it for you to pick up. Pay on delivery, or online where the shop takes it.</p>
+                <p className="mt-2 text-stone-600">Stores that deliver in your city or keep it for you to pick up. Pay on delivery, or online where the shop takes it.</p>
                 <Link href="#search" className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-brand-50 px-5 font-semibold text-brand-800 hover:bg-brand-100">
                   Search for something <ArrowRight className="size-4" />
                 </Link>
@@ -262,7 +260,7 @@ function InStock({ items }: { items: Found[] }) {
       <div className="mx-auto max-w-6xl px-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">In stock in Enugu now</h2>
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">In stock now</h2>
             <p className="mt-1 text-stone-600">Real shops, real prices. Tap one to see where to find it.</p>
           </div>
           <Link href="/search?q=ankara" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800">
@@ -289,7 +287,7 @@ function InStock({ items }: { items: Found[] }) {
                     {p.shop.name}
                     {p.shop.status === "VERIFIED" && <BadgeCheck className="size-4 shrink-0 text-brand-600" />}
                   </p>
-                  <div className="mt-2.5 h-6">{place ? <StallTag size="sm">{place}</StallTag> : <span className="text-xs font-medium text-stone-500">Online store · Delivers in Enugu</span>}</div>
+                  <div className="mt-2.5 h-6">{place ? <StallTag size="sm">{place}</StallTag> : <span className="text-xs font-medium text-stone-500">{p.shop.state ? `Online store · ${stateLabel(p.shop.state)}` : "Online store"}</span>}</div>
                 </div>
               </Link>
             </li>

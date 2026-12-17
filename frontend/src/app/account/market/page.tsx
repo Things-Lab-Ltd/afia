@@ -70,7 +70,7 @@ function AskMarket() {
       <Card className="space-y-4 p-4">
         <p className="flex gap-2 text-sm text-stone-600">
           <Megaphone className="size-5 shrink-0 text-brand-700" />
-          Tell shops what you&apos;re looking for. Shops {located ? "near you" : "in Enugu"} that sell it will answer with a price. Your phone number isn&apos;t shared.
+          Tell shops what you&apos;re looking for. Shops {located ? "near you" : "on Afia"} that sell it will answer with a price. Your phone number isn&apos;t shared.
         </p>
         <Field label="What are you looking for?" htmlFor="ask-text">
           <Textarea id="ask-text" rows={3} maxLength={300} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. HP laptop charger 65W, or size 42 black Clarks shoes" />

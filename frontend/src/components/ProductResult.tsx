@@ -1,3 +1,4 @@
+import { stateLabel } from "@/lib/states";
 import Link from "next/link";
 import { BadgeCheck, MapPin } from "lucide-react";
 import { formatDistance, formatPrice } from "@/lib/format";
@@ -18,9 +19,12 @@ export default function ProductResult({ product }: { product: SearchProduct }) {
           {product.shopStatus === "VERIFIED" && <BadgeCheck className="size-3.5 shrink-0 text-brand-600" />}
         </p>
         <p className="flex items-center gap-2 text-xs font-semibold text-stone-500">
-          <span className="flex items-center gap-0.5">
-            <MapPin className="size-3" /> {formatDistance(product.distanceM)}
-          </span>
+          {(product.distanceM != null || product.area) && (
+            <span className="flex min-w-0 items-center gap-0.5">
+              <MapPin className="size-3 shrink-0" />
+              <span className="truncate">{product.distanceM != null ? formatDistance(product.distanceM) : [product.area, stateLabel(product.state)].filter(Boolean).join(", ")}</span>
+            </span>
+          )}
           {product.quantity === 0 && <span className="text-marigold-700">Out of stock</span>}
         </p>
       </div>

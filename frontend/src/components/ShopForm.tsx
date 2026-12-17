@@ -8,7 +8,8 @@ import { localPhone } from "@/lib/format";
 import type { Hours, Shop, StoreType } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Card, Skeleton } from "@/components/ui/Display";
-import { Field, Input, Textarea } from "@/components/ui/Field";
+import { Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { guessState, STATE_NAMES, STATES } from "@/lib/states";
 import { cn } from "@/components/ui/cn";
 import CategorySelect from "./CategorySelect";
 import HoursEditor, { DEFAULT_HOURS } from "./HoursEditor";
@@ -33,6 +34,7 @@ export interface ShopPayload {
   landmark: string;
   area: string;
   hours: Hours | null;
+  state: string | null;
   // New shops only: the username, which is the store link. Changed later from Store settings.
   username?: string;
 }
@@ -92,6 +94,9 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
     landmark: initial?.landmark ?? "",
     area: initial?.area ?? "",
   });
+  // The shop's state: picked by the seller, or filled in from the pin until they pick one.
+  const [state, setState] = useState(initial?.state ?? "");
+  const [statePicked, setStatePicked] = useState(Boolean(initial?.state));
   const [pin, setPin] = useState(
     initial?.latitude != null && initial?.longitude != null ? { lat: initial.latitude, lng: initial.longitude } : null
   );
@@ -109,6 +114,13 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
   const [error, setError] = useState<string | null>(null);
 
   const physical = type === "PHYSICAL";
+  const onPin = useCallback(
+    (p: { lat: number; lng: number }) => {
+      setPin(p);
+      if (!statePicked) setState(guessState(p.lat, p.lng));
+    },
+    [statePicked]
+  );
   const sections: Section[] = physical ? ["type", "about", "location", "hours"] : ["type", "about"];
   const current = sections[Math.min(step, sections.length - 1)];
   const lastStep = step >= sections.length - 1;
@@ -130,6 +142,7 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
     if (section === "about" && !form.phone.trim()) return "Enter a phone number buyers can call.";
     if (section === "about") return usernameProblem();
     if (section === "location" && physical && !pin) return "Move the map so the pin sits on your shop.";
+    if (section === "location" && physical && !state) return "Pick the state your shop is in.";
     return null;
   };
 
@@ -153,6 +166,7 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
         type,
         categoryId: form.categoryId || null,
         whatsapp: form.whatsapp || null,
+        state: state || null,
         latitude: physical ? pin!.lat : null,
         longitude: physical ? pin!.lng : null,
         hours: physical ? hours : null,
@@ -214,6 +228,31 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
     </div>
   );
 
+  const stateSelect = (
+    <Field
+      label={physical ? "State" : "Which state are you based in?"}
+      htmlFor="state"
+      optional={!physical}
+      hint={physical && state && !statePicked ? "Filled in from your pin. Change it if it's wrong." : undefined}
+    >
+      <Select
+        id="state"
+        value={state}
+        onChange={(e) => {
+          setState(e.target.value);
+          setStatePicked(Boolean(e.target.value));
+        }}
+      >
+        <option value="">Choose a state</option>
+        {STATE_NAMES.map((n) => (
+          <option key={n} value={n}>
+            {n === "FCT" ? "FCT (Abuja)" : n}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+
   const about = (
     <div className="space-y-4">
       <Field label="Store name" htmlFor="name">
@@ -238,6 +277,7 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
       <Field label="Short description" htmlFor="description" optional>
         <Textarea {...field("description")} rows={3} maxLength={1000} placeholder="Lace, ankara and george wrappers. Wholesale and retail." />
       </Field>
+      {!physical && stateSelect}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Phone for calls" htmlFor="phone">
           <Input {...field("phone")} type="tel" inputMode="tel" required placeholder="0803 123 4567" />
@@ -251,7 +291,8 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
 
   const location = (
     <div className="space-y-4">
-      <PinPicker value={pin} onChange={setPin} />
+      {stateSelect}
+      <PinPicker value={pin} onChange={onPin} near={state ? STATES[state] : null} />
       <Field label="Market, building or plaza" htmlFor="building" optional>
         <Input {...field("building")} placeholder="Ogbete Main Market / Unity Plaza" />
       </Field>

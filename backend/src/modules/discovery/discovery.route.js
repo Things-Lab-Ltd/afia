@@ -10,9 +10,13 @@ const { searchCatalog } = require("./catalog.service");
 // Mounted at /api/discover. Public; buyers don't need an account.
 const router = express.Router();
 
-// Without the buyer's location, search all of Enugu from the city centre.
+// Without the buyer's location, search the whole country (measured from where Afia started, so
+// Enugu shops still come first while that's where most shops are).
 const withOrigin = (query) =>
   query.lat === undefined ? { ...query, ...ENUGU_CENTER, radius: SEARCH_RADII.all } : query;
+
+// Distances only mean something from where the buyer actually is.
+const withoutDistance = (located, rows) => (located ? rows : rows.map((r) => ({ ...r, distanceM: null })));
 
 router.get("/map", validateRequest(mapQuerySchema, "query"), async (req, res) => {
   const { bbox, category } = req.validatedQuery;
@@ -20,7 +24,8 @@ router.get("/map", validateRequest(mapQuerySchema, "query"), async (req, res) =>
 });
 
 router.get("/nearby", validateRequest(nearbyQuerySchema, "query"), async (req, res) => {
-  res.json({ shops: await service.nearbyShops(withOrigin(req.validatedQuery)) });
+  const located = req.validatedQuery.lat !== undefined;
+  res.json({ shops: withoutDistance(located, await service.nearbyShops(withOrigin(req.validatedQuery))) });
 });
 
 router.get("/search", validateRequest(searchQuerySchema, "query"), async (req, res) => {
@@ -30,7 +35,8 @@ router.get("/search", validateRequest(searchQuerySchema, "query"), async (req, r
   recordMapSearch(query.q, found, req.get("user-agent"));
   // By area only when the buyer shared where they are (not the city-centre default).
   if (req.validatedQuery.lat !== undefined) recordAreaSearch(query.q, query.lat, query.lng, found, req.get("user-agent"));
-  res.json({ products, shops });
+  const located = req.validatedQuery.lat !== undefined;
+  res.json({ products: withoutDistance(located, products), shops: withoutDistance(located, shops) });
 });
 
 // The search results page: products from walk-in shops and online stores, with filters.

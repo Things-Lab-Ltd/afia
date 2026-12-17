@@ -301,6 +301,8 @@ model Shop {
   shopNumber          String?
   landmark            String?
   area                String?
+  // One of Nigeria's 36 states or "FCT". Guessed from the pin, confirmed by the seller.
+  state               String?
   shopFrontUrl        String?
   hours               Json?
   // "Closed today" switch: the shop shows as closed until this moment, whatever its hours say.

@@ -115,7 +115,7 @@ function Login() {
           <Logo tone="light" />
         </Link>
         <div className="relative mt-auto max-w-md">
-          <h2 className="text-4xl font-bold leading-tight">{asSeller ? "Run your shop from your phone. Get found by buyers next door." : "Find it in Enugu. Keep it in your cart."}</h2>
+          <h2 className="text-4xl font-bold leading-tight">{asSeller ? "Run your shop from your phone. Get found by buyers next door." : "Find it nearby. Keep it in your cart."}</h2>
           <ul className="mt-8 space-y-4 text-brand-100">
             {(asSeller
               ? [
@@ -140,7 +140,7 @@ function Login() {
         </div>
         <div className="relative mt-12 flex items-center gap-3 rounded-3xl bg-white/10 p-4 backdrop-blur">
           <BadgeCheck className="size-6 text-marigold-400" />
-          <p className="text-sm text-brand-100">{asSeller ? "Free for shops in Enugu. No card needed." : "Selling too? The same account runs your shop."}</p>
+          <p className="text-sm text-brand-100">{asSeller ? "Free for shops across Nigeria. No card needed." : "Selling too? The same account runs your shop."}</p>
         </div>
       </section>
 

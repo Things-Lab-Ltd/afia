@@ -71,7 +71,7 @@ export default function PublicDocumentView() {
               <AccountLink />
             </p>
             <p className="no-print mt-3 text-center text-sm text-stone-500">
-              Sell in Enugu? <Link href="/" className="font-semibold text-brand-700">Get free invoices and receipts on Afia</Link>
+              Selling too? <Link href="/" className="font-semibold text-brand-700">Get free invoices and receipts on Afia</Link>
             </p>
           </>
         )}

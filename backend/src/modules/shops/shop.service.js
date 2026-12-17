@@ -14,6 +14,7 @@ const { getShopAccess, getOwnedShop } = require("../access/access.service");
 const { permissionsFor, DEVICE_DENIED } = require("../access/permissions");
 const { logActivity } = require("../activity/activity.service");
 const { publicProductSelect, serializePublicProduct } = require("../products/product.serialize");
+const { guessState } = require("../../utils/states");
 
 const publicIdFromUrl = (url) => {
   if (!url) return null;
@@ -54,7 +55,12 @@ const getShopForUser = async (shopId, userId) => {
   return withRole(full, role);
 };
 
-const createShop = async (user, { username, ...data }) => {
+// The seller's state, or a guess from the pin when they didn't pick one.
+const withState = (data, latitude, longitude) =>
+  data.state || latitude == null || longitude == null ? data : { ...data, state: guessState(latitude, longitude) };
+
+const createShop = async (user, { username, ...input }) => {
+  const data = withState(input, input.latitude, input.longitude);
   // The username the owner picked (it's the store link), or a free one from the shop name.
   const shop = await prisma.$transaction(async (tx) => {
     const subdomain = await claimForNewShop(tx, username, data.name);
@@ -81,7 +87,8 @@ const createShop = async (user, { username, ...data }) => {
 const changedFields = (before, data) =>
   Object.keys(data).filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(data[k] ?? null));
 
-const updateShop = async (shopId, user, data) => {
+const updateShop = async (shopId, user, input) => {
+  let data = input;
   const { shop } = await getShopAccess(shopId, user.id, "shop.edit");
   if (shop.status === "SUSPENDED") throw new AppError(403, "This shop is suspended");
 
@@ -100,6 +107,8 @@ const updateShop = async (shopId, user, data) => {
   // Editing after a rejection puts the shop back in the verification queue.
   const requeue = shop.rejectionReason ? { rejectionReason: null } : {};
 
+  // A pin moved with no state given (and none stored yet): guess it from the new pin.
+  if (data.state === undefined && !shop.state && latitude != null) data = withState(data, latitude, longitude);
   const fields = changedFields(shop, data);
   return prisma.$transaction(async (tx) => {
     const updated = await tx.shop.update({ where: { id: shopId }, data: { ...data, ...reverify, ...requeue } });
@@ -234,6 +243,7 @@ const publicShopSelect = {
   shopNumber: true,
   landmark: true,
   area: true,
+  state: true,
   hours: true,
   closedUntil: true,
   closedNote: true,

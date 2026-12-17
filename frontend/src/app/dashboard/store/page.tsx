@@ -1,5 +1,6 @@
 "use client";
 
+import { stateLabel } from "@/lib/states";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -252,7 +253,7 @@ export default function StorePage() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{s.name}</span>
                   <span className="block truncate text-sm text-stone-500">
-                    {[s.myRole && s.myRole !== "OWNER" ? t(`role.${s.myRole}`) : null, s.type === "ONLINE" ? t("store.online") : s.area || s.landmark || "Enugu"]
+                    {[s.myRole && s.myRole !== "OWNER" ? t(`role.${s.myRole}`) : null, s.type === "ONLINE" ? t("store.online") : s.area || s.landmark || stateLabel(s.state)]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>

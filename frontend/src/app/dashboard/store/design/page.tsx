@@ -256,7 +256,7 @@ function SectionFields({
     case "announcement":
       return (
         <Field label="Announcement" className="mt-3" hint={`${draft.announcement.text.length}/140`}>
-          <Input value={draft.announcement.text} maxLength={140} placeholder="Free delivery in Enugu this week" onChange={(e) => set("announcement", { text: e.target.value })} />
+          <Input value={draft.announcement.text} maxLength={140} placeholder="Free delivery this week" onChange={(e) => set("announcement", { text: e.target.value })} />
         </Field>
       );
     case "about":
@@ -268,7 +268,7 @@ function SectionFields({
     case "delivery":
       return (
         <Field label="Delivery info" className="mt-3">
-          <Textarea rows={3} value={draft.delivery.text} maxLength={800} placeholder="We deliver anywhere in Enugu same day. Outside Enugu by park, 2–3 days." onChange={(e) => set("delivery", { text: e.target.value })} />
+          <Textarea rows={3} value={draft.delivery.text} maxLength={800} placeholder="We deliver anywhere in town the same day. Other states by park, 2–3 days." onChange={(e) => set("delivery", { text: e.target.value })} />
         </Field>
       );
     case "socials":

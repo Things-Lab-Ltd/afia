@@ -498,7 +498,7 @@ function FilterPanel({
             <Select value={radius} onChange={(e) => setRadius(e.target.value)} aria-label="Distance" className="h-11 py-0 text-sm">
               {RADIUS_OPTIONS.map((r) => (
                 <option key={r.value} value={r.value}>
-                  {r.value === "all" ? "Anywhere in Enugu" : `Within ${r.label}`}
+                  {r.value === "all" ? "Anywhere" : `Within ${r.label}`}
                 </option>
               ))}
             </Select>

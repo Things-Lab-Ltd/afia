@@ -73,6 +73,7 @@ export interface Shop {
   shopNumber: string | null;
   landmark: string | null;
   area: string | null;
+  state?: string | null;
   hours: Hours | null;
   closedUntil: string | null;
   closedNote: string | null;
@@ -277,9 +278,10 @@ export interface MapShop {
   status: ShopStatus;
   logoUrl: string | null;
   area: string | null;
+  state?: string | null;
   categorySlug: string | null;
   closedUntil?: string | null;
-  distanceM?: number;
+  distanceM?: number | null;
   landmark?: string | null;
   categoryName?: string | null;
   // Market address; only the list queries send these, not the map's pins.
@@ -301,7 +303,8 @@ export interface SearchProduct {
   latitude: number;
   longitude: number;
   area: string | null;
-  distanceM: number;
+  state?: string | null;
+  distanceM: number | null;
   imageUrl: string | null;
 }
 
@@ -993,6 +996,7 @@ export interface CatalogShop {
   type: StoreType;
   status: ShopStatus;
   area: string | null;
+  state?: string | null;
   // Where to find a walk-in shop: market or plaza, line, shop number.
   building: string | null;
   line: string | null;

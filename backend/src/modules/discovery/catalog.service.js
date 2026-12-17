@@ -51,7 +51,7 @@ const productPage = async (filters, { match, textScore, orderBy, limit, offset }
     WITH base AS (
       SELECT p.id, p.name, p."priceMode", p.quantity, p.negotiable, p."categoryId", p."createdAt",
              s.id AS "shopId", s.name AS "shopName", s.slug AS "shopSlug", s.subdomain AS "shopSubdomain",
-             s.type AS "shopType", s.status AS "shopStatus", s.area AS "shopArea", s."logoUrl" AS "shopLogoUrl",
+             s.type AS "shopType", s.status AS "shopStatus", s.area AS "shopArea", s.state AS "shopState", s."logoUrl" AS "shopLogoUrl",
              s.building AS "shopBuilding", s.line AS "shopLine", s."shopNumber" AS "shopNumber",
              s."acceptsOrders",
              CASE WHEN s."closedUntil" > ${NOW} THEN s."closedUntil" END AS "closedUntil",
@@ -118,6 +118,7 @@ const productPage = async (filters, { match, textScore, orderBy, limit, offset }
         type: r.shopType,
         status: r.shopStatus,
         area: r.shopArea,
+        state: r.shopState,
         // Where to find it in person: market or plaza, line, shop number (walk-in shops).
         building: r.shopBuilding,
         line: r.shopLine,
@@ -144,7 +145,7 @@ const searchShops = ({ q, category, ...filters }) => {
   const { here } = filters;
   const like = q ? `%${escapeLike(q)}%` : null;
   return prisma.$queryRaw`
-    SELECT s.id, s.name, s.slug, s.subdomain, s.type, s.status, s."logoUrl", s.area, s.building, s.line, s."shopNumber",
+    SELECT s.id, s.name, s.slug, s.subdomain, s.type, s.status, s."logoUrl", s.area, s.state, s.building, s.line, s."shopNumber",
            CASE WHEN s."closedUntil" > ${NOW} THEN s."closedUntil" END AS "closedUntil",
            c.name AS "categoryName",
            ${here ? Prisma.sql`CASE WHEN s.type = 'PHYSICAL' THEN ROUND(ST_Distance(s.location, ${here})::numeric)::int END` : Prisma.sql`NULL::int`} AS "distanceM",

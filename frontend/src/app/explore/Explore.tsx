@@ -208,7 +208,7 @@ export default function Explore() {
     ? `${results.products.length + results.shops.length} results for “${submitted?.term}”`
     : buyer
       ? "Shops near you"
-      : "Shops in Enugu";
+      : "Shops on Afia";
 
   const list = (
     <div className="px-2 pb-6">
@@ -223,7 +223,7 @@ export default function Explore() {
             <p className="mt-1 text-sm text-stone-500">{buyer && radius !== "all" ? "Try a wider distance or different words." : "Try different words or another category."}</p>
             {buyer && radius !== "all" && (
               <button type="button" onClick={() => setRadius("all")} className="mt-4 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white">
-                Search all of Enugu
+                Search everywhere
               </button>
             )}
             <Link
@@ -322,7 +322,7 @@ export default function Explore() {
           >
             {RADIUS_OPTIONS.map((r) => (
               <option key={r.value} value={r.value}>
-                {r.value === "all" ? "All Enugu" : `Within ${r.label}`}
+                {r.value === "all" ? "Anywhere" : `Within ${r.label}`}
               </option>
             ))}
           </select>

@@ -1,5 +1,6 @@
 // Server-side reads for link previews (title, description, image). Cached for a few minutes: a
 // shared link is opened by many people and by WhatsApp's own preview fetcher.
+import { stateLabel } from "@/lib/states";
 import { cacheLife } from "next/cache";
 import type { Metadata } from "next";
 import { storeUrl } from "./config";
@@ -41,7 +42,8 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trim
 export const shopDescription = (shop: PublicShop) => {
   const text = shop.design?.about.text || shop.description;
   if (text) return clip(text.replace(/\s+/g, " "), 180);
-  const where = shop.type === "PHYSICAL" && shop.area ? ` in ${shop.area}, Enugu` : "";
+  const place = [shop.type === "PHYSICAL" ? shop.area : null, stateLabel(shop.state)].filter(Boolean).join(", ");
+  const where = place ? ` in ${place}` : "";
   const what = shop.category?.name ?? "Shop";
   return `${what}${where}. ${shop.productCount} product${shop.productCount === 1 ? "" : "s"}. Order on WhatsApp or call.`;
 };

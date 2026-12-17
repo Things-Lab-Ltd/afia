@@ -44,5 +44,5 @@ export const RADIUS_OPTIONS = [
   { value: "3", label: "3 km" },
   { value: "5", label: "5 km" },
   { value: "10", label: "10 km" },
-  { value: "all", label: "All Enugu" },
+  { value: "all", label: "Anywhere" },
 ] as const;

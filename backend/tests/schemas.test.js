@@ -7,9 +7,11 @@ const { resolvePrice } = require("../src/modules/products/product.service");
 
 const validShop = { name: "Ada Fabrics", phone: "08031234567", latitude: 6.4413, longitude: 7.4988 };
 
-test("a shop needs a pin inside Enugu", () => {
+test("a shop needs a pin anywhere in Nigeria, and a real state", () => {
   assert.equal(createShopSchema.safeParse(validShop).success, true);
-  assert.equal(createShopSchema.safeParse({ ...validShop, latitude: 6.5244, longitude: 3.3792 }).success, false);
+  assert.equal(createShopSchema.safeParse({ ...validShop, latitude: 6.5244, longitude: 3.3792, state: "Lagos" }).success, true);
+  assert.equal(createShopSchema.safeParse({ ...validShop, latitude: 5.6037, longitude: -0.187 }).success, false); // Accra
+  assert.equal(createShopSchema.safeParse({ ...validShop, state: "Lagos State" }).success, false);
   assert.equal(createShopSchema.safeParse({ ...validShop, latitude: undefined }).success, false);
 });
 

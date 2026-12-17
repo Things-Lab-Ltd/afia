@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Afia",
     short_name: "Afia",
-    description: "Find shops and products near you in Enugu.",
+    description: "Find shops and products near you, in markets and online.",
     start_url: "/explore",
     display: "standalone",
     background_color: "#fafaf9",

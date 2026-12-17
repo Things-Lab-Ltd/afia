@@ -1,5 +1,6 @@
 // The picture shown when a store or product link is shared (1200×630). Inline styles only: this is
 // drawn by next/og, not the browser.
+import { stateLabel } from "@/lib/states";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
@@ -84,7 +85,7 @@ export async function shopCard(shop: PublicShop | null) {
   const candidates = [...shop.featured, ...shop.products].filter((p) => p.images[0] && !seen.has(p.id) && seen.add(p.id)).slice(0, 3);
   const [logo, ...fetched] = await Promise.all([imageData(shop.logoUrl), ...candidates.map((p) => imageData(p.images[0].url))]);
   const photos = candidates.map((p, i) => ({ id: p.id, src: fetched[i] })).filter((p): p is { id: string; src: string } => Boolean(p.src));
-  const line = [shop.category?.name, shop.type === "PHYSICAL" && shop.area ? `${shop.area}, Enugu` : shop.type === "ONLINE" ? "Online store" : null].filter(Boolean).join(" · ");
+  const line = [shop.category?.name, shop.type === "PHYSICAL" ? [shop.area, stateLabel(shop.state)].filter(Boolean).join(", ") || null : shop.type === "ONLINE" ? ["Online store", stateLabel(shop.state)].filter(Boolean).join(", ") : null].filter(Boolean).join(" · ");
   return new ImageResponse(
     (
       <div style={{ fontFamily: "Noto Sans", width: "100%", height: "100%", display: "flex", background: accent.color, color: accent.ink, padding: 64 }}>
