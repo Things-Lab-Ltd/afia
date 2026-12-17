@@ -195,6 +195,31 @@ body {
 .afia-pin.is-selected { transform: scale(1.25); }
 .afia-pin.is-selected .afia-pin-head { background: var(--color-brand-700); }
 .afia-pin.is-selected .afia-pin-label { display: block; transform: scale(0.8); }
+/* Close up, every shop's name shows under its pin. */
+.afia-show-names .afia-pin-label {
+  display: block;
+  margin-top: 3px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+/* Search results: the price always shows, as a chip, with the shop's name close up. */
+.afia-pin.has-hint .afia-pin-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 3px;
+  padding: 3px 9px;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.16);
+  line-height: 1.2;
+}
+.afia-pin-label > b { font-size: 12.5px; font-weight: 700; color: var(--color-brand-800); font-variant-numeric: tabular-nums; }
+.afia-pin.has-hint .afia-pin-label > span { display: none; font-size: 10.5px; font-weight: 500; color: var(--color-stone-500); max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.afia-show-names .afia-pin.has-hint .afia-pin-label > span,
+.afia-pin.has-hint.is-selected .afia-pin-label > span { display: block; }
+.afia-pin.has-hint.is-selected .afia-pin-label { transform: scale(0.85); }
 
 .afia-cluster {
   display: flex;

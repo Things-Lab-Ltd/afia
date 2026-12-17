@@ -10,9 +10,11 @@ import type { MapShop } from "@/lib/types";
 import { avatarColor } from "@/components/ui/Display";
 
 type Bbox = [number, number, number, number];
+// A shop on the map; `hint` is a short line shown on its pin (a search result's price).
+export type PinShop = MapShop & { hint?: string };
 
 interface Props {
-  shops: MapShop[];
+  shops: PinShop[];
   selectedSlug?: string | null;
   onBoundsChange: (bbox: Bbox) => void;
   onSelectShop: (slug: string) => void;
@@ -21,16 +23,18 @@ interface Props {
   // Bump to re-centre on the buyer's location.
   locateSignal?: number;
   focus?: { lat: number; lng: number; zoom?: number } | null;
+  // Fit the view around these places (e.g. where most search results are). A new object refits.
+  frame?: { points: { lat: number; lng: number }[] } | null;
   // Space covered by overlays (search bar, side panel, card) so flyTo centres in the visible area.
   padding?: { top: number; bottom: number; left: number; right: number };
 }
 
-const toGeoJson = (shops: MapShop[]): GeoJSON.FeatureCollection<GeoJSON.Point> => ({
+const toGeoJson = (shops: PinShop[]): GeoJSON.FeatureCollection<GeoJSON.Point> => ({
   type: "FeatureCollection",
   features: shops.map((s) => ({
     type: "Feature",
     geometry: { type: "Point", coordinates: [s.longitude, s.latitude] },
-    properties: { slug: s.slug, name: s.name, verified: s.status === "VERIFIED", logo: s.logoUrl ?? "" },
+    properties: { slug: s.slug, name: s.name, verified: s.status === "VERIFIED", logo: s.logoUrl ?? "", hint: s.hint ?? "" },
   })),
 });
 
@@ -38,10 +42,10 @@ const bboxOf = (map: maplibregl.Map) => map.getBounds().toArray().flat() as Bbox
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function shopPin(props: { slug: string; name: string; verified: boolean; logo: string }) {
+function shopPin(props: { slug: string; name: string; verified: boolean; logo: string; hint: string }) {
   const el = document.createElement("button");
   el.type = "button";
-  el.className = "afia-pin";
+  el.className = props.hint ? "afia-pin has-hint" : "afia-pin";
   el.setAttribute("aria-label", props.name);
   el.dataset.slug = props.slug;
   const face = props.logo
@@ -49,7 +53,7 @@ function shopPin(props: { slug: string; name: string; verified: boolean; logo: s
     : `<span class="${avatarColor(props.name)}">${escapeHtml(props.name.trim().charAt(0).toUpperCase())}</span>`;
   el.innerHTML = `
     <span class="afia-pin-head">${face}${props.verified ? '<i class="afia-pin-check" aria-hidden="true"></i>' : ""}</span>
-    <span class="afia-pin-label">${escapeHtml(props.name)}</span>`;
+    <span class="afia-pin-label">${props.hint ? `<b>${escapeHtml(props.hint)}</b>` : ""}<span>${escapeHtml(props.name)}</span></span>`;
   return el;
 }
 
@@ -66,7 +70,7 @@ function clusterPin(count: number) {
 
 // Buyer map: Afia's own style, HTML shop pins (logo or initial) that cluster when zoomed out,
 // a pulsing "you are here" dot, and bounds reporting so the page can load pins for the visible area.
-export default function ShopMap({ shops, selectedSlug, onBoundsChange, onSelectShop, onMapClick, onLocate, locateSignal, focus, padding }: Props) {
+export default function ShopMap({ shops, selectedSlug, onBoundsChange, onSelectShop, onMapClick, onLocate, locateSignal, focus, frame, padding }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const ready = useRef(false);
@@ -88,7 +92,7 @@ export default function ShopMap({ shops, selectedSlug, onBoundsChange, onSelectS
       container: container.current,
       style: AFIA_MAP_STYLE,
       center: ENUGU_CENTER,
-      zoom: 13.5,
+      zoom: 14,
       maxPitch: 60,
       attributionControl: { compact: true },
     });
@@ -119,7 +123,7 @@ export default function ShopMap({ shops, selectedSlug, onBoundsChange, onSelectS
             });
             marker = new maplibregl.Marker({ element: el }).setLngLat(coords);
           } else {
-            const el = shopPin({ slug: p.slug, name: p.name, verified: Boolean(p.verified), logo: p.logo });
+            const el = shopPin({ slug: p.slug, name: p.name, verified: Boolean(p.verified), logo: p.logo, hint: p.hint ?? "" });
             el.addEventListener("click", (e) => {
               e.stopPropagation();
               callbacks.current.onSelectShop(p.slug);
@@ -164,6 +168,10 @@ export default function ShopMap({ shops, selectedSlug, onBoundsChange, onSelectS
       locate();
     });
     map.on("render", syncMarkers);
+    // Shop names show under the pins once you're close enough to read them without clutter.
+    const labels = () => container.current?.classList.toggle("afia-show-names", map.getZoom() >= 15);
+    map.on("zoomend", labels);
+    labels();
     map.on("moveend", () => ready.current && callbacks.current.onBoundsChange(bboxOf(map)));
     map.on("click", () => callbacks.current.onMapClick?.());
 
@@ -197,6 +205,26 @@ export default function ShopMap({ shops, selectedSlug, onBoundsChange, onSelectS
   useEffect(() => {
     if (focus) mapRef.current?.flyTo({ center: [focus.lng, focus.lat], zoom: focus.zoom ?? Math.max(mapRef.current.getZoom(), 15.5), padding: paddingRef.current, duration: 900 });
   }, [focus]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!frame || !map || frame.points.length === 0) return;
+    const go = () => {
+      const lngs = frame.points.map((p) => p.lng);
+      const lats = frame.points.map((p) => p.lat);
+      const pad = paddingRef.current ?? { top: 0, bottom: 0, left: 0, right: 0 };
+      // Room for the pins themselves (they stand above their point) on top of the overlays.
+      map.fitBounds(
+        [
+          [Math.min(...lngs), Math.min(...lats)],
+          [Math.max(...lngs), Math.max(...lats)],
+        ],
+        { padding: { top: pad.top + 70, bottom: pad.bottom + 40, left: pad.left + 50, right: pad.right + 50 }, maxZoom: frame.points.length === 1 ? 15.3 : 16, duration: 1100 }
+      );
+    };
+    if (map.loaded()) go();
+    else map.once("load", go);
+  }, [frame]);
 
   return <div ref={container} className="h-full w-full" />;
 }

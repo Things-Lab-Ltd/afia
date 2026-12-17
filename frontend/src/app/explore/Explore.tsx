@@ -4,11 +4,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, LocateFixed, Loader2, MapPin, Search, SearchX, Store, UserRound, X } from "lucide-react";
+import { ArrowLeft, Expand, LocateFixed, Loader2, MapPin, Search, SearchX, Store, UserRound, X } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { CategoryIcon, SHORT_NAMES } from "@/lib/categoryIcons";
 import { RADIUS_OPTIONS } from "@/lib/config";
+import { densestGroup } from "@/lib/densest";
+import { formatPrice } from "@/lib/format";
+import type { PinShop } from "@/components/ShopMap";
 import type { Category, MapShop, SearchProduct } from "@/lib/types";
 import PlaceDetails from "@/components/PlaceDetails";
 import ProductResult from "@/components/ProductResult";
@@ -45,6 +48,9 @@ export default function Explore() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<MapShop | null>(null);
   const [focus, setFocus] = useState<{ lat: number; lng: number } | null>(null);
+  const [frame, setFrame] = useState<{ points: { lat: number; lng: number }[] } | null>(null);
+  // After a search: how many of the shops the map zoomed in on, and where.
+  const [framed, setFramed] = useState<{ count: number; total: number; area: string | null } | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [locateSignal, setLocateSignal] = useState(0);
   const [isDesktop, setIsDesktop] = useState(false);
@@ -109,7 +115,8 @@ export default function Explore() {
         if (cancelled) return;
         setResults(data);
         setError(null);
-        setSheetOpen(true);
+        // Phones keep the map in view so the shopper sees where the shops are; the list is a tap away.
+        setSheetOpen(false);
       })
       .catch((err) => !cancelled && setError(errorMessage(err)))
       .finally(() => !cancelled && setSearching(false));
@@ -127,6 +134,7 @@ export default function Explore() {
   };
 
   const clearSearch = () => {
+    setFramed(null);
     setQuery("");
     setSubmitted(null);
     setResults(null);
@@ -136,19 +144,48 @@ export default function Explore() {
   const onLocate = useCallback((lat: number, lng: number) => setBuyer({ lat, lng }), []);
 
   // While searching, the map shows only shops with matches (one pin per shop).
-  const shownOnMap = useMemo(() => {
+  // Product matches put their price on the shop's pin (the first match, with "+2" for more).
+  const shownOnMap = useMemo<PinShop[]>(() => {
     if (!results) return mapShops;
-    const byId = new Map<string, MapShop>(results.shops.map((s) => [s.id, s]));
+    const byId = new Map<string, PinShop>(results.shops.map((s) => [s.id, s]));
+    const counts = new Map<string, number>();
     for (const p of results.products) {
-      if (!byId.has(p.shopId)) {
+      counts.set(p.shopId, (counts.get(p.shopId) ?? 0) + 1);
+      const known = byId.get(p.shopId);
+      if (!known) {
         byId.set(p.shopId, {
           id: p.shopId, name: p.shopName, slug: p.shopSlug, latitude: p.latitude, longitude: p.longitude,
           status: p.shopStatus, logoUrl: null, area: p.area, categorySlug: null, distanceM: p.distanceM,
+          hint: formatPrice(p.priceKobo, p.priceMode),
         });
-      }
+      } else if (!known.hint) byId.set(p.shopId, { ...known, hint: formatPrice(p.priceKobo, p.priceMode) });
+    }
+    for (const [id, n] of counts) {
+      const shop = byId.get(id);
+      if (shop?.hint && n > 1) byId.set(id, { ...shop, hint: `${shop.hint} +${n - 1}` });
     }
     return [...byId.values()];
   }, [results, mapShops]);
+
+  // New results: zoom to where most of the shops that have it are, not wherever the map was.
+  const [framedFor, setFramedFor] = useState<Results | null>(null);
+  if (results !== framedFor) {
+    setFramedFor(results);
+    if (results && shownOnMap.length > 0) {
+      const places = shownOnMap.map((s) => ({ lat: s.latitude, lng: s.longitude, area: s.area }));
+      const group = densestGroup(places, 1500, buyer);
+      const areas = new Map<string, number>();
+      for (const g of group) if (g.area) areas.set(g.area, (areas.get(g.area) ?? 0) + 1);
+      const area = [...areas].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      setFrame({ points: group });
+      setFramed({ count: group.length, total: places.length, area });
+    } else setFramed(null);
+  }
+
+  const showAll = () => {
+    setFrame({ points: shownOnMap.map((s) => ({ lat: s.latitude, lng: s.longitude })) });
+    setFramed((f) => f && { ...f, count: f.total });
+  };
 
   const select = useCallback((shop: MapShop) => {
     setSelected(shop);
@@ -165,7 +202,7 @@ export default function Explore() {
     [shownOnMap, nearby, select]
   );
 
-  const padding = isDesktop ? { top: 40, bottom: 40, left: PANEL + 40, right: 40 } : { top: 140, bottom: selected ? 360 : 180, left: 30, right: 30 };
+  const padding = isDesktop ? { top: 40, bottom: 40, left: PANEL + 40, right: 40 } : { top: 140, bottom: selected ? 360 : 160, left: 24, right: 24 };
 
   const title = results
     ? `${results.products.length + results.shops.length} results for “${submitted?.term}”`
@@ -331,6 +368,7 @@ export default function Explore() {
           onLocate={onLocate}
           locateSignal={locateSignal}
           focus={focus}
+          frame={frame}
           padding={padding}
         />
       </div>
@@ -355,6 +393,26 @@ export default function Explore() {
           )}
         </div>
       </aside>
+
+      {/* After a search: where the map zoomed to, and a way to see every shop that has it. */}
+      {framed && !selected && (
+        <div className="pointer-events-none absolute inset-x-0 top-[124px] z-10 flex justify-center px-3 lg:left-[412px] lg:top-5">
+          <div className="pointer-events-auto flex max-w-full animate-fade-in items-center gap-1 rounded-full bg-ink py-1.5 pl-4 pr-1.5 text-sm text-white shadow-lift">
+            <span className="min-w-0 truncate">
+              {framed.count === framed.total
+                ? `${framed.total} ${framed.total === 1 ? "shop has" : "shops have"} it`
+                : `${framed.count} of ${framed.total} shops are ${framed.area ? `around ${framed.area}` : "here"}`}
+            </span>
+            {framed.count < framed.total ? (
+              <button type="button" onClick={showAll} className="ml-1 flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-semibold hover:bg-white/25">
+                <Expand className="size-3.5" /> See all
+              </button>
+            ) : (
+              <span className="w-2.5" />
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Phone: floating search + chips */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 space-y-2.5 bg-gradient-to-b from-white/70 to-transparent p-3 pb-6 lg:hidden">
