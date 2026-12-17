@@ -193,10 +193,8 @@ export default function SellerHome() {
                   <li key={x.href}>
                     <Link href={x.href} className="flex items-center gap-3 border-b border-dashed border-stone-200 py-3.5 font-semibold last:border-0 hover:text-brand-800">
                       <span className="size-2 shrink-0 rounded-full bg-marigold-400" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate">
-                        {x.label}
-                        {x.amount && <span className="ml-2 font-bold text-marigold-700 tabular">{x.amount}</span>}
-                      </span>
+                      <span className="min-w-0 flex-1 truncate">{x.label}</span>
+                      {x.amount && <span className="shrink-0 font-bold text-marigold-700 tabular">{x.amount}</span>}
                       <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-stone-100 px-2 text-xs font-bold tabular">{x.n}</span>
                       <ChevronRight className="size-4 shrink-0 text-stone-400" />
                     </Link>
@@ -318,7 +316,7 @@ function WeekChart({ days, t }: { days: { day: string; salesKobo: number }[]; t:
           </p>
         )}
       </div>
-      <ul className="mt-4 flex h-32 items-end gap-2 sm:h-48 sm:gap-3">
+      <ul className="mt-4 flex h-32 items-end gap-1 sm:h-48 sm:gap-3">
         {days.map((d, i) => {
           const today = i === days.length - 1;
           const pct = d.salesKobo === 0 ? 0 : Math.max(6, (d.salesKobo / max) * 100);
@@ -331,9 +329,9 @@ function WeekChart({ days, t }: { days: { day: string; salesKobo: number }[]; t:
           );
         })}
       </ul>
-      <div className="mt-2 flex gap-2 sm:gap-3">
+      <div className="mt-2 flex gap-1 sm:gap-3">
         {days.map((d, i) => (
-          <span key={d.day} className={cn("min-w-0 flex-1 text-center text-xs", i === days.length - 1 ? "font-bold text-ink" : "text-stone-400")}>
+          <span key={d.day} className={cn("min-w-0 flex-1 text-center text-[11px] sm:text-xs", i === days.length - 1 ? "font-bold text-ink" : "text-stone-400")}>
             {name(d, i)}
           </span>
         ))}

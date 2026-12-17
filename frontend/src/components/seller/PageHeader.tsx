@@ -17,15 +17,15 @@ export default function PageHeader({ title, subtitle, action, back }: { title: s
         <button
           type="button"
           onClick={() => (back ? router.push(back) : router.back())}
-          className="-ml-2 mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full text-stone-700 hover:bg-stone-100"
+          className="-ml-2 mt-0 flex size-10 shrink-0 items-center justify-center rounded-full text-stone-700 hover:bg-stone-100"
           aria-label="Back"
         >
           <ArrowLeft className="size-5" />
         </button>
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-2xl font-bold leading-tight sm:text-[28px]">{title}</h1>
-        {subtitle && <p className="text-sm text-stone-500">{subtitle}</p>}
+        <h1 className="break-words font-display text-[clamp(1.9rem,6vw,2.6rem)] font-bold leading-[0.95] tracking-tight text-brand-950 [font-stretch:80%]">{title}</h1>
+        {subtitle && <p className="mt-1.5 text-sm text-stone-500">{subtitle}</p>}
       </div>
       {action}
     </div>

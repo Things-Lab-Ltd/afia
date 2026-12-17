@@ -17,7 +17,8 @@ import { useToast } from "@/components/ui/Toast";
 import { useT } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/en";
 import { Button } from "@/components/ui/Button";
-import { Card, ProductThumb } from "@/components/ui/Display";
+import { ProductThumb } from "@/components/ui/Display";
+import FitAmount from "@/components/ui/FitAmount";
 import { Field, Input, MoneyInput, Segmented, Stepper, Textarea } from "@/components/ui/Field";
 import { Sheet } from "@/components/ui/Sheet";
 import { cn } from "@/components/ui/cn";
@@ -252,234 +253,301 @@ export default function NewSale() {
     }
   };
 
+  const amountOk = (k: number | null | undefined): k is number => k != null && !Number.isNaN(k);
+  const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
+  const submitLabel = mode === "paid" ? "Record sale" : mode === "credit" ? "Record credit sale" : "Create invoice";
+  const addButtons = (
+    <>
+      <Button type="button" variant="soft" icon={<Plus className="size-4.5" />} onClick={() => setPickerOpen(true)} className="lg:hidden">
+        Products
+      </Button>
+      <Button type="button" variant="secondary" icon={<ScanBarcode className="size-4.5" />} onClick={() => setScanOpen(true)}>
+        Scan
+      </Button>
+      <Button type="button" variant="secondary" icon={<PenLine className="size-4" />} onClick={() => setCustomOpen(true)}>
+        <span className="lg:hidden">Custom</span>
+        <span className="hidden lg:inline">Custom item</span>
+      </Button>
+    </>
+  );
+
   return (
-    <div className="mx-auto max-w-2xl pb-40 sm:pb-8">
+    <div className="mx-auto max-w-2xl pb-40 lg:max-w-none lg:pb-8">
       <PageHeader title={t(mode === "paid" ? "sale.titlePaid" : mode === "credit" ? "sale.titleCredit" : "sale.titleInvoice")} subtitle={shop?.name} back="/dashboard/sales" />
 
-      <Segmented
-        className="mb-5"
-        value={mode}
-        onChange={setMode}
-        options={[
-          { value: "paid", label: t("sale.paidNow") },
-          { value: "credit", label: t("sale.onCredit") },
-          { value: "invoice", label: t("sale.invoice") },
-        ]}
-      />
+      {/* Desktop: the shelf on the left, the receipt on the right. Phones: the receipt, products in a sheet. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,1fr)_28rem]">
+        <section aria-label="Products" className="hidden min-w-0 lg:block">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">Tap to add</h2>
+            <div className="flex gap-2">{addButtons}</div>
+          </div>
+          <ProductPicker inline open lines={lines} onPick={addProduct} onClose={() => {}} />
+        </section>
 
-      <div className="space-y-4">
-        {/* Customer */}
-        <button type="button" onClick={() => setCustomerOpen(true)} className="flex w-full items-center gap-3 rounded-3xl bg-white p-4 text-left shadow-soft ring-1 ring-stone-900/5 transition hover:shadow-lift">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-stone-100 text-stone-500">
-            <UserRound className="size-5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold uppercase tracking-wide text-stone-400">{t("sale.customer")}</span>
-            <span className="block truncate font-semibold">{customer ? customer.name || localPhone(customer.phone) : t("sale.walkIn")}</span>
-            {customer?.phone && customer.name && <span className="block text-sm text-stone-500">{localPhone(customer.phone)}</span>}
-          </span>
-          {customer ? (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={(e) => {
-                e.stopPropagation();
-                setCustomer(null);
-              }}
-              className="flex size-8 items-center justify-center rounded-full bg-stone-100 text-stone-500"
-              aria-label="Remove customer"
-            >
-              <X className="size-4" />
-            </span>
-          ) : (
-            <span className="text-sm font-semibold text-brand-700">{t("sale.add")}</span>
-          )}
-        </button>
+        <div className="space-y-4 lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-8.5rem)] lg:min-h-[30rem] lg:flex-col lg:gap-4 lg:space-y-0 lg:[&>*]:shrink-0">
+          <Segmented
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "paid", label: t("sale.paidNow") },
+              { value: "credit", label: t("sale.onCredit") },
+              { value: "invoice", label: t("sale.invoice") },
+            ]}
+          />
 
-        {loyalty && (
-          <div className={cn("flex items-center gap-3 rounded-3xl p-4 ring-1", loyalty.ready ? "bg-amber-50 ring-amber-200" : "bg-white ring-stone-900/5")}>
-            <Gift className={cn("size-5 shrink-0", loyalty.ready ? "text-amber-600" : "text-stone-400")} />
-            <div className="min-w-0 flex-1 text-sm">
-              {loyalty.ready ? (
-                <p className="font-semibold">Reward earned: {(loyalty.rewardBps ?? 0) / 100}% off this sale</p>
+          {/* The receipt: fills up as items go on, total at the foot. */}
+          <section className="relative rounded-t-[28px] rounded-b-md bg-white shadow-soft lg:flex lg:min-h-0 lg:shrink! lg:flex-col lg:[&>*]:shrink-0">
+            <button type="button" onClick={() => setCustomerOpen(true)} className="flex w-full items-center gap-3 rounded-t-[28px] px-5 pb-3 pt-4 text-left transition hover:bg-stone-50/70">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-stone-100 text-stone-500">
+                <UserRound className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-stone-400">{t("sale.customer")}</span>
+                <span className="block truncate font-semibold">{customer ? customer.name || localPhone(customer.phone) : t("sale.walkIn")}</span>
+                {customer?.phone && customer.name && <span className="block text-sm text-stone-500">{localPhone(customer.phone)}</span>}
+              </span>
+              {customer ? (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCustomer(null);
+                  }}
+                  className="flex size-8 items-center justify-center rounded-full bg-stone-100 text-stone-500"
+                  aria-label="Remove customer"
+                >
+                  <X className="size-4" />
+                </span>
               ) : (
-                <p>
-                  Loyalty: <span className="font-semibold">{loyalty.stamps} of {loyalty.every}</span> purchases. Reward after {(loyalty.every ?? 0) - loyalty.stamps} more.
+                <span className="text-sm font-semibold text-brand-700">{t("sale.add")}</span>
+              )}
+            </button>
+
+            {loyalty && (
+              <div className={cn("mx-5 mb-2 flex items-center gap-3 rounded-2xl p-3 ring-1", loyalty.ready ? "bg-amber-50 ring-amber-200" : "bg-stone-50 ring-stone-900/5")}>
+                <Gift className={cn("size-5 shrink-0", loyalty.ready ? "text-amber-600" : "text-stone-400")} />
+                <div className="min-w-0 flex-1 text-sm">
+                  {loyalty.ready ? (
+                    <p className="font-semibold">Reward earned: {(loyalty.rewardBps ?? 0) / 100}% off this sale</p>
+                  ) : (
+                    <p>
+                      Loyalty: <span className="font-semibold">{loyalty.stamps} of {loyalty.every}</span> purchases. Reward after {(loyalty.every ?? 0) - loyalty.stamps} more.
+                    </p>
+                  )}
+                </div>
+                {loyalty.ready && (
+                  <button type="button" onClick={() => setUseReward((v) => !v)} aria-pressed={useReward} className={cn("rounded-full px-3 py-1.5 text-sm font-semibold", useReward ? "bg-amber-600 text-white" : "bg-white text-amber-700 ring-1 ring-amber-300")}>
+                    {useReward ? "Using it" : "Use it"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            <Perforation />
+
+            {/* Items: on desktop this is the part that scrolls, so the total and button stay on screen. */}
+            <div className="px-5 pt-3 lg:flex lg:min-h-0 lg:shrink! lg:flex-col">
+              <div className="flex items-baseline justify-between">
+                <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">Items</h2>
+                {lines.length > 0 && <span className="text-xs font-semibold text-stone-500 tabular">{itemCount === 1 ? "1 item" : `${itemCount} items`}</span>}
+              </div>
+
+              {lines.length === 0 ? (
+                <p className="py-5 text-center text-sm text-stone-500">
+                  <span className="lg:hidden">What did the customer buy?</span>
+                  <span className="hidden lg:inline">Tap products on the left to add them.</span>
                 </p>
+              ) : (
+                <ul className="lg:-mr-3 lg:min-h-0 lg:overflow-y-auto lg:pr-3">
+                  {lines.map((l) => {
+                    const unit = lineUnitKobo(l, totals);
+                    const auto = autoUnitKobo(l, totals);
+                    const bulk = !l.price.trim() && l.variantPriceKobo == null && l.productId ? tierFor(l.tiers, totals.get(l.productId) ?? 0) : null;
+                    const needsPrice = l.defaultPriceKobo == null && l.variantPriceKobo == null && l.productId;
+                    const over = l.stock != null && l.quantity > l.stock;
+                    return (
+                      <li key={l.key} className="border-b border-dashed border-stone-200 py-2.5 last:border-0">
+                        <div className="flex gap-3">
+                          <ProductThumb src={l.image} name={l.name} className="size-10 shrink-0 rounded-xl" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="min-w-0 text-[15px] font-semibold leading-snug">{l.name}</p>
+                              <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x !== l))} className="-mr-1 -mt-0.5 shrink-0 p-1 text-stone-400 hover:text-red-600" aria-label="Remove item">
+                                <Trash2 className="size-4" />
+                              </button>
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                              <p className="text-xs text-stone-500 tabular">
+                                {amountOk(unit) ? `${money(unit)} each` : "Enter a price"}
+                                {!needsPrice && l.price === "" && l.productId && (
+                                  <button type="button" onClick={() => setLines((ls) => ls.map((x) => (x === l ? { ...x, price: String((auto ?? 0) / 100) } : x)))} className="ml-1.5 font-semibold text-brand-700 hover:underline">
+                                    Change
+                                  </button>
+                                )}
+                              </p>
+                              <div className="ml-auto flex items-center gap-3">
+                                <Stepper size="sm" value={l.quantity} min={1} onChange={(q) => setLines((ls) => ls.map((x) => (x === l ? { ...x, quantity: q } : x)))} />
+                                <span className="min-w-[5.5rem] text-right font-bold tabular">{amountOk(unit) ? money(unit * l.quantity) : "—"}</span>
+                              </div>
+                            </div>
+                            {(bulk || over) && (
+                              <p className="mt-1 text-xs">
+                                {bulk && <span className="mr-2 font-semibold text-brand-700">Bulk price ({bulk.minQty}+)</span>}
+                                {over && <span className="font-semibold text-marigold-700">Only {l.stock} in stock</span>}
+                              </p>
+                            )}
+                            {(needsPrice || l.price !== "") && (
+                              <div className="mt-2">
+                                <MoneyInput
+                                  value={l.price}
+                                  placeholder={needsPrice ? "Price agreed" : undefined}
+                                  onChange={(e) => setLines((ls) => ls.map((x) => (x === l ? { ...x, price: e.target.value } : x)))}
+                                  className="h-10 py-2"
+                                  aria-label={`Price for ${l.name}`}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              <div className="mt-2 grid grid-cols-3 gap-2 lg:hidden">{addButtons}</div>
+            </div>
+
+            {/* Discount, delivery, note */}
+            <div className="px-5 pt-3">
+              {!showExtras && !discount && !delivery && !note ? (
+                <button type="button" onClick={() => setShowExtras(true)} className="flex w-full items-center justify-between rounded-2xl bg-stone-50 px-4 py-3 text-sm font-semibold text-stone-700 hover:bg-stone-100">
+                  Add discount, delivery or a note <ChevronRight className="size-4 text-stone-400" />
+                </button>
+              ) : (
+                <div className="space-y-3 rounded-2xl bg-stone-50 p-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field
+                      label="Discount"
+                      htmlFor="discount"
+                      hint={
+                        shop && !can("sale.discount")
+                          ? shop.staffMaxDiscountBps > 0
+                            ? `Up to ${shop.staffMaxDiscountBps / 100}% without approval`
+                            : "Needs the owner's approval"
+                          : undefined
+                      }
+                    >
+                      <MoneyInput id="discount" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
+                    </Field>
+                    <Field label="Delivery" htmlFor="delivery">
+                      <MoneyInput id="delivery" value={delivery} onChange={(e) => setDelivery(e.target.value)} placeholder="0" />
+                    </Field>
+                  </div>
+                  <Field label="Note on the document" htmlFor="note" optional>
+                    <Textarea id="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="e.g. Account: 0123456789, GTBank" />
+                  </Field>
+                </div>
               )}
             </div>
-            {loyalty.ready && (
-              <button type="button" onClick={() => setUseReward((v) => !v)} aria-pressed={useReward} className={cn("rounded-full px-3 py-1.5 text-sm font-semibold", useReward ? "bg-amber-600 text-white" : "bg-white text-amber-700 ring-1 ring-amber-300")}>
-                {useReward ? "Using it" : "Use it"}
-              </button>
-            )}
-          </div>
-        )}
 
-        {/* Items */}
-        <Card className="p-4 sm:p-5">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-bold">Items</h2>
-            {lines.length > 0 && <span className="text-sm text-stone-500 tabular">{lines.reduce((n, l) => n + l.quantity, 0)} items</span>}
-          </div>
-
-          {lines.length === 0 ? (
-            <p className="py-4 text-sm text-stone-500">What did the customer buy?</p>
-          ) : (
-            <ul className="divide-y divide-stone-100">
-              {lines.map((l) => {
-                const unit = lineUnitKobo(l, totals);
-                const auto = autoUnitKobo(l, totals);
-                const bulk = !l.price.trim() && l.variantPriceKobo == null && l.productId ? tierFor(l.tiers, totals.get(l.productId) ?? 0) : null;
-                const needsPrice = l.defaultPriceKobo == null && l.variantPriceKobo == null && l.productId;
-                const over = l.stock != null && l.quantity > l.stock;
-                return (
-                  <li key={l.key} className="py-3">
-                    <div className="flex gap-3">
-                      <ProductThumb src={l.image} name={l.name} className="size-14 shrink-0 rounded-2xl" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-semibold leading-snug">{l.name}</p>
-                          <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x !== l))} className="-mr-1 p-1 text-stone-400 hover:text-red-600" aria-label="Remove item">
-                            <Trash2 className="size-4" />
-                          </button>
-                        </div>
-                        <p className="text-sm text-stone-500 tabular">
-                          {unit != null && !Number.isNaN(unit) ? `${money(unit)} each` : "Enter a price"}
-                          {bulk && <span className="ml-2 font-semibold text-brand-700">Bulk price ({bulk.minQty}+)</span>}
-                          {over && <span className="ml-2 font-semibold text-marigold-700">Only {l.stock} in stock</span>}
-                        </p>
-                        <div className="mt-2 flex items-center justify-between gap-3">
-                          <Stepper size="sm" value={l.quantity} min={1} onChange={(q) => setLines((ls) => ls.map((x) => (x === l ? { ...x, quantity: q } : x)))} />
-                          <span className="font-bold tabular">{unit != null && !Number.isNaN(unit) ? money(unit * l.quantity) : "—"}</span>
-                        </div>
-                        {(needsPrice || l.price !== "") && (
-                          <div className="mt-2">
-                            <MoneyInput
-                              value={l.price}
-                              placeholder={needsPrice ? "Price agreed" : undefined}
-                              onChange={(e) => setLines((ls) => ls.map((x) => (x === l ? { ...x, price: e.target.value } : x)))}
-                              className="h-10 py-2"
-                              aria-label={`Price for ${l.name}`}
-                            />
-                          </div>
-                        )}
-                        {!needsPrice && l.price === "" && l.productId && (
-                          <button type="button" onClick={() => setLines((ls) => ls.map((x) => (x === l ? { ...x, price: String((auto ?? 0) / 100) } : x)))} className="mt-1 text-xs font-semibold text-stone-500 hover:text-brand-700">
-                            Change price for this sale
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <Button type="button" variant="soft" icon={<Plus className="size-4.5" />} onClick={() => setPickerOpen(true)}>
-              Products
-            </Button>
-            <Button type="button" variant="secondary" icon={<ScanBarcode className="size-4.5" />} onClick={() => setScanOpen(true)}>
-              Scan
-            </Button>
-            <Button type="button" variant="secondary" icon={<PenLine className="size-4" />} onClick={() => setCustomOpen(true)}>
-              Custom item
-            </Button>
-          </div>
-        </Card>
-
-        {/* Extras */}
-        <Card className="p-4 sm:p-5">
-          {!showExtras && !discount && !delivery && !note ? (
-            <button type="button" onClick={() => setShowExtras(true)} className="flex w-full items-center justify-between font-semibold text-stone-700">
-              Add discount, delivery or a note <ChevronRight className="size-5 text-stone-400" />
-            </button>
-          ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Field
-                  label="Discount"
-                  htmlFor="discount"
-                  hint={
-                    shop && !can("sale.discount")
-                      ? shop.staffMaxDiscountBps > 0
-                        ? `Up to ${shop.staffMaxDiscountBps / 100}% without approval`
-                        : "Needs the owner's approval"
-                      : undefined
-                  }
-                >
-                  <MoneyInput id="discount" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
+            {mode === "credit" && (
+              <div className="mx-5 mt-3 rounded-2xl bg-marigold-50 p-4">
+                <h2 className="font-bold">They take the goods now and pay later</h2>
+                <p className="mt-1 text-sm text-stone-600">Stock goes down now. They’ll show in “Who owes me” until it’s paid off.</p>
+                <Field label="Paying anything now?" htmlFor="deposit" optional className="mt-3">
+                  <MoneyInput id="deposit" value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="0" />
                 </Field>
-                <Field label="Delivery" htmlFor="delivery">
-                  <MoneyInput id="delivery" value={delivery} onChange={(e) => setDelivery(e.target.value)} placeholder="0" />
-                </Field>
+                {depositKobo > 0 && depositKobo <= total && <p className="mt-2 text-sm font-semibold text-stone-700 tabular">Owing after this: {money(total - depositKobo)}</p>}
               </div>
-              <Field label="Note on the document" htmlFor="note" optional>
-                <Textarea id="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="e.g. Account: 0123456789, GTBank" />
-              </Field>
+            )}
+
+            {/* Totals */}
+            <div className="mt-4">
+              <Perforation />
+              <dl className="space-y-1 px-5 pt-3 text-sm text-stone-600 tabular">
+                {(discountKobo > 0 || deliveryKobo > 0) && (
+                  <div className="flex justify-between">
+                    <dt>Subtotal</dt>
+                    <dd>{money(subtotal)}</dd>
+                  </div>
+                )}
+                {discountKobo > 0 && (
+                  <div className="flex justify-between">
+                    <dt>{rewardKobo ? "Discount (with reward)" : "Discount"}</dt>
+                    <dd>− {money(discountKobo)}</dd>
+                  </div>
+                )}
+                {deliveryKobo > 0 && (
+                  <div className="flex justify-between">
+                    <dt>Delivery</dt>
+                    <dd>+ {money(deliveryKobo)}</dd>
+                  </div>
+                )}
+                <div className="flex items-end justify-between gap-4 pt-1 text-ink">
+                  <dt className="pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">{t("sale.total")}</dt>
+                  <dd className="min-w-0 flex-1 text-right">
+                    <FitAmount className="ml-auto leading-none tracking-tight text-brand-950 [font-stretch:78%]" max="3rem">
+                      {money(total)}
+                    </FitAmount>
+                  </dd>
+                </div>
+              </dl>
             </div>
-          )}
-        </Card>
 
-        {mode === "credit" && (
-          <Card className="p-4 sm:p-5">
-            <h2 className="font-bold">They take the goods now and pay later</h2>
-            <p className="mt-1 text-sm text-stone-600">Stock goes down now. They’ll show in “Who owes me” until it’s paid off.</p>
-            <Field label="Paying anything now?" htmlFor="deposit" optional className="mt-4">
-              <MoneyInput id="deposit" value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="0" />
-            </Field>
-            {depositKobo > 0 && depositKobo <= total && <p className="mt-2 text-sm font-semibold text-stone-700 tabular">Owing after this: {money(total - depositKobo)}</p>}
-          </Card>
-        )}
+            {/* How they paid */}
+            {(mode === "paid" || (mode === "credit" && depositKobo > 0)) && (
+              <div className="px-5 pt-4">
+                <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">{t(mode === "credit" ? "sale.howPaidPart" : "sale.howPaid")}</h2>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup">
+                  {METHODS.map((m) => (
+                    <button
+                      key={m.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={method === m.value}
+                      onClick={() => setMethod(m.value)}
+                      className={cn(
+                        "flex h-11 items-center justify-center gap-1.5 rounded-2xl text-sm font-semibold ring-1 transition [&>svg]:size-4.5",
+                        method === m.value ? "bg-brand-50 text-brand-800 ring-2 ring-brand-500" : "bg-white text-stone-600 ring-stone-200 hover:ring-stone-300"
+                      )}
+                    >
+                      {m.icon}
+                      {t(m.label)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
-        {/* Payment */}
-        {(mode === "paid" || (mode === "credit" && depositKobo > 0)) && (
-          <Card className="p-4 sm:p-5">
-            <h2 className="mb-3 font-bold">{t(mode === "credit" ? "sale.howPaidPart" : "sale.howPaid")}</h2>
-            <div className="grid grid-cols-3 gap-2">
-              {METHODS.map((m) => (
-                <button
-                  key={m.value}
-                  type="button"
-                  onClick={() => setMethod(m.value)}
-                  className={cn(
-                    "flex flex-col items-center gap-1.5 rounded-2xl py-3 text-sm font-semibold ring-1 transition",
-                    method === m.value ? "bg-brand-50 text-brand-800 ring-2 ring-brand-500" : "bg-white text-stone-600 ring-stone-200 hover:ring-stone-300"
-                  )}
-                >
-                  {m.icon}
-                  {t(m.label)}
-                </button>
-              ))}
+            {/* Desktop: the button sits on the receipt. Phones: in the bar at the bottom. */}
+            <div className="hidden px-5 pb-5 pt-4 lg:block">
+              <Button size="lg" className="w-full" loading={busy} disabled={!lines.length} onClick={() => submit(false)} icon={<Check className="size-5" />}>
+                {submitLabel}
+              </Button>
             </div>
-          </Card>
-        )}
+            <div className="h-5 lg:hidden" />
+            <TornEdge />
+          </section>
 
-        {error && <p className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
+          {error && <p className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
+        </div>
       </div>
 
-      {/* Totals + submit */}
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur-lg lg:left-72">
-        <div className="mx-auto max-w-2xl px-4 py-3">
-          {(discountKobo > 0 || deliveryKobo > 0) && (
-            <div className="mb-2 flex justify-between text-sm text-stone-500 tabular">
-              <span>{t("sale.subtotal", { amount: money(subtotal) })}</span>
-              <span>
-                {discountKobo > 0 && `− ${money(discountKobo)}${rewardKobo ? " (with reward)" : ""}`} {deliveryKobo > 0 && `+ ${money(deliveryKobo)} delivery`}
-              </span>
-            </div>
-          )}
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-wide text-stone-400">{t("sale.total")}</p>
-              <p className="font-display text-2xl font-bold tabular">{money(total)}</p>
-            </div>
-            <Button size="lg" loading={busy} disabled={!lines.length} onClick={() => submit(false)} icon={<Check className="size-5" />}>
-              {mode === "paid" ? "Record sale" : mode === "credit" ? "Record credit sale" : "Create invoice"}
-            </Button>
+      {/* Phones: total and button always in reach. */}
+      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur-lg lg:hidden">
+        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-400">{t("sale.total")}</p>
+            <FitAmount className="leading-none tracking-tight [font-stretch:80%]" max="1.75rem">
+              {money(total)}
+            </FitAmount>
           </div>
+          <Button size="lg" loading={busy} disabled={!lines.length} onClick={() => submit(false)} icon={<Check className="size-5" />}>
+            {submitLabel}
+          </Button>
         </div>
       </div>
 
@@ -655,5 +723,27 @@ function CustomerSheet({ open, onClose, onPick }: { open: boolean; onClose: () =
         </div>
       </div>
     </Sheet>
+  );
+}
+
+// A dashed tear line with notches either side, like a till roll.
+function Perforation() {
+  return (
+    <div aria-hidden className="relative h-4">
+      <span className="absolute -left-2 top-1/2 size-4 -translate-y-1/2 rounded-full bg-canvas" />
+      <span className="absolute inset-x-4 top-1/2 border-t-2 border-dashed border-stone-200" />
+      <span className="absolute -right-2 top-1/2 size-4 -translate-y-1/2 rounded-full bg-canvas" />
+    </div>
+  );
+}
+
+// The torn bottom edge of the receipt.
+function TornEdge() {
+  return (
+    <div
+      aria-hidden
+      className="absolute inset-x-0 -bottom-2.5 h-3"
+      style={{ background: "linear-gradient(-45deg, transparent 6px, white 0) 0 0 / 12px 12px repeat-x, linear-gradient(45deg, transparent 6px, white 0) 0 0 / 12px 12px repeat-x" }}
+    />
   );
 }

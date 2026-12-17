@@ -26,6 +26,9 @@ import { useState } from "react";
 const PHONE_LEFT = ["home", "products"];
 const PHONE_RIGHT = "sales";
 
+// Screens that aren't menu pages but still want the whole width on desktop (the till).
+const WIDE = new Set(["/dashboard/sales/new"]);
+
 // Seller app frame: sidebar on desktop, top bar + bottom tabs with a centre "Sell" button on phones.
 export default function SellerShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -129,7 +132,7 @@ export default function SellerShell({ children }: { children: React.ReactNode })
       <AccessWatcher />
       <ShopPhoneIdleLock />
 
-      <main className={cn("mx-auto px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8", here?.page.width === "wide" ? "max-w-[88rem]" : "max-w-5xl")}>
+      <main className={cn("mx-auto px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8", here?.page.width === "wide" || WIDE.has(pathname) ? "max-w-[88rem]" : "max-w-5xl")}>
         {sectionTabs && here && <SectionTabs group={sectionTabs} pathname={pathname} attention={attention} label={(k) => t(k)} width={here.page.width} />}
         {children}
       </main>
