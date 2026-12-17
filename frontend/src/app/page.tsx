@@ -59,7 +59,7 @@ export default async function Home() {
 
       <main>
         {/* The search is the headline. Beside it, what an answer looks like. */}
-        <section className="mx-auto grid max-w-6xl gap-x-14 gap-y-12 px-4 pb-20 pt-10 sm:pt-16 lg:grid-cols-[1.45fr_1fr] lg:items-center lg:pb-24 lg:pt-20">
+        <section className="mx-auto grid max-w-6xl gap-x-14 gap-y-12 px-4 pb-20 pt-10 sm:pt-16 lg:grid-cols-[1.45fr_1fr] lg:items-center lg:pb-24 lg:pt-20 [&>*]:min-w-0">
           <div>
             <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-stone-500">
               <span className="size-2 rounded-full bg-marigold-400" /> Shops in Enugu&apos;s markets, and stores online
@@ -94,7 +94,7 @@ export default async function Home() {
                 {categories.map((c) => (
                   <Link key={c.id} href={`/search?category=${encodeURIComponent(c.slug)}`} className="group flex items-center gap-3 border-b border-stone-200/80 py-3.5 transition">
                     <CategoryIcon slug={c.slug} className="size-5 shrink-0 text-brand-600 transition group-hover:text-marigold-500" />
-                    <span className="min-w-0 flex-1 font-semibold leading-tight text-stone-800 group-hover:text-brand-800">{SHORT_NAMES[c.slug] ?? c.name}</span>
+                    <span className="min-w-0 flex-1 font-semibold leading-tight text-stone-800 group-hover:text-brand-800 max-[380px]:text-sm">{SHORT_NAMES[c.slug] ?? c.name}</span>
                     <ArrowRight className="size-4 shrink-0 -translate-x-1 text-stone-300 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
                   </Link>
                 ))}
@@ -232,8 +232,8 @@ function AnswerCard() {
     <div className="relative mx-auto w-full max-w-md lg:mx-0 lg:ml-auto" aria-hidden>
       <div className="absolute -inset-3 -z-10 rotate-2 rounded-[40px] bg-brand-100/70" />
       <div className="rounded-[32px] bg-white p-2 shadow-float ring-1 ring-stone-900/5">
-        <div className="flex items-center justify-between px-4 pb-2 pt-3">
-          <p className="text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 pb-2 pt-3">
+          <p className="min-w-0 text-sm">
             <span className="font-semibold">&ldquo;ankara wax print&rdquo;</span> <span className="text-stone-500">· 3 shops have it</span>
           </p>
           <span className="text-xs font-semibold text-stone-400">Nearest first</span>
@@ -249,7 +249,7 @@ function AnswerCard() {
                   </p>
                   <p className="mt-0.5 text-xs text-stone-500">{r.how}</p>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <p className="font-display text-lg font-bold tabular-nums">{r.price}</p>
                   <p className="text-[11px] text-stone-500">{r.unit}</p>
                 </div>
@@ -306,7 +306,7 @@ function SellerVisual() {
         <div className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-sky-100 font-display font-bold text-sky-800">A</span>
           <div className="min-w-0 flex-1">
-            <p className="whitespace-nowrap text-sm font-bold">Ada Fabrics</p>
+            <p className="truncate text-sm font-bold">Ada Fabrics</p>
             <p className="text-xs text-stone-500">2 branches</p>
           </div>
           <span className="shrink-0 whitespace-nowrap rounded-full bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white">+ New sale</span>

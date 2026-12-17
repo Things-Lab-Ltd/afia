@@ -100,7 +100,8 @@ export default function AccountView() {
                 on ? "bg-ink text-white" : "bg-white text-stone-700 ring-1 ring-inset ring-stone-200 hover:bg-stone-50"
               )}
             >
-              <Icon className="size-4 shrink-0" /> <span className="truncate">{label}</span>
+              {/* Icons give way on the narrowest phones so every label shows in full. */}
+              <Icon className="size-4 shrink-0 max-[380px]:hidden" /> <span className="truncate">{label}</span>
             </button>
           );
         })}

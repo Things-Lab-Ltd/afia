@@ -8,10 +8,11 @@ import { cn } from "@/components/ui/cn";
 export default function LanguagePicker({ className }: { className?: string }) {
   const { lang, setLang, t } = useT();
   return (
-    <div className={cn("flex items-center gap-3", className)}>
+    // On narrow phones the buttons drop under the label instead of running off the edge.
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}>
       <Languages className="size-4.5 text-stone-500" aria-hidden />
       <span className="flex-1 text-sm font-semibold">{t("settings.language")}</span>
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {LANGUAGES.filter((l) => l.ready).map((l) => (
           <button
             key={l.code}
