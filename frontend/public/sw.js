@@ -4,6 +4,9 @@
 // and in each request's own auth.
 
 const CACHE = "afia-shell-v1";
+// In local development build files keep the same names between edits, so a stored copy goes
+// stale: don't store anything there (push notifications still work).
+const DEV = ["localhost", "127.0.0.1"].includes(self.location.hostname) || self.location.hostname.endsWith(".localhost");
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
@@ -19,7 +22,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || DEV) return;
 
   // Build files have a content hash in the name, so a cached copy is always right.
   if (url.pathname.startsWith("/_next/static/")) {

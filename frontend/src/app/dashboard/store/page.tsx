@@ -206,12 +206,13 @@ export default function StorePage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3 p-4">
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-stone-100 text-stone-600">
+        {/* Wraps on narrow phones: the buttons drop under the label instead of widening the page. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-stone-100 text-stone-600">
             <Languages className="size-4.5" />
           </span>
           <p className="flex-1 font-semibold">{t("settings.language")}</p>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {LANGUAGES.map((l) => (
               <button
                 key={l.code}
