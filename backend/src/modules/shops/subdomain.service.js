@@ -6,13 +6,14 @@ const { slugify } = require("../../utils/slug");
 const { getShopAccess } = require("../access/access.service");
 const { logActivity } = require("../activity/activity.service");
 const { limit } = require("../../utils/rateLimit");
+const { looksLikeAfia } = require("../../utils/brandNames");
 
 // Kept for Afia itself, for infrastructure, or because they'd mislead buyers.
 const RESERVED = new Set(
   (
     "www api app admin dashboard mail email smtp imap pop ftp ns ns1 ns2 dns cdn static assets img images media files download " +
     "help support status blog news docs dev staging test beta demo preview sandbox m mobile " +
-    "afia afiang afia-ng official team staff security abuse legal privacy terms billing pay payment payments checkout cart order orders " +
+    "afia afiang afia-ng gaafia gafia gaafiang official team staff security abuse legal privacy terms billing pay payment payments checkout cart order orders " +
     "login logout signin signup register auth account accounts verify verification password " +
     "shop shops store stores market markets explore search map seller sellers buyer buyers vendor vendors " +
     "enugu ogbete paystack flutterwave opay moniepoint palmpay bank cbn efcc police govt"
@@ -55,7 +56,7 @@ const enuguDate = (d) => d.toLocaleDateString("en-NG", { day: "numeric", month: 
 const unavailableReason = async (db, name, shopId) => {
   const problem = formatProblem(name);
   if (problem) return problem;
-  if (RESERVED.has(name)) return "That username is reserved";
+  if (RESERVED.has(name) || looksLikeAfia(name)) return "That username is reserved";
   const owner = await db.shop.findUnique({ where: { subdomain: name }, select: { id: true } });
   if (owner && owner.id !== shopId) return "Another shop already uses that username";
   const retired = await db.retiredSubdomain.findUnique({ where: { name } });
@@ -117,7 +118,9 @@ const setSubdomain = async (shopId, user, { name }) => {
 // A free username from the shop's name: the name itself, then -2 … -5, then a random ending.
 // Always returns one (every shop must have a username).
 const suggestFor = async (db, shopName) => {
-  const base = slugify(shopName).replace(/-+/g, "-").slice(0, 24).replace(/^-|-$/g, "") || "shop";
+  let base = slugify(shopName).replace(/-+/g, "-").slice(0, 24).replace(/^-|-$/g, "") || "shop";
+  // A shop named like Afia itself would never find a free name from its own: start from "shop".
+  if (looksLikeAfia(base)) base = "shop";
   for (const c of [base, ...[2, 3, 4, 5].map((n) => `${base}-${n}`)]) {
     if (!(await unavailableReason(db, c, null))) return c;
   }
