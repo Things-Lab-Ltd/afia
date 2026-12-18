@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/components/ui/cn";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCheck, Tag } from "lucide-react";
@@ -8,7 +9,7 @@ import { ageLabel, money } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
+import { EmptyState, ProductThumb, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
 import { useToast } from "@/components/ui/Toast";
 
 interface Stale { id: string; name: string; priceKobo: number | null; priceUpdatedAt: string; images: { url: string }[] }
@@ -43,9 +44,9 @@ export default function StalePricesPage() {
       ) : !rows.length ? (
         <EmptyState icon={<Tag className="size-7" />} title="All prices are fresh" body="We'll list products here when their price hasn't changed for 30 days." />
       ) : (
-        <Card className="divide-y divide-dashed divide-stone-200">
+        <div className={CARD_GRID}>
           {rows.map((p) => (
-            <div key={p.id} className="flex items-center gap-3 px-4 py-3">
+            <div key={p.id} className={cn(ROW_CARD, "flex items-center gap-3 px-4 py-3")}>
               <ProductThumb src={p.images[0]?.url} name={p.name} className="size-10" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{p.name}</p>
@@ -55,7 +56,7 @@ export default function StalePricesPage() {
               <Button size="sm" variant="secondary" icon={<CheckCheck className="size-4" />} loading={busy === p.id} onClick={() => confirm(p.id)}>Still right</Button>
             </div>
           ))}
-        </Card>
+        </div>
       )}
     </div>
   );

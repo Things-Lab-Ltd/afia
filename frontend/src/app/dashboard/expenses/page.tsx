@@ -12,7 +12,7 @@ import NoAccess from "@/components/seller/NoAccess";
 import ExportButton from "@/components/seller/ExportButton";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Card, EmptyState, Skeleton } from "@/components/ui/Display";
+import { Card, EmptyState, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
 import { Field, Input, MoneyInput } from "@/components/ui/Field";
 import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
@@ -75,9 +75,9 @@ export default function ExpensesPage() {
             </div>
             {manager && <ExportButton what="expenses" />}
           </Card>
-          <Card className="divide-y divide-dashed divide-stone-200">
+          <div className={CARD_GRID}>
             {page.expenses.map((e) => (
-              <div key={e.id} className="flex items-center gap-3 p-4">
+              <div key={e.id} className={cn(ROW_CARD, "flex items-center gap-3 p-4")}>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{EXPENSE_LABEL[e.category]}</p>
                   <p className="truncate text-sm text-stone-500">
@@ -94,7 +94,7 @@ export default function ExpensesPage() {
                 )}
               </div>
             ))}
-          </Card>
+          </div>
         </>
       )}
       <AddExpense open={open} onClose={() => setOpen(false)} onSaved={load} backdateDays={manager ? 366 : 3} />

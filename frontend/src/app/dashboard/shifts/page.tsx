@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/components/ui/cn";
 import { useApi } from "@/lib/query";
 import { useState } from "react";
 import { Clock3, MapPinOff, TriangleAlert } from "lucide-react";
@@ -7,7 +8,7 @@ import { useSeller } from "@/lib/seller";
 import type { Shift } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
-import { Avatar, Card, EmptyState, Skeleton } from "@/components/ui/Display";
+import { Avatar, EmptyState, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
 import { Select } from "@/components/ui/Field";
 
 const fmtTime = (iso: string) => new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date(iso));
@@ -62,13 +63,13 @@ export default function ShiftsPage() {
       ) : data.shifts.length === 0 ? (
         <EmptyState className="mt-10" icon={<Clock3 className="size-7" />} title="No shifts" body="Staff clock in from their home screen." />
       ) : (
-        <Card className="divide-y divide-dashed divide-stone-200">
+        <div className={CARD_GRID}>
           {data.shifts.map((s) => {
             const name = s.user?.name || s.user?.phone || "Staff";
             const far = s.clockInDistanceM != null && s.clockInDistanceM > data.farMetres;
             const noFix = physical && s.clockInLat == null;
             return (
-              <div key={s.id} className="flex items-start gap-3 p-4">
+              <div key={s.id} className={cn(ROW_CARD, "flex items-start gap-3 p-4")}>
                 <Avatar name={name} className="size-10" />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{name}</p>
@@ -91,7 +92,7 @@ export default function ShiftsPage() {
               </div>
             );
           })}
-        </Card>
+        </div>
       )}
     </div>
   );

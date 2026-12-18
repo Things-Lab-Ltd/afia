@@ -8,7 +8,7 @@ import { useSeller } from "@/lib/seller";
 import type { Review } from "@/lib/types";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
+import { Badge, Card, EmptyState, Skeleton, CARD_GRID } from "@/components/ui/Display";
 import { Textarea } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 
@@ -56,7 +56,11 @@ export default function ReviewsPage() {
               </div>
             </Card>
           )}
-          {rows.map((r) => <ReviewCard key={r.id} review={r} onSaved={(u) => setRows((all) => all!.map((x) => (x.id === u.id ? { ...x, ...u } : x)))} />)}
+          <div className={CARD_GRID}>
+            {rows.map((r) => (
+              <ReviewCard key={r.id} review={r} onSaved={(u) => setRows((all) => all!.map((x) => (x.id === u.id ? { ...x, ...u } : x)))} />
+            ))}
+          </div>
           {next && <Button variant="secondary" className="w-full" onClick={() => page(next)}>Show more</Button>}
         </>
       )}

@@ -106,7 +106,7 @@ function ReportView() {
       {!report ? (
         reportQ.error ? <p className="rounded-2xl bg-red-50 p-4 text-sm text-red-700">{errorMessage(reportQ.error)}</p> : <Skeleton className="h-[36rem] max-w-[30rem] rounded-3xl" />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,22rem)] lg:items-start">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,22rem)] lg:items-start 2xl:grid-cols-[minmax(0,30rem)_minmax(0,22rem)_minmax(0,1fr)]">
           <div ref={card} className="overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-stone-900/5">
             <ReportCard report={report} shopName={shop.name} chart={chartQ.data ?? null} />
           </div>
@@ -164,6 +164,15 @@ function ReportView() {
             </Link>
             <p className="px-1 text-xs text-stone-500">Get this every day or every Monday: Alerts settings, “Shop report”.</p>
           </aside>
+
+          {/* Big screens: the text version beside the card, as it will read in WhatsApp. */}
+          <section className="hidden rounded-3xl bg-white p-5 shadow-soft ring-1 ring-stone-900/5 2xl:block">
+            <h2 className="font-semibold">The text version</h2>
+            <p className="mt-0.5 text-sm text-stone-500">What &ldquo;Send as text&rdquo; and &ldquo;Copy text&rdquo; give you.</p>
+            <div className="mt-4 rounded-2xl bg-[#e7f6e0] p-4">
+              <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-stone-800">{report.text}</p>
+            </div>
+          </section>
         </div>
       )}
     </div>

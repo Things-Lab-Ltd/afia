@@ -45,9 +45,9 @@ export const NAV: NavGroup[] = [
     icon: ReceiptText,
     pages: [
       { href: "/dashboard/sales", label: "nav.sales", badge: "transfers", width: "fill" },
-      { href: "/dashboard/approvals", label: "nav.approvals", badge: "approvals", width: "full" },
+      { href: "/dashboard/approvals", label: "nav.approvals", badge: "approvals", width: "fill" },
       { href: "/dashboard/close", label: "nav.close", needs: "day.close", width: "fill" },
-      { href: "/dashboard/disputes", label: "nav.disputes", needs: "order.manage", badge: "disputes", width: "full" },
+      { href: "/dashboard/disputes", label: "nav.disputes", needs: "order.manage", badge: "disputes", width: "fill" },
     ],
   },
   {
@@ -56,9 +56,9 @@ export const NAV: NavGroup[] = [
     icon: Package,
     pages: [
       { href: "/dashboard/products", label: "nav.products", width: "fill" },
-      { href: "/dashboard/counts", label: "nav.counts", needs: "stock.count", width: "full" },
-      { href: "/dashboard/suppliers", label: "nav.suppliers", needs: "purchase.manage", also: ["/dashboard/purchases"], width: "full" },
-      { href: "/dashboard/products/prices", label: "nav.prices", needs: "product.edit", width: "full" },
+      { href: "/dashboard/counts", label: "nav.counts", needs: "stock.count", width: "fill" },
+      { href: "/dashboard/suppliers", label: "nav.suppliers", needs: "purchase.manage", also: ["/dashboard/purchases"], width: "fill" },
+      { href: "/dashboard/products/prices", label: "nav.prices", needs: "product.edit", width: "fill" },
     ],
   },
   {
@@ -68,9 +68,9 @@ export const NAV: NavGroup[] = [
     pages: [
       { href: "/dashboard/customers", label: "nav.customers", needs: "customer.view", width: "fill" },
       { href: "/dashboard/debtors", label: "nav.debtors", needs: "customer.view", width: "fill" },
-      { href: "/dashboard/questions", label: "nav.questions", needs: "question.answer", badge: "questions", width: "full" },
-      { href: "/dashboard/market", label: "nav.market", needs: "question.answer", badge: "requests", width: "full" },
-      { href: "/dashboard/reviews", label: "nav.reviews", needs: "shop.view", width: "full" },
+      { href: "/dashboard/questions", label: "nav.questions", needs: "question.answer", badge: "questions", width: "fill" },
+      { href: "/dashboard/market", label: "nav.market", needs: "question.answer", badge: "requests", width: "fill" },
+      { href: "/dashboard/reviews", label: "nav.reviews", needs: "shop.view", width: "fill" },
     ],
   },
   {
@@ -79,7 +79,7 @@ export const NAV: NavGroup[] = [
     icon: Megaphone,
     pages: [
       { href: "/dashboard/post", label: "nav.post", needs: "promo.manage", width: "fill" },
-      { href: "/dashboard/promotions", label: "nav.promotions", needs: "promo.manage", width: "full" },
+      { href: "/dashboard/promotions", label: "nav.promotions", needs: "promo.manage", width: "fill" },
       { href: "/dashboard/invite", label: "nav.invite", needs: "shop.edit", width: "fill" },
     ],
   },
@@ -90,10 +90,10 @@ export const NAV: NavGroup[] = [
     pages: [
       { href: "/dashboard/reports", label: "nav.overview", needs: "reports.view", width: "fill" },
       { href: "/dashboard/profit", label: "nav.profit", needs: "product.cost", width: "fill" },
-      { href: "/dashboard/expenses", label: "nav.expenses", needs: "expense.record", width: "full" },
-      { href: "/dashboard/report", label: "nav.report", needs: "reports.view", width: "full" },
+      { href: "/dashboard/expenses", label: "nav.expenses", needs: "expense.record", width: "fill" },
+      { href: "/dashboard/report", label: "nav.report", needs: "reports.view", width: "fill" },
       { href: "/dashboard/insights", label: "nav.insights", needs: "reports.view", width: "fill" },
-      { href: "/dashboard/shifts", label: "nav.shifts", needs: "reports.view", width: "full" },
+      { href: "/dashboard/shifts", label: "nav.shifts", needs: "reports.view", width: "fill" },
     ],
   },
   {
@@ -102,9 +102,9 @@ export const NAV: NavGroup[] = [
     icon: Store,
     pages: [
       { href: "/dashboard/store", label: "nav.store", also: ["/dashboard/shops"], width: "fill" },
-      { href: "/dashboard/payments", label: "nav.payments", needs: "sale.confirmTransfer", width: "full" },
+      { href: "/dashboard/payments", label: "nav.payments", needs: "sale.confirmTransfer", width: "fill" },
       { href: "/dashboard/staff", label: "nav.staff", needs: "staff.manage", width: "fill" },
-      { href: "/dashboard/activity", label: "nav.activity", needs: "activity.view", width: "full" },
+      { href: "/dashboard/activity", label: "nav.activity", needs: "activity.view", width: "fill" },
     ],
   },
 ];

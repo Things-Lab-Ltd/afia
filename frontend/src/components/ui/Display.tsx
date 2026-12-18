@@ -9,6 +9,12 @@ export function Card({ className, children, ...props }: React.HTMLAttributes<HTM
   );
 }
 
+// Lists of items on wide dashboard pages: one column on phones and laptops, then two, then three on
+// big screens, so cards never stretch into long strips. Every list page uses this same grid.
+export const CARD_GRID = "grid items-start gap-3 xl:grid-cols-2 min-[106rem]:grid-cols-3 [&>*]:min-w-0";
+// One item in a CARD_GRID when it's a plain row (a link or a line), styled as its own card.
+export const ROW_CARD = "rounded-3xl bg-white shadow-soft ring-1 ring-stone-900/5";
+
 type Tone = "green" | "amber" | "red" | "stone" | "blue" | "dark";
 const TONES: Record<Tone, string> = {
   green: "bg-brand-50 text-brand-800 ring-brand-600/15",

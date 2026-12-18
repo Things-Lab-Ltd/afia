@@ -13,7 +13,7 @@ import { useSeller } from "@/lib/seller";
 import type { ApprovalRequest, ApprovalStatus, ApprovalType } from "@/lib/types";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
+import { Badge, Card, EmptyState, Skeleton, CARD_GRID } from "@/components/ui/Display";
 import { Field, Textarea } from "@/components/ui/Field";
 import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
@@ -144,7 +144,7 @@ export default function Approvals() {
           body={approver ? "When staff go over a limit or need a sale cancelled, it shows up here." : undefined}
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className={CARD_GRID}>
           {rows.map((r) => {
             const { icon: Icon, className } = TYPE[r.type];
             const mine = r.requestedBy?.id === user?.id;

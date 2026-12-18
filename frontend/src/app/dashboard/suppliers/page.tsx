@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/components/ui/cn";
 import { useApi } from "@/lib/query";
 import Link from "next/link";
 import { useState } from "react";
@@ -11,7 +12,7 @@ import type { Purchase, Supplier } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
+import { Badge, Card, EmptyState, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
 import { Field, Input } from "@/components/ui/Field";
 import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
@@ -78,9 +79,9 @@ export default function SuppliersPage() {
                 }
               />
             ) : (
-              <Card className="divide-y divide-dashed divide-stone-200">
+              <div className={CARD_GRID}>
                 {suppliers.suppliers.map((s) => (
-                  <div key={s.id} className="flex items-center gap-3 p-4">
+                  <div key={s.id} className={cn(ROW_CARD, "flex items-center gap-3 p-4")}>
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold">{s.name}</p>
                       <p className="text-sm text-stone-500">{s.phone ? localPhone(s.phone) : "No phone"}</p>
@@ -88,7 +89,7 @@ export default function SuppliersPage() {
                     {(s.owedKobo ?? 0) > 0 ? <p className="font-bold text-red-700 tabular">{money(s.owedKobo!)}</p> : <p className="text-sm text-stone-400">Nothing owed</p>}
                   </div>
                 ))}
-              </Card>
+              </div>
             )}
             {suppliers.suppliers.length > 0 && (
               <div className="mt-4 flex justify-center">
@@ -104,11 +105,11 @@ export default function SuppliersPage() {
       ) : purchases.length === 0 ? (
         <EmptyState className="mt-6" icon={<PackagePlus className="size-7" />} title="No purchases yet" body="Record stock you buy so it adds to your stock and your cost prices stay right." />
       ) : (
-        <Card className="divide-y divide-dashed divide-stone-200">
+        <div className={CARD_GRID}>
           {purchases.map((p) => {
             const left = p.totalKobo - p.paidKobo;
             return (
-              <Link key={p.id} href={`/dashboard/purchases/${p.id}`} className="flex items-center gap-3 p-4 transition hover:bg-stone-50">
+              <Link key={p.id} href={`/dashboard/purchases/${p.id}`} className={cn(ROW_CARD, "flex items-center gap-3 p-4 transition hover:ring-stone-900/15")}>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{p.supplier?.name ?? p.supplierName ?? "Open market"}</p>
                   <p className="text-sm text-stone-500">
@@ -122,7 +123,7 @@ export default function SuppliersPage() {
               </Link>
             );
           })}
-        </Card>
+        </div>
       )}
       <AddSupplier open={adding} onClose={() => setAdding(false)} onSaved={load} />
     </div>

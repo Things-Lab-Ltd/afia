@@ -13,7 +13,7 @@ import PageHeader from "@/components/seller/PageHeader";
 import ProductPicker from "@/components/seller/ProductPicker";
 import { WhatsAppGlyph } from "@/components/PlaceDetails";
 import { Button } from "@/components/ui/Button";
-import { Badge, Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
+import { Badge, Card, EmptyState, ProductThumb, Skeleton, CARD_GRID } from "@/components/ui/Display";
 import { Field, Input, MoneyInput, Segmented, Stepper, Toggle } from "@/components/ui/Field";
 import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
@@ -85,7 +85,11 @@ function Offers() {
       {items.length === 0 ? (
         <EmptyState icon={<HandCoins className="size-7" />} title={filter === "PENDING" ? "No offers waiting" : "No offers yet"} body='Turn on "Take offers" on a product and buyers can send you a price.' />
       ) : (
-        items.map((o) => <OfferCard key={o.id} offer={o} now={at} onDone={load} />)
+        <div className={CARD_GRID}>
+          {items.map((o) => (
+            <OfferCard key={o.id} offer={o} now={at} onDone={load} />
+          ))}
+        </div>
       )}
     </div>
   );
@@ -215,7 +219,8 @@ function Codes() {
       {items.length === 0 ? (
         <EmptyState icon={<Tag className="size-7" />} title="No discount codes" body="Give buyers a code like EASTER10 to type at checkout on your store." />
       ) : (
-        items.map((c) => (
+        <div className={CARD_GRID}>
+        {items.map((c) => (
           <Card key={c.id} className="flex items-center gap-3 p-4">
             <div className="min-w-0 flex-1">
               <p className="font-mono text-lg font-bold">{c.code}</p>
@@ -234,7 +239,8 @@ function Codes() {
               <Trash2 className="size-4.5" />
             </button>
           </Card>
-        ))
+        ))}
+        </div>
       )}
       <NewCode open={adding} onClose={() => setAdding(false)} onSaved={load} />
     </div>
@@ -347,7 +353,8 @@ function FlashSales() {
       {items.length === 0 ? (
         <EmptyState icon={<Zap className="size-7" />} title="No flash sales" body="Take a percent off chosen products for a few hours or days. The sale price shows on your store and in New sale." />
       ) : (
-        items.map((s) => {
+        <div className={CARD_GRID}>
+        {items.map((s) => {
           const start = new Date(s.startsAt).getTime();
           const stop = new Date(s.endsAt).getTime();
           const state = stop <= now ? "Ended" : start > now ? "Scheduled" : "Running";
@@ -372,7 +379,8 @@ function FlashSales() {
               )}
             </Card>
           );
-        })
+        })}
+        </div>
       )}
       <NewFlashSale open={adding} onClose={() => setAdding(false)} onSaved={load} />
     </div>
@@ -490,7 +498,8 @@ function Bundles() {
       {items.length === 0 ? (
         <EmptyState icon={<Layers className="size-7" />} title="No bundles" body="Sell products together for one price, like shoe + bag. Bundles show on your store." />
       ) : (
-        items.map((b) => (
+        <div className={CARD_GRID}>
+        {items.map((b) => (
           <Card key={b.id} className="flex items-center gap-3 p-4">
             <div className="min-w-0 flex-1">
               <p className="font-semibold">
@@ -501,7 +510,8 @@ function Bundles() {
             </div>
             <Toggle checked={b.isActive} onChange={(v) => setActive(b, v)} label={`${b.name} on`} />
           </Card>
-        ))
+        ))}
+        </div>
       )}
       <NewBundle open={adding} onClose={() => setAdding(false)} onSaved={load} />
     </div>

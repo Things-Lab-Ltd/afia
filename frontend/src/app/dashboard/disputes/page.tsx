@@ -11,7 +11,7 @@ import type { Dispute } from "@/lib/types";
 import { REASON_LABEL, STATUS_LABEL, statusTone } from "@/components/trust/DisputeThread";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
-import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
+import { Badge, Card, EmptyState, Skeleton, CARD_GRID } from "@/components/ui/Display";
 import { Pills } from "@/components/ui/Pills";
 
 // Problems buyers raised about orders. Reply within 3 days, or the buyer can ask Afia to decide.
@@ -33,8 +33,9 @@ export default function DisputesPage() {
       ) : !rows.length ? (
         <EmptyState icon={<Flag className="size-7" />} title={open === "open" ? "No open problems" : "No problems yet"} body="When a buyer reports a problem with an order, it shows here." />
       ) : (
-        rows.map((d) => (
-          <Link key={d.id} href={`/dashboard/disputes/${d.id}`} className="block">
+        <div className={CARD_GRID}>
+          {rows.map((d) => (
+            <Link key={d.id} href={`/dashboard/disputes/${d.id}`} className="block">
             <Card className="space-y-1 p-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate font-semibold">{d.order.customerName ?? "Buyer"} · {d.order.number}</p>
@@ -42,8 +43,9 @@ export default function DisputesPage() {
               </div>
               <p className="text-sm text-stone-500">{REASON_LABEL[d.reason]} · {money(d.order.paidKobo)} paid · {formatDate(d.createdAt)}</p>
             </Card>
-          </Link>
-        ))
+            </Link>
+          ))}
+        </div>
       )}
     </div>
   );

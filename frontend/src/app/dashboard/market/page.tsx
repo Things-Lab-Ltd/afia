@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/components/ui/cn";
 import { useApi } from "@/lib/query";
 import Link from "next/link";
 import { Megaphone } from "lucide-react";
@@ -8,7 +9,7 @@ import { formatDateTime } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import type { MarketRequest } from "@/lib/types";
 import PageHeader from "@/components/seller/PageHeader";
-import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
+import { Badge, EmptyState, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
 
 // Buyers asking "who has it?" that matched this shop's products.
 export default function MarketRequestsPage() {
@@ -25,9 +26,9 @@ export default function MarketRequestsPage() {
       ) : !rows.length ? (
         <EmptyState icon={<Megaphone className="size-7" />} title="No requests yet" body="When a buyer asks for something you list, it shows here and you get a notification. Answer fast to win the sale." />
       ) : (
-        <Card className="divide-y divide-dashed divide-stone-200">
+        <div className={CARD_GRID}>
           {rows.map((r) => (
-            <Link key={r.id} href={`/dashboard/market/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50">
+            <Link key={r.id} href={`/dashboard/market/${r.id}`} className={cn(ROW_CARD, "flex items-center gap-3 px-4 py-3.5 transition hover:ring-stone-900/15")}>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">“{r.text}”</p>
                 <p className="text-xs text-stone-500">{[r.area, formatDateTime(r.createdAt)].filter(Boolean).join(" · ")}</p>
@@ -35,7 +36,7 @@ export default function MarketRequestsPage() {
               {r.answered ? <Badge tone="green">Answered</Badge> : r.status === "OPEN" ? <Badge tone="amber">Answer</Badge> : <Badge tone="stone">Closed</Badge>}
             </Link>
           ))}
-        </Card>
+        </div>
       )}
     </div>
   );

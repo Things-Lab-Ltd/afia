@@ -10,7 +10,7 @@ import type { ActivityEntry } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Card, EmptyState, Skeleton } from "@/components/ui/Display";
+import { EmptyState, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
 import { cn } from "@/components/ui/cn";
 
 const FILTERS = [
@@ -136,11 +136,11 @@ export default function ActivityPage() {
           {groups.map((g) => (
             <section key={g.day}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-stone-500">{g.day}</h2>
-              <Card className="divide-y divide-dashed divide-stone-200">
+              <div className={CARD_GRID}>
                 {g.items.map((row) => {
                   const { icon: Icon, className } = styleFor(row.action);
                   return (
-                    <div key={row.id} className="flex gap-3 p-4" title={formatDateTime(row.createdAt)}>
+                    <div key={row.id} className={cn(ROW_CARD, "flex gap-3 p-4")} title={formatDateTime(row.createdAt)}>
                       <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-2xl", className)}>
                         <Icon className="size-4.5" />
                       </span>
@@ -153,7 +153,7 @@ export default function ActivityPage() {
                     </div>
                   );
                 })}
-              </Card>
+              </div>
             </section>
           ))}
           {cursor && (

@@ -10,7 +10,7 @@ import { useSeller } from "@/lib/seller";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
+import { Card, EmptyState, ProductThumb, Skeleton, CARD_GRID } from "@/components/ui/Display";
 import { Textarea } from "@/components/ui/Field";
 import { Pills } from "@/components/ui/Pills";
 import { useToast } from "@/components/ui/Toast";
@@ -58,7 +58,11 @@ export default function QuestionsPage() {
           body="Buyers can ask about a product from its page. Answers help the next buyer too."
         />
       ) : (
-        list.map((q) => <QuestionCard key={q.id} q={q} onDone={load} />)
+        <div className={CARD_GRID}>
+          {list.map((q) => (
+            <QuestionCard key={q.id} q={q} onDone={load} />
+          ))}
+        </div>
       )}
     </div>
   );

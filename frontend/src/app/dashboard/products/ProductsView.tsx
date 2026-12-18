@@ -124,7 +124,7 @@ export default function ProductsView() {
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       {!products ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1600px]:grid-cols-4 min-[2100px]:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[100rem]:grid-cols-4 min-[131rem]:grid-cols-5">
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="h-24" />
           ))}
@@ -141,7 +141,7 @@ export default function ProductsView() {
       ) : shown.length === 0 ? (
         <p className="py-10 text-center text-stone-500">No products match.</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1600px]:grid-cols-4 min-[2100px]:grid-cols-5">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[100rem]:grid-cols-4 min-[131rem]:grid-cols-5">
           {shown.map((p) => {
             const options = p.variants.filter((v) => v.isActive !== false).length;
             return (

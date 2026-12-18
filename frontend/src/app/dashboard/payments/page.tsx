@@ -40,7 +40,7 @@ export default function PaymentsPage() {
       <PageHeader title="Payments" subtitle="Get paid online, safely" />
       {/* Desktop: setting up online payments on the left, transfers to check on the right. */}
       <div className={cn("grid gap-5 [&>*]:min-w-0", owner && "lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start")}>
-      <div className="space-y-4">
+      <div className="grid items-start gap-4 [&>*]:min-w-0 min-[106rem]:grid-cols-2">
       {owner &&
         (!settings ? (
           error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-64" />
@@ -305,7 +305,17 @@ function Transfers() {
     api<{ transfers: IncomingTransfer[]; waiting: Waiting[] }>(shopPath("/transfers"), { auth: true }).then(setData).catch(() => {});
   }, [shopPath]);
   useEffect(load, [load]);
-  if (!data || !data.transfers.length) return null;
+  if (!data) return null;
+  if (!data.transfers.length)
+    return (
+      <Card className="space-y-2 p-5">
+        <div className="flex items-center gap-3">
+          <ArrowDownLeft className="size-5 text-brand-600" />
+          <h2 className="font-semibold">Money in, not yet matched</h2>
+        </div>
+        <p className="text-sm text-stone-600">Nothing to check. When a transfer comes in that Afia can&rsquo;t tie to a sale, it shows here so you can match it.</p>
+      </Card>
+    );
   const match = async (t: IncomingTransfer) => {
     try {
       await api(shopPath(`/transfers/${t.id}/match`), { method: "POST", auth: true, body: { invoiceId: pick[t.id] } });
