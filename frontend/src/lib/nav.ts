@@ -21,7 +21,8 @@ export interface NavPage {
   badge?: keyof Attention;
   // The page's own content width, so the section tabs line up with it. Default: max-w-2xl.
   // "wide": the page also lets the frame grow past its usual 5xl on big screens (the home dashboard).
-  width?: "full" | "3xl" | "wide";
+  // "fill": dashboards and grids that use the whole space beside the sidebar on big screens.
+  width?: "fill" | "full" | "3xl" | "wide";
   // Other paths that belong to this page (its detail and "new" pages share the href prefix already).
   also?: string[];
 }
@@ -36,16 +37,16 @@ export interface NavGroup {
 // The seller menu: a few groups, each with its pages as tabs. Addresses never change, so links in
 // notifications and bookmarks keep working; this only decides how they're grouped.
 export const NAV: NavGroup[] = [
-  { key: "home", label: "nav.home", icon: House, pages: [{ href: "/dashboard", label: "nav.home", width: "wide" }] },
-  { key: "orders", label: "nav.orders", icon: ShoppingBag, pages: [{ href: "/dashboard/orders", label: "nav.orders", needs: "order.manage", badge: "orders", width: "full" }] },
+  { key: "home", label: "nav.home", icon: House, pages: [{ href: "/dashboard", label: "nav.home", width: "fill" }] },
+  { key: "orders", label: "nav.orders", icon: ShoppingBag, pages: [{ href: "/dashboard/orders", label: "nav.orders", needs: "order.manage", badge: "orders", width: "fill" }] },
   {
     key: "sales",
     label: "nav.sales",
     icon: ReceiptText,
     pages: [
-      { href: "/dashboard/sales", label: "nav.sales", badge: "transfers", width: "full" },
+      { href: "/dashboard/sales", label: "nav.sales", badge: "transfers", width: "fill" },
       { href: "/dashboard/approvals", label: "nav.approvals", badge: "approvals", width: "full" },
-      { href: "/dashboard/close", label: "nav.close", needs: "day.close", width: "full" },
+      { href: "/dashboard/close", label: "nav.close", needs: "day.close", width: "fill" },
       { href: "/dashboard/disputes", label: "nav.disputes", needs: "order.manage", badge: "disputes", width: "full" },
     ],
   },
@@ -54,7 +55,7 @@ export const NAV: NavGroup[] = [
     label: "nav.products",
     icon: Package,
     pages: [
-      { href: "/dashboard/products", label: "nav.products", width: "full" },
+      { href: "/dashboard/products", label: "nav.products", width: "fill" },
       { href: "/dashboard/counts", label: "nav.counts", needs: "stock.count", width: "full" },
       { href: "/dashboard/suppliers", label: "nav.suppliers", needs: "purchase.manage", also: ["/dashboard/purchases"], width: "full" },
       { href: "/dashboard/products/prices", label: "nav.prices", needs: "product.edit", width: "full" },
@@ -65,8 +66,8 @@ export const NAV: NavGroup[] = [
     label: "nav.customers",
     icon: Contact,
     pages: [
-      { href: "/dashboard/customers", label: "nav.customers", needs: "customer.view", width: "full" },
-      { href: "/dashboard/debtors", label: "nav.debtors", needs: "customer.view", width: "full" },
+      { href: "/dashboard/customers", label: "nav.customers", needs: "customer.view", width: "fill" },
+      { href: "/dashboard/debtors", label: "nav.debtors", needs: "customer.view", width: "fill" },
       { href: "/dashboard/questions", label: "nav.questions", needs: "question.answer", badge: "questions", width: "full" },
       { href: "/dashboard/market", label: "nav.market", needs: "question.answer", badge: "requests", width: "full" },
       { href: "/dashboard/reviews", label: "nav.reviews", needs: "shop.view", width: "full" },
@@ -77,9 +78,9 @@ export const NAV: NavGroup[] = [
     label: "nav.marketing",
     icon: Megaphone,
     pages: [
-      { href: "/dashboard/post", label: "nav.post", needs: "promo.manage", width: "full" },
+      { href: "/dashboard/post", label: "nav.post", needs: "promo.manage", width: "fill" },
       { href: "/dashboard/promotions", label: "nav.promotions", needs: "promo.manage", width: "full" },
-      { href: "/dashboard/invite", label: "nav.invite", needs: "shop.edit", width: "full" },
+      { href: "/dashboard/invite", label: "nav.invite", needs: "shop.edit", width: "fill" },
     ],
   },
   {
@@ -87,11 +88,11 @@ export const NAV: NavGroup[] = [
     label: "nav.reports",
     icon: ChartNoAxesCombined,
     pages: [
-      { href: "/dashboard/reports", label: "nav.overview", needs: "reports.view", width: "full" },
-      { href: "/dashboard/profit", label: "nav.profit", needs: "product.cost", width: "full" },
+      { href: "/dashboard/reports", label: "nav.overview", needs: "reports.view", width: "fill" },
+      { href: "/dashboard/profit", label: "nav.profit", needs: "product.cost", width: "fill" },
       { href: "/dashboard/expenses", label: "nav.expenses", needs: "expense.record", width: "full" },
       { href: "/dashboard/report", label: "nav.report", needs: "reports.view", width: "full" },
-      { href: "/dashboard/insights", label: "nav.insights", needs: "reports.view", width: "full" },
+      { href: "/dashboard/insights", label: "nav.insights", needs: "reports.view", width: "fill" },
       { href: "/dashboard/shifts", label: "nav.shifts", needs: "reports.view", width: "full" },
     ],
   },
@@ -100,9 +101,9 @@ export const NAV: NavGroup[] = [
     label: "nav.store",
     icon: Store,
     pages: [
-      { href: "/dashboard/store", label: "nav.store", also: ["/dashboard/shops"], width: "full" },
+      { href: "/dashboard/store", label: "nav.store", also: ["/dashboard/shops"], width: "fill" },
       { href: "/dashboard/payments", label: "nav.payments", needs: "sale.confirmTransfer", width: "full" },
-      { href: "/dashboard/staff", label: "nav.staff", needs: "staff.manage", width: "full" },
+      { href: "/dashboard/staff", label: "nav.staff", needs: "staff.manage", width: "fill" },
       { href: "/dashboard/activity", label: "nav.activity", needs: "activity.view", width: "full" },
     ],
   },

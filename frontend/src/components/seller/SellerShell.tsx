@@ -132,8 +132,14 @@ export default function SellerShell({ children }: { children: React.ReactNode })
       <AccessWatcher />
       <ShopPhoneIdleLock />
 
-      {/* Wide pages (lists, reports) use the whole space beside the sidebar; forms stay a readable column. */}
-      <main className={cn("px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8", here?.page.width === "wide" || here?.page.width === "full" || WIDE.has(pathname) ? "max-w-none" : "mx-auto max-w-5xl")}>
+      {/* Dashboards and grids ("fill") use the whole space beside the sidebar on big screens; lists of
+          rows, and every detail or "new" page under a section, stay at 88rem, centred; forms are narrower. */}
+      <main
+        className={cn(
+          "px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8",
+          here?.page.width === "fill" && here.page.href === pathname ? "max-w-none" : here?.page.width === "fill" || here?.page.width === "wide" || here?.page.width === "full" || WIDE.has(pathname) ? "mx-auto max-w-[88rem]" : "mx-auto max-w-5xl"
+        )}
+      >
         {sectionTabs && here && <SectionTabs group={sectionTabs} pathname={pathname} attention={attention} label={(k) => t(k)} width={here.page.width} />}
         {children}
       </main>
@@ -245,7 +251,7 @@ function SectionTabs({
     <div
       className={cn(
         "-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-auto sm:px-0",
-        width === "full" || width === "wide" ? "sm:max-w-none" : width === "3xl" ? "sm:max-w-3xl" : "sm:max-w-2xl"
+        width === "fill" || width === "full" || width === "wide" ? "sm:max-w-none" : width === "3xl" ? "sm:max-w-3xl" : "sm:max-w-2xl"
       )}
     >
       <div className="flex w-max gap-1.5">
