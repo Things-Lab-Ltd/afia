@@ -6,7 +6,7 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { QueryProvider } from "@/lib/query";
 import { ToastProvider } from "@/components/ui/Toast";
-import { BRAND, TAGLINE } from "@/lib/brand";
+import { BRAND, PARENT, TAGLINE } from "@/lib/brand";
 import { LanguageProvider } from "@/lib/i18n";
 import CartSync from "@/components/CartSync";
 import CartSavePrompt from "@/components/CartSavePrompt";
@@ -19,6 +19,9 @@ export const metadata: Metadata = {
   title: { default: `${BRAND} — ${TAGLINE}`, template: `%s · ${BRAND}` },
   description: "Shop from stores online and on the map: see what's in stock, compare prices, order or visit.",
   applicationName: BRAND,
+  authors: [{ name: PARENT }],
+  creator: PARENT,
+  publisher: PARENT,
   // Makes preview image links absolute (WhatsApp and others need full URLs).
   metadataBase: new URL(mainUrl("/")),
 };

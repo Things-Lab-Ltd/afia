@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 import Logo from "@/components/brand/Logo";
+import ParentCredit from "@/components/brand/ParentCredit";
 
 const RESEND_AFTER = 30;
 
@@ -111,9 +112,12 @@ function Login() {
       <section className="relative hidden overflow-hidden bg-brand-900 p-12 text-white lg:flex lg:flex-col">
         <div className="absolute -right-24 -top-24 size-96 rounded-full bg-brand-700/50 blur-2xl" />
         <div className="absolute -bottom-32 -left-16 size-96 rounded-full bg-marigold-500/20 blur-3xl" />
-        <Link href="/" className="relative font-display text-2xl font-semibold">
-          <Logo tone="light" />
-        </Link>
+        <div className="relative flex items-baseline gap-3">
+          <Link href="/" className="font-display text-2xl font-semibold">
+            <Logo tone="light" />
+          </Link>
+          <ParentCredit tone="light" />
+        </div>
         <div className="relative mt-auto max-w-md">
           <h2 className="text-4xl font-bold leading-tight">{asSeller ? "Run your shop from your phone. Get found by buyers next door." : "Find it nearby. Keep it in your cart."}</h2>
           <ul className="mt-8 space-y-4 text-brand-100">
@@ -146,9 +150,12 @@ function Login() {
 
       {/* Form */}
       <section className="flex flex-col px-6 py-8 sm:px-12">
-        <Link href="/" className="font-display text-xl font-semibold text-brand-800 lg:hidden">
-          <Logo />
-        </Link>
+        <div className="flex items-baseline gap-3 lg:hidden">
+          <Link href="/" className="font-display text-xl font-semibold text-brand-800">
+            <Logo />
+          </Link>
+          <ParentCredit />
+        </div>
         <div className="mx-auto my-auto w-full max-w-sm py-10">
           {user && !leaving ? (
             // Already signed in on this browser: say as whom, rather than jumping somewhere unexpected.

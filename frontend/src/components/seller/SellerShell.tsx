@@ -19,6 +19,7 @@ import AccessWatcher from "./AccessWatcher";
 import Outbox from "./Outbox";
 import { ShopPhoneIdleLock, SwitchPersonButton } from "./ShopPhoneLock";
 import Logo from "@/components/brand/Logo";
+import ParentCredit from "@/components/brand/ParentCredit";
 import { useState } from "react";
 
 // Phone bottom bar: these two groups either side of the centre "New sale" button, then
@@ -111,6 +112,7 @@ export default function SellerShell({ children }: { children: React.ReactNode })
               <LogOut className="size-4.5" /> {t("nav.logout")}
             </button>
           )}
+          <ParentCredit className="px-3 pt-2" />
         </div>
       </aside>
 
@@ -200,6 +202,7 @@ export default function SellerShell({ children }: { children: React.ReactNode })
             <ExternalLink className="size-4" /> {t("nav.viewStore")}
           </a>
         )}
+        <ParentCredit className="mt-3 text-center" />
       </Sheet>
     </div>
   );

@@ -12,7 +12,7 @@ import StallTag, { stallText } from "@/components/shopper/StallTag";
 import { money } from "@/lib/format";
 import { stateLabel } from "@/lib/states";
 import LandingCartLink from "@/components/landing/LandingCartLink";
-import { BRAND, TAGLINE } from "@/lib/brand";
+import { BRAND, PARENT, TAGLINE } from "@/lib/brand";
 
 export const metadata: Metadata = { title: { absolute: `${BRAND} — ${TAGLINE}` } };
 
@@ -241,9 +241,12 @@ export default async function Home() {
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-stone-500 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <Logo className="text-xl" />
-            <span>© <CurrentYear /> · Made in Enugu</span>
+            <span>© <CurrentYear /> {PARENT} · Made in Enugu</span>
           </div>
-          <div className="flex gap-5">
+          <div className="flex flex-wrap items-center gap-5">
+            <span className="w-full sm:w-auto">
+              {BRAND} is a <span className="font-semibold text-stone-700">{PARENT}</span> product
+            </span>
             <Link href="/explore" className="hover:text-ink">Explore shops</Link>
             <Link href="/login?as=seller" className="hover:text-ink">Sell on Afia</Link>
           </div>

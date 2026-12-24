@@ -118,7 +118,7 @@ const renderEmail = (o) => {
       </td></tr>
 
       <tr><td align="center" style="padding:22px 24px 8px;font-family:${FONT};font-size:12px;line-height:19px;color:${C.muted}">
-        <a href="${esc(home)}" style="color:${C.brand};font-weight:700;text-decoration:none">Afia</a> · Enugu, Nigeria<br>
+        <a href="${esc(home)}" style="color:${C.brand};font-weight:700;text-decoration:none">Afia</a>, a Things Lab product · Enugu, Nigeria<br>
         ${esc(o.reason)}
       </td></tr>
 
