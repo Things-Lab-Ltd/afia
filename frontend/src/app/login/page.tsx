@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { safeNext } from "@/lib/config";
-import { ArrowLeft, BadgeCheck, Bell, MapPin, Package, ReceiptText, ShoppingBag } from "lucide-react";
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Bell,
+  MapPin,
+  Package,
+  ReceiptText,
+  ShoppingBag,
+} from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { localPhone } from "@/lib/format";
@@ -40,7 +48,10 @@ function Login() {
   const [leaving, setLeaving] = useState(false);
   const done = useCallback(async () => {
     setLeaving(true);
-    if (next) return next.startsWith("/") ? router.replace(next) : window.location.replace(next);
+    if (next)
+      return next.startsWith("/")
+        ? router.replace(next)
+        : window.location.replace(next);
     if (asSeller) return router.replace("/dashboard");
     // No place to go back to: people with a shop (theirs, or one they work at) go to it; shoppers
     // go to their account. If the check fails, the account page links to the dashboard anyway.
@@ -52,7 +63,10 @@ function Login() {
   const { user, loading, requestCode, verifyCode, signIn, logout } = useAuth();
   const options = useAuthOptions();
   const toast = useToast();
-  const [method, setMethod] = useState<"phone" | "email">("phone");
+  const [picked, setMethod] = useState<"phone" | "email">("phone");
+  // Phone login needs an SMS provider. Until there is one, only email (and Google) are offered.
+  const phoneOn = Boolean(options?.phoneCodes);
+  const method = phoneOn ? picked : "email";
   const [step, setStep] = useState<"phone" | "code">("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -72,7 +86,10 @@ function Login() {
       toast(errorMessage(err), "error");
       throw err;
     });
-    if (session.passwordRemoved) toast("Signed in. Your old password was removed because this email had never been confirmed. Set a new one under Account → Login & security.");
+    if (session.passwordRemoved)
+      toast(
+        "Signed in. Your old password was removed because this email had never been confirmed. Set a new one under Account → Login & security.",
+      );
     done();
   };
 
@@ -119,18 +136,40 @@ function Login() {
           <ParentCredit tone="light" />
         </div>
         <div className="relative mt-auto max-w-md">
-          <h2 className="text-4xl font-bold leading-tight">{asSeller ? "Run your shop from your phone. Get found by buyers next door." : "Find it nearby. Keep it in your cart."}</h2>
+          <h2 className="text-4xl font-bold leading-tight">
+            {asSeller
+              ? "Run your shop from your phone. Get found by buyers next door."
+              : "Find it nearby. Keep it in your cart."}
+          </h2>
           <ul className="mt-8 space-y-4 text-brand-100">
             {(asSeller
               ? [
-                  { icon: ReceiptText, text: "Invoices and receipts your customers get on WhatsApp" },
-                  { icon: Package, text: "Stock that updates itself every time you sell" },
-                  { icon: MapPin, text: "Your shop on the map for everyone searching nearby" },
+                  {
+                    icon: ReceiptText,
+                    text: "Invoices and receipts your customers get on WhatsApp",
+                  },
+                  {
+                    icon: Package,
+                    text: "Stock that updates itself every time you sell",
+                  },
+                  {
+                    icon: MapPin,
+                    text: "Your shop on the map for everyone searching nearby",
+                  },
                 ]
               : [
-                  { icon: ShoppingBag, text: "Your cart, saved on any phone you sign in on" },
-                  { icon: Bell, text: "Follow shops and hear about their sales first" },
-                  { icon: ReceiptText, text: "Your orders and receipts in one place" },
+                  {
+                    icon: ShoppingBag,
+                    text: "Your cart, saved on any phone you sign in on",
+                  },
+                  {
+                    icon: Bell,
+                    text: "Follow shops and hear about their sales first",
+                  },
+                  {
+                    icon: ReceiptText,
+                    text: "Your orders and receipts in one place",
+                  },
                 ]
             ).map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-3">
@@ -144,14 +183,21 @@ function Login() {
         </div>
         <div className="relative mt-12 flex items-center gap-3 rounded-3xl bg-white/10 p-4 backdrop-blur">
           <BadgeCheck className="size-6 text-marigold-400" />
-          <p className="text-sm text-brand-100">{asSeller ? "Free for shops across Nigeria. No card needed." : "Selling too? The same account runs your shop."}</p>
+          <p className="text-sm text-brand-100">
+            {asSeller
+              ? "Free for shops across Nigeria. No card needed."
+              : "Selling too? The same account runs your shop."}
+          </p>
         </div>
       </section>
 
       {/* Form */}
       <section className="flex flex-col px-6 py-8 sm:px-12">
         <div className="flex items-baseline gap-3 lg:hidden">
-          <Link href="/" className="font-display text-xl font-semibold text-brand-800">
+          <Link
+            href="/"
+            className="font-display text-xl font-semibold text-brand-800"
+          >
             <Logo />
           </Link>
           <ParentCredit />
@@ -162,19 +208,38 @@ function Login() {
             <div>
               <h1 className="text-3xl font-bold">You&apos;re signed in</h1>
               <p className="mt-2 text-stone-600">
-                as <span className="font-semibold text-ink">{user.name || (user.phone ? localPhone(user.phone) : user.email)}</span>
-                {user.name && <span className="block text-sm">{user.phone ? localPhone(user.phone) : user.email}</span>}
+                as{" "}
+                <span className="font-semibold text-ink">
+                  {user.name ||
+                    (user.phone ? localPhone(user.phone) : user.email)}
+                </span>
+                {user.name && (
+                  <span className="block text-sm">
+                    {user.phone ? localPhone(user.phone) : user.email}
+                  </span>
+                )}
               </p>
               <Button size="lg" className="mt-8 w-full" onClick={done}>
                 Continue
               </Button>
-              <Button variant="secondary" size="lg" className="mt-3 w-full" onClick={() => logout()}>
+              <Button
+                variant="secondary"
+                size="lg"
+                className="mt-3 w-full"
+                onClick={() => logout()}
+              >
                 Use another account
               </Button>
             </div>
           ) : loading && !leaving ? null : step === "phone" ? (
             <>
-              <h1 className="text-3xl font-bold">{asSeller ? "Sign in to your shop" : next ? "Welcome to Afia" : "Sign in to Afia"}</h1>
+              <h1 className="text-3xl font-bold">
+                {asSeller
+                  ? "Sign in to your shop"
+                  : next
+                    ? "Welcome to Afia"
+                    : "Sign in to Afia"}
+              </h1>
               <p className="mt-2 text-stone-600">
                 {asSeller
                   ? "New or returning, it's the same few steps."
@@ -183,29 +248,40 @@ function Login() {
 
               {options?.google && (
                 <div className="mt-8 space-y-5">
-                  <GoogleButton clientId={options.google.clientId} onCredential={(credential) => finish(signIn("/api/auth/google", { credential }))} />
+                  <GoogleButton
+                    clientId={options.google.clientId}
+                    onCredential={(credential) =>
+                      finish(signIn("/api/auth/google", { credential }))
+                    }
+                  />
                   <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-stone-400">
-                    <span className="h-px flex-1 bg-stone-200" /> or <span className="h-px flex-1 bg-stone-200" />
+                    <span className="h-px flex-1 bg-stone-200" /> or{" "}
+                    <span className="h-px flex-1 bg-stone-200" />
                   </div>
                 </div>
               )}
 
-              <Segmented
-                className={options?.google ? "mt-5" : "mt-8"}
-                value={method}
-                onChange={(m) => {
-                  setMethod(m);
-                  setError(null);
-                }}
-                options={[
-                  { value: "phone", label: "Phone number" },
-                  { value: "email", label: "Email" },
-                ]}
-              />
+              {phoneOn && (
+                <Segmented
+                  className={options?.google ? "mt-5" : "mt-8"}
+                  value={method}
+                  onChange={(m) => {
+                    setMethod(m);
+                    setError(null);
+                  }}
+                  options={[
+                    { value: "phone", label: "Phone number" },
+                    { value: "email", label: "Email" },
+                  ]}
+                />
+              )}
 
               {method === "phone" ? (
                 <form onSubmit={sendCode} className="mt-5">
-                  <label htmlFor="phone" className="block text-sm font-semibold">
+                  <label
+                    htmlFor="phone"
+                    className="block text-sm font-semibold"
+                  >
                     Phone number
                   </label>
                   <div className="mt-1.5 flex h-14 items-center rounded-2xl bg-white ring-1 ring-inset ring-stone-200 focus-within:ring-2 focus-within:ring-brand-500">
@@ -225,37 +301,82 @@ function Login() {
                       autoFocus
                     />
                   </div>
-                  {error && <p className="mt-3 text-sm font-medium text-red-700">{error}</p>}
-                  <Button type="submit" size="lg" className="mt-6 w-full" loading={busy}>
+                  {error && (
+                    <p className="mt-3 text-sm font-medium text-red-700">
+                      {error}
+                    </p>
+                  )}
+                  <Button
+                    type="submit"
+                    size="lg"
+                    className="mt-6 w-full"
+                    loading={busy}
+                  >
                     Send code
                   </Button>
-                  <p className="mt-4 text-center text-xs text-stone-500">We&apos;ll text you a 6-digit code. Standard SMS rates may apply.</p>
+                  <p className="mt-4 text-center text-xs text-stone-500">
+                    We&apos;ll text you a 6-digit code. Standard SMS rates may
+                    apply.
+                  </p>
                 </form>
               ) : (
-                <EmailLogin emailCodes={Boolean(options?.emailCodes)} finish={finish} />
+                <>
+                  <EmailLogin
+                    emailCodes={Boolean(options?.emailCodes)}
+                    finish={finish}
+                  />
+                  {options && !phoneOn && (
+                    <p className="mt-6 text-center text-xs text-stone-400">
+                      Signing in with a phone number is coming soon.
+                    </p>
+                  )}
+                </>
               )}
             </>
           ) : (
             <div>
-              <button type="button" onClick={() => setStep("phone")} className="-ml-2 mb-6 flex items-center gap-1 rounded-full px-2 py-1 text-sm font-semibold text-stone-600 hover:bg-stone-100">
+              <button
+                type="button"
+                onClick={() => setStep("phone")}
+                className="-ml-2 mb-6 flex items-center gap-1 rounded-full px-2 py-1 text-sm font-semibold text-stone-600 hover:bg-stone-100"
+              >
                 <ArrowLeft className="size-4" /> Change number
               </button>
               <h1 className="text-3xl font-bold">Enter the code</h1>
               <p className="mt-2 text-stone-600">
-                We sent 6 digits to <span className="font-semibold text-ink">{phone}</span>
+                We sent 6 digits to{" "}
+                <span className="font-semibold text-ink">{phone}</span>
               </p>
               <div className="mt-8">
-                <OtpInput value={code} onChange={setCode} onComplete={verify} disabled={busy} />
+                <OtpInput
+                  value={code}
+                  onChange={setCode}
+                  onComplete={verify}
+                  disabled={busy}
+                />
               </div>
-              {error && <p className="mt-3 text-sm font-medium text-red-700">{error}</p>}
-              <Button size="lg" className="mt-6 w-full" loading={busy} disabled={code.length !== 6} onClick={() => verify()}>
+              {error && (
+                <p className="mt-3 text-sm font-medium text-red-700">{error}</p>
+              )}
+              <Button
+                size="lg"
+                className="mt-6 w-full"
+                loading={busy}
+                disabled={code.length !== 6}
+                onClick={() => verify()}
+              >
                 Continue
               </Button>
               <p className="mt-5 text-center text-sm text-stone-500">
                 {wait > 0 ? (
                   <>Resend code in 0:{String(wait).padStart(2, "0")}</>
                 ) : (
-                  <button type="button" onClick={() => sendCode()} disabled={busy} className="font-semibold text-brand-700">
+                  <button
+                    type="button"
+                    onClick={() => sendCode()}
+                    disabled={busy}
+                    className="font-semibold text-brand-700"
+                  >
                     Resend code
                   </button>
                 )}

@@ -2,7 +2,7 @@ const crypto = require("crypto");
 const prisma = require("../../config/prismaClient");
 const AppError = require("../../utils/AppError");
 const { OTP } = require("../../config/constants");
-const { sendSms } = require("./sms.service");
+const { sendSms, smsAvailable } = require("./sms.service");
 
 const generateCode = () => String(crypto.randomInt(0, 10 ** OTP.length)).padStart(OTP.length, "0");
 
@@ -17,6 +17,9 @@ const codesMatch = (a, b) => {
 };
 
 const requestOtp = async (phone) => {
+  if (!smsAvailable()) {
+    throw new AppError(503, "Phone codes aren't available yet. Use email or Google for now.", undefined, "SMS_OFF");
+  }
   const since = new Date(Date.now() - 60 * 60 * 1000);
   const recent = await prisma.otpCode.count({ where: { phone, createdAt: { gte: since } } });
   if (recent >= OTP.maxSendsPerHour) {

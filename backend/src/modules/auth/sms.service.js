@@ -1,13 +1,23 @@
-// Sends SMS through Termii in production; logs to the console in development.
-const sendSms = async (to, message) => {
-  const provider = process.env.SMS_PROVIDER || "console";
+// Sends SMS. SMS_PROVIDER=termii uses Termii (needs TERMII_API_KEY). Otherwise texts are printed to
+// the console in development, and SMS is OFF in production (console is never used there): phone
+// login is then hidden and phone codes are refused, instead of "sending" codes nobody receives.
+const provider = () => {
+  const name = process.env.SMS_PROVIDER || "console";
+  if (name === "termii") return process.env.TERMII_API_KEY ? "termii" : null;
+  if (name === "console") return process.env.NODE_ENV === "production" ? null : "console";
+  throw new Error(`Unknown SMS_PROVIDER "${name}"`);
+};
 
-  if (provider === "console") {
+const smsAvailable = () => provider() !== null;
+
+const sendSms = async (to, message) => {
+  const via = provider();
+  if (!via) throw new Error("SMS is off (set SMS_PROVIDER=termii and TERMII_API_KEY)");
+
+  if (via === "console") {
     console.log(`[sms] to ${to}: ${message}`);
     return;
   }
-
-  if (provider !== "termii") throw new Error(`Unknown SMS_PROVIDER "${provider}"`);
 
   const res = await fetch(`${process.env.TERMII_BASE_URL}/api/sms/send`, {
     method: "POST",
@@ -29,4 +39,4 @@ const sendSms = async (to, message) => {
   }
 };
 
-module.exports = { sendSms };
+module.exports = { sendSms, smsAvailable };

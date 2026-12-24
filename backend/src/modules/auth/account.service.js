@@ -5,6 +5,7 @@ const { hashPassword, verifyPassword, needsRehash, burnTime, passwordProblem } =
 const { requestEmailCode, verifyEmailCode } = require("./emailCode.service");
 const { requestOtp, verifyOtp } = require("./otp.service");
 const { mailAvailable } = require("./mail.service");
+const { smsAvailable } = require("./sms.service");
 const google = require("./google");
 const { linkInvites } = require("../members/member.service");
 const { sendSecurityEmail } = require("./securityEmail");
@@ -24,7 +25,7 @@ const publicUser = (u) => ({
   google: Boolean(u.googleId),
 });
 
-const options = () => ({ google: google.available() ? { clientId: process.env.GOOGLE_CLIENT_ID } : null, emailCodes: mailAvailable() });
+const options = () => ({ google: google.available() ? { clientId: process.env.GOOGLE_CLIENT_ID } : null, emailCodes: mailAvailable(), phoneCodes: smsAvailable() });
 
 const checkPassword = (password, email) => {
   const problem = passwordProblem(password, { email });

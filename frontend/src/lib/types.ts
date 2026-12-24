@@ -30,6 +30,8 @@ export interface User {
 export interface AuthOptions {
   google: { clientId: string } | null;
   emailCodes: boolean;
+  // Phone login by SMS code. Off until an SMS provider is set up.
+  phoneCodes?: boolean;
 }
 
 // What every login answers with. passwordRemoved: an unconfirmed account's password was removed
