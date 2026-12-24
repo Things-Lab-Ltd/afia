@@ -137,12 +137,12 @@ export function RollLine({
           {!detail && invoice.source === "STOREFRONT" && <span className="text-sm font-semibold text-brand-700"> · {invoice.fulfillment === "DELIVERY" ? "Delivery" : "Pickup"}</span>}
           {by && <span className="text-sm text-stone-500"> · by {by}</span>}
         </span>
-        {/* Second line: what and how, then the number people search for. The name keeps the first line. */}
+        {/* Second line: what and how, then the number people search for (not on phones: the sale shows it). */}
         {detail && (
           <span className="block truncate text-xs text-stone-500">
             {items != null && (items === 1 ? "1 item" : `${items} items`)}
             {invoice.source === "STOREFRONT" && <span className="font-semibold text-brand-700"> · {invoice.fulfillment === "DELIVERY" ? "Delivery" : "Pickup"}</span>}
-            <span className="font-mono text-[11px] text-stone-400"> · {ref}</span>
+            <span className="hidden font-mono text-[11px] text-stone-400 sm:inline"> · {ref}</span>
           </span>
         )}
       </span>

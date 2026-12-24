@@ -40,7 +40,7 @@ export default function DebtorsPage() {
           <EmptyState icon={<HandCoins className="size-7" />} title="Nobody owes you" body="When you sell on credit, the customer shows here until they pay it all." />
         </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+        <div className="grid gap-5 lg:grid-cols-[22rem_minmax(0,42rem)] lg:items-start">
           <section className="relative overflow-hidden rounded-[28px] bg-brand-950 p-6 text-white lg:sticky lg:top-6">
             <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-brand-600/30 blur-3xl" />
             <p className="relative text-[11px] font-bold uppercase tracking-[0.16em] text-marigold-400">Owed to you</p>
