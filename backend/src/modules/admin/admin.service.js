@@ -159,7 +159,7 @@ const pendingKyc = () =>
     where: { kycStatus: "PENDING" },
     orderBy: { updatedAt: "asc" },
     take: 100,
-    select: { id: true, name: true, slug: true, status: true, owner: { select: { name: true, phone: true } }, kycChecks: { orderBy: { createdAt: "desc" }, take: 1, select: { kind: true, idLast4: true, nameOnRecord: true, failureReason: true, createdAt: true } } },
+    select: { id: true, name: true, slug: true, status: true, owner: { select: { name: true, phone: true, email: true } }, kycChecks: { orderBy: { createdAt: "desc" }, take: 1, select: { kind: true, idLast4: true, nameOnRecord: true, failureReason: true, createdAt: true } } },
   });
 
 module.exports = { pendingKyc, getStats, listShops, getShop, applyAction, QUEUE_WHERE };

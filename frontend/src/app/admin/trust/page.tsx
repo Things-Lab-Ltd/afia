@@ -13,7 +13,7 @@ import { Segmented } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 
 type Tab = "disputes" | "reports" | "kyc";
-type PendingKyc = { id: string; name: string; slug: string; status: string; owner: { name: string | null; phone: string | null }; kycChecks: { kind: string; idLast4: string; nameOnRecord: string | null; failureReason: string | null; createdAt: string }[] };
+type PendingKyc = { id: string; name: string; slug: string; status: string; owner: { name: string | null; phone: string | null; email: string | null }; kycChecks: { kind: string; idLast4: string; nameOnRecord: string | null; failureReason: string | null; createdAt: string }[] };
 
 // Afia's trust desk: problems buyers asked Afia to decide, vendor reports, ID checks waiting.
 export default function TrustDesk() {
@@ -105,14 +105,18 @@ function Kyc() {
   }, []);
   if (error) return <p className="text-red-700">{error}</p>;
   if (!rows) return <Skeleton className="h-40" />;
-  if (!rows.length) return <EmptyState icon={<ShieldAlert className="size-7" />} title="No ID checks waiting" body="Checks come here when an ID was already used by a suspended shop." />;
+  if (!rows.length) return <EmptyState icon={<ShieldAlert className="size-7" />} title="No ID checks waiting" body="Sellers asking to be verified come here, and any ID already used by a suspended shop." />;
   return (
     <div className="grid gap-3 md:grid-cols-2">
       {rows.map((s) => (
         <Link key={s.id} href={`/admin/shops/${s.id}`}>
           <Card className="space-y-1 p-4">
             <p className="font-semibold">{s.name}</p>
-            <p className="text-sm text-stone-500">Owner {s.owner.name ?? "—"} · {localPhone(s.owner.phone)}</p>
+            <p className="text-sm text-stone-500">
+              Owner {s.owner.name ?? "—"}
+              {s.owner.phone && ` · ${localPhone(s.owner.phone)}`}
+              {s.owner.email && ` · ${s.owner.email}`}
+            </p>
             {s.kycChecks[0] && <p className="text-sm">{s.kycChecks[0].kind} ····{s.kycChecks[0].idLast4}{s.kycChecks[0].nameOnRecord ? ` · ${s.kycChecks[0].nameOnRecord}` : ""}</p>}
           </Card>
         </Link>

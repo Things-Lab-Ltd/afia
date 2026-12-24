@@ -70,7 +70,10 @@ const test = {
   },
 };
 
+// null: no partner, so sellers ask and Afia verifies them by hand. KYC_PROVIDER=manual forces that
+// (e.g. to try the hand-check flow in development).
 const kycProvider = () => {
+  if (process.env.KYC_PROVIDER === "manual") return null;
   if (process.env.KYC_PROVIDER === "dojah" && process.env.DOJAH_APP_ID && process.env.DOJAH_SECRET_KEY) return dojah;
   if (process.env.NODE_ENV === "production") return null;
   return test;

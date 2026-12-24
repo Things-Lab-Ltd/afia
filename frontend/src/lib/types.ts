@@ -486,6 +486,8 @@ export interface PaymentSettings {
   layawayDays: number;
   layawayMinBps: number;
   kycStatus: KycStatus;
+  /** "manual" until an ID-check partner is live: the seller asks, Afia checks by hand. */
+  idChecks?: "auto" | "manual";
   lastCheck: { kind: "BVN" | "NIN" | "CAC"; status: KycStatus; idLast4: string; failureReason: string | null; createdAt: string } | null;
   // needsUpdate: saved with the payment provider Afia used before; has to be saved again.
   payout: { bankCode: string; bankName: string; accountNumber: string; accountName: string; needsUpdate: boolean } | null;

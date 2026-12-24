@@ -6,6 +6,7 @@ const { getShopAccess } = require("../access/access.service");
 const { logActivity } = require("../activity/activity.service");
 const { gateway, enabled, feeBps, payoutReady } = require("./gateway");
 const { kycProvider } = require("./kycProvider");
+const { notify } = require("../notifications/notification.service");
 
 // ---------- Banks and payout account ----------
 
@@ -43,6 +44,8 @@ const paymentSettings = async (shopId, userId) => {
     layawayDays: shop.layawayDays,
     layawayMinBps: shop.layawayMinBps,
     kycStatus: shop.kycStatus,
+    // "manual": no ID-check partner yet, so a submission is a request Afia reviews by hand.
+    idChecks: kycProvider() ? "auto" : "manual",
     lastCheck: shop.kycChecks[0] ?? null,
     payout: payoutView(shop.payout),
     dedicatedAccount: shop.dedicatedAccount,
@@ -117,13 +120,15 @@ const verifyIdentity = async (shopId, user, { kind, number: typed, companyType }
   const { shop } = await getShopAccess(shopId, user.id, "shop.edit");
   await limit(`kyc:${shopId}`, 5, 86_400_000, "Too many ID checks today. Try again tomorrow.");
   const provider = kycProvider();
-  if (!provider) throw new AppError(503, "ID checks aren't available yet");
-  const owner = await prisma.user.findUnique({ where: { id: user.id }, select: { name: true } });
+  const owner = await prisma.user.findUnique({ where: { id: user.id }, select: { name: true, phone: true } });
   const names = splitName(owner.name);
   if (kind !== "CAC" && (!names.firstName || !names.lastName)) throw new AppError(400, "Add your full name (first and last) to your profile first, as it is on your ID");
   const full = await prisma.shop.findUnique({ where: { id: shopId }, select: { name: true } });
   // RC 1234 and BN 1234 are different registrations, so the type is part of a CAC's fingerprint.
-  const hash = idHash(kind === "CAC" ? `CAC:${companyType}` : kind, number);
+  const hashOf = () => idHash(kind === "CAC" ? `CAC:${companyType}` : kind, number);
+  // By hand, a missing fingerprint secret isn't fatal: the fingerprint only spots reused IDs.
+  if (!provider) return requestManualCheck({ shopId, shop, user, owner, shopName: full.name, kind, companyType, number, hash: process.env.KYC_HASH_SECRET || process.env.NODE_ENV !== "production" ? hashOf() : null });
+  const hash = hashOf();
 
   // The same ID on a suspended shop isn't accepted again without Afia looking at it.
   const reused = await prisma.shopKyc.findFirst({ where: { idHash: hash, status: "VERIFIED", shop: { status: "SUSPENDED" } }, select: { id: true } });
@@ -152,6 +157,26 @@ const verifyIdentity = async (shopId, user, { kind, number: typed, companyType }
   });
 };
 
+// No ID-check partner yet (Dojah not live): the submission waits for Afia to check it by hand. Only the
+// last 4 digits and a fingerprint are kept, as with automatic checks; Afia contacts the owner to confirm.
+const requestManualCheck = async ({ shopId, shop, user, owner, shopName, kind, companyType, number, hash }) => {
+  if (shop.kycStatus === "VERIFIED") throw new AppError(400, "You're already verified");
+  if (shop.kycStatus === "PENDING") throw new AppError(409, "Your request is with Afia already. We'll tell you when it's done.");
+  return prisma.$transaction(async (tx) => {
+    const check = await tx.shopKyc.create({
+      data: { shopId, kind, companyType: kind === "CAC" ? companyType : null, consentAt: new Date(), status: "PENDING", idLast4: number.slice(-4), idHash: hash, nameOnRecord: null, providerRef: null, failureReason: "Afia will check this by hand", decidedAt: null },
+      select: { kind: true, status: true, idLast4: true, failureReason: true, createdAt: true },
+    });
+    await tx.shop.update({ where: { id: shopId }, data: { kycStatus: "PENDING" } });
+    await logActivity(tx, { shopId, actor: user, action: "payments.kyc", entityType: "shop", entityId: shopId, summary: `Asked Afia to verify (${kind} ····${number.slice(-4)})` });
+    const admins = (await tx.user.findMany({ where: { role: "ADMIN" }, select: { id: true }, take: 50 })).map((u) => u.id);
+    if (admins.length) {
+      await notify(tx, { userIds: admins, type: "admin.kyc", title: `Verify: ${shopName}`, body: `${owner.name ?? "The owner"} sent their ${kind} (····${number.slice(-4)})${owner.phone ? ` · ${owner.phone}` : ""}`, url: "/admin/trust" });
+    }
+    return check;
+  });
+};
+
 // Admin decides a check that needs a person (or overturns one).
 const adminDecideKyc = async (shopId, admin, { status, reason }) => {
   const shop = await prisma.shop.findUnique({ where: { id: shopId }, select: { id: true } });
@@ -161,6 +186,16 @@ const adminDecideKyc = async (shopId, admin, { status, reason }) => {
     if (last?.status === "PENDING") await tx.shopKyc.update({ where: { id: last.id }, data: { status, failureReason: reason ?? null, decidedAt: new Date() } });
     const updated = await tx.shop.update({ where: { id: shopId }, data: { kycStatus: status, ...(status !== "VERIFIED" && { cardPayments: false }) }, select: { kycStatus: true } });
     await logActivity(tx, { shopId, actor: admin, action: "admin.kyc", entityType: "shop", entityId: shopId, summary: `Afia marked the seller ${status.toLowerCase()}${reason ? `: ${reason}` : ""}` });
+    // The owner hears the decision (they may be waiting to take online payments).
+    const owner = await tx.shop.findUnique({ where: { id: shopId }, select: { ownerId: true } });
+    await notify(tx, {
+      userIds: [owner.ownerId],
+      shopId,
+      type: "shop.kyc",
+      title: status === "VERIFIED" ? "You're verified" : "We couldn't verify you",
+      body: status === "VERIFIED" ? "Add your bank account to start taking payments online." : reason || "Check your details and try again.",
+      url: "/dashboard/payments",
+    });
     return updated;
   });
 };

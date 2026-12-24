@@ -6,7 +6,8 @@ import { ArrowDownLeft, BadgeCheck, Banknote, Building2, Copy, CreditCard, Landm
 import { api, errorMessage } from "@/lib/api";
 import { formatDateTime, money } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
-import type { IncomingTransfer, PaymentSettings } from "@/lib/types";
+import { useAuth } from "@/lib/auth";
+import type { IncomingTransfer, PaymentSettings, User } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
@@ -91,11 +92,23 @@ function Identity({ settings, onDone }: { settings: PaymentSettings; onDone: () 
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const verified = settings.kycStatus === "VERIFIED";
+  const manual = settings.idChecks === "manual";
+  // BVN and NIN are matched to the owner's name. People who signed up with a phone number may not have
+  // given one yet, so it's asked for here rather than sending them to their profile.
+  const { user, setUser } = useAuth();
+  const [fullName, setFullName] = useState(user?.name ?? "");
+  const words = (n: string) => n.trim().split(/\s+/).filter(Boolean).length;
+  const needsName = kind !== "CAC" && words(user?.name ?? "") < 2;
   const check = async () => {
+    if (needsName && words(fullName) < 2) return toast("Enter your first and last name, as on your ID", "error");
     setBusy(true);
     try {
+      if (needsName) setUser((await api<{ user: User }>("/api/auth/me", { method: "PATCH", auth: true, body: { name: fullName.trim() } })).user);
       const { check } = await api<{ check: { status: string; failureReason: string | null } }>(shopPath("/payments/verify"), { method: "POST", auth: true, body: { kind, number: number.trim(), consent, ...(kind === "CAC" && { companyType }) } });
-      toast(check.status === "VERIFIED" ? "Verified. Buyers will see the Verified seller badge." : check.failureReason ?? "Not verified", check.status === "VERIFIED" ? "success" : "error");
+      toast(
+        check.status === "VERIFIED" ? "Verified. Buyers will see the Verified seller badge." : check.status === "PENDING" ? "Request sent. Afia will check and let you know." : check.failureReason ?? "Not verified",
+        check.status === "FAILED" ? "error" : "success"
+      );
       setNumber("");
       onDone();
     } catch (err) {
@@ -111,10 +124,14 @@ function Identity({ settings, onDone }: { settings: PaymentSettings; onDone: () 
           <BadgeCheck className="size-5" /> Verified seller{settings.lastCheck ? ` (${settings.lastCheck.kind} ····${settings.lastCheck.idLast4})` : ""}
         </p>
       ) : settings.kycStatus === "PENDING" ? (
-        <p className="flex items-center gap-2 text-sm text-amber-800"><ShieldAlert className="size-5" /> Afia is checking this by hand. We&apos;ll tell you soon.</p>
+        <p className="flex items-center gap-2 text-sm text-amber-800"><ShieldAlert className="size-5 shrink-0" /> Afia is checking this by hand and may call or message you to confirm. We&apos;ll tell you when it&apos;s done.</p>
       ) : (
         <>
-          <p className="text-sm text-stone-600">Buyers pay you before they see you, so Afia checks the owner first. Your number is checked once and never stored; only its last 4 digits are kept.</p>
+          <p className="text-sm text-stone-600">
+            {manual
+              ? "Buyers pay you before they see you, so Afia checks the owner first. Send your ID number and our team will verify you by hand, usually within a day. Only its last 4 digits are kept."
+              : "Buyers pay you before they see you, so Afia checks the owner first. Your number is checked once and never stored; only its last 4 digits are kept."}
+          </p>
           {settings.lastCheck?.status === "FAILED" && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Last try: {settings.lastCheck.failureReason}</p>}
           <Segmented value={kind} onChange={setKind} options={[{ value: "NIN", label: "NIN" }, { value: "BVN", label: "BVN" }, { value: "CAC", label: "CAC" }]} />
           {kind === "CAC" && (
@@ -128,6 +145,11 @@ function Identity({ settings, onDone }: { settings: PaymentSettings; onDone: () 
               </Select>
             </Field>
           )}
+          {needsName && (
+            <Field label="Your full name" hint={`First and last name, as on your ${kind}.`}>
+              <Input value={fullName} autoComplete="name" maxLength={80} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Nkechi Okafor" />
+            </Field>
+          )}
           <Field label={kind === "CAC" ? "Registration number" : `Your ${kind}`} hint={kind === "CAC" ? `As on your CAC certificate, like ${COMPANY_TYPES.find((c) => c.value === companyType)!.example}` : "11 digits. The name on it must match your Afia profile name."}>
             <Input value={number} inputMode={kind === "CAC" ? "text" : "numeric"} maxLength={kind === "CAC" ? 12 : 11} autoComplete="off" onChange={(e) => setNumber(e.target.value)} />
           </Field>
@@ -135,10 +157,12 @@ function Identity({ settings, onDone }: { settings: PaymentSettings; onDone: () 
           <label className="flex items-start gap-2.5 text-sm text-stone-700">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4.5 shrink-0 accent-brand-600" />
             <span>
-              I agree that Afia may check this {kind === "CAC" ? "registration" : kind} against the official records ({kind === "CAC" ? "CAC" : kind === "BVN" ? "the BVN records" : "NIMC"}) through its verification partner, to confirm who runs this shop.
+              {manual
+                ? `I agree that Afia's team may check this ${kind === "CAC" ? "registration" : kind} and contact me to confirm who runs this shop.`
+                : `I agree that Afia may check this ${kind === "CAC" ? "registration" : kind} against the official records (${kind === "CAC" ? "CAC" : kind === "BVN" ? "the BVN records" : "NIMC"}) through its verification partner, to confirm who runs this shop.`}
             </span>
           </label>
-          <Button loading={busy} disabled={number.trim().length < 6 || !consent} icon={<ShieldCheck className="size-4.5" />} onClick={check}>Verify</Button>
+          <Button loading={busy} disabled={number.trim().length < 6 || !consent} icon={<ShieldCheck className="size-4.5" />} onClick={check}>{manual ? "Request verification" : "Verify"}</Button>
         </>
       )}
     </Step>
