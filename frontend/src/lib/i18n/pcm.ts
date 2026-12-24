@@ -88,6 +88,8 @@ export const pcm: Record<MessageKey, string> = {
   "home.latestSales": "Sales wey just happen",
   "home.shopToday": "{shop} today",
   "home.thisMonth": "This month",
+  "home.today": "Today",
+  "home.owed": "Dem owe",
   "home.bestDay": "Best day: {day}, {amount}",
   "home.seeWho": "See who",
   "home.colTime": "Time",

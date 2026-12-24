@@ -66,7 +66,6 @@ export default function SellerHome() {
 
   const actions = (
     <>
-      <SmallAction href="/dashboard/sales/new" icon={<ReceiptText className="size-4" />} label={t("home.newInvoice")} />
       {can("product.edit") ? (
         <SmallAction href="/dashboard/products/new" icon={<PackagePlus className="size-4" />} label={t("home.addProduct")} />
       ) : (
@@ -108,8 +107,20 @@ export default function SellerHome() {
       <PinCard />
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-      {/* The ledger band: four exact figures, each in its own column so none can shrink away. */}
-      <section className="relative grid grid-cols-2 overflow-hidden rounded-[28px] bg-brand-950 text-white lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:py-7">
+      {/* Phones: one short row so what needs you is on the first screen. */}
+      <section aria-label={t("home.takenToday")} className="grid grid-cols-3 overflow-hidden rounded-3xl bg-brand-950 text-white lg:hidden">
+        <MiniFigure label={t("home.today")} value={summary && money(summary.today.salesKobo)} />
+        <MiniFigure label={t("home.thisMonth")} value={summary && money(summary.month.salesKobo)} />
+        <MiniFigure
+          label={t("home.owed")}
+          value={summary && money(summary.unpaid.salesKobo)}
+          href={summary?.unpaid.count ? "/dashboard/sales?status=UNPAID" : undefined}
+          accent
+        />
+      </section>
+
+      {/* Desktop: the ledger band, four exact figures, each in its own column so none can shrink away. */}
+      <section className="relative hidden overflow-hidden lg:grid rounded-[28px] bg-brand-950 text-white lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:py-7">
         <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 size-80 rounded-full bg-brand-600/30 blur-3xl" />
         <Figure className="col-span-2 lg:col-span-1" label={t(mine ? "home.yourTakenToday" : "home.takenToday")} value={summary && money(summary.today.salesKobo)} sub={summary && count(summary.today.count)} max="5.25rem" big />
         <Figure label={t("home.thisWeek")} value={summary && money(summary.week.salesKobo)} sub={summary && count(summary.week.count)} />
@@ -124,11 +135,6 @@ export default function SellerHome() {
           accent
         />
       </section>
-
-      <div className="space-y-2 lg:hidden">
-        {recordSale}
-        <div className="grid grid-cols-3 gap-2">{actions}</div>
-      </div>
 
       {/* Phones: needs you, the week, latest sales, store (the columns dissolve so each card takes its own order).
           Desktop: week and sales left; needs you and store right. */}
@@ -191,7 +197,9 @@ export default function SellerHome() {
               </ul>
             )}
           </section>
-          <section className="order-4 rounded-3xl bg-white px-5 pb-5 pt-4 shadow-soft lg:order-none">
+          {/* Phones record a sale with the + in the bottom bar; these are the other shortcuts. */}
+          <div className="order-4 grid grid-cols-2 gap-2 lg:hidden">{actions}</div>
+          <section className="order-5 rounded-3xl bg-white px-5 pb-5 pt-4 shadow-soft lg:order-none">
             {summary && summary.lowStock.length > 0 && (
               <>
                 <div className="flex items-center justify-between">
@@ -236,6 +244,33 @@ type T = ReturnType<typeof useT>["t"];
 const dayFmt = new Intl.DateTimeFormat("en-NG", { weekday: "long", day: "numeric", month: "short", timeZone: "Africa/Lagos" });
 const todayLabel = () => dayFmt.format(new Date());
 const BAR_DAY = new Intl.DateTimeFormat("en-NG", { weekday: "short", timeZone: "UTC" });
+
+// One figure in the phone money row: label over an exact amount that shrinks to fit.
+function MiniFigure({ label, value, href, accent }: { label: string; value: string | null | undefined; href?: string; accent?: boolean }) {
+  const body = (
+    <>
+      <p className={cn("truncate text-[10px] font-bold uppercase tracking-[0.14em]", accent ? "text-marigold-400" : "text-brand-200")}>
+        {label}
+        {href && " →"}
+      </p>
+      {value ? (
+        <FitAmount className={cn("mt-1 leading-none", accent && "text-marigold-400")} max="1.375rem">
+          {value}
+        </FitAmount>
+      ) : (
+        <Skeleton className="mt-1.5 h-5 w-16 bg-white/10" />
+      )}
+    </>
+  );
+  const cls = "min-w-0 border-l-2 border-dashed border-white/10 px-3.5 py-3.5 first:border-l-0";
+  return href ? (
+    <Link href={href} className={cls}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+}
 
 // One figure in the ledger band. The amount sizes itself to its column (FitAmount), never shortened.
 function Figure({
