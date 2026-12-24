@@ -29,7 +29,7 @@ export default function EditShopPage() {
   if (error) return <p className="rounded-2xl bg-red-50 p-4 text-red-700">{error}</p>;
   if (!shop) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4">
+      <div className="max-w-2xl space-y-4">
         <Skeleton className="h-10 w-56" />
         <Skeleton className="h-96" />
       </div>
@@ -37,7 +37,7 @@ export default function EditShopPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-2xl">
       <PageHeader title="Shop details" subtitle={shop.name} back="/dashboard/store" />
       <ShopPhotos shop={shop} onChange={(updated) => setShop(updated)} />
       {shop.type === "PHYSICAL" && shop.status === "VERIFIED" && (

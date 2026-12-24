@@ -73,7 +73,7 @@ export default function OrderingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="max-w-2xl space-y-4 pb-24">
       <PageHeader title="Online orders" subtitle="How buyers order from your store link" back="/dashboard/store" />
       <Card className="flex items-start justify-between gap-3 p-4">
         <div>

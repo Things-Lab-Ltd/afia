@@ -69,7 +69,7 @@ export default function ImportProductsPage() {
   const problems = preview?.rows.filter((r) => r.errors.length || r.notes.length || r.duplicate) ?? [];
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="max-w-2xl space-y-4 pb-24">
       <PageHeader title="Import products" subtitle="From a spreadsheet or your WhatsApp catalogue" back="/dashboard/products/new" />
       <Card className="space-y-3 p-4 text-sm text-stone-600">
         <p><span className="font-semibold text-stone-800">Spreadsheet:</span> use our template (name, price, quantity, cost, category, description, barcode), then save it as CSV.</p>

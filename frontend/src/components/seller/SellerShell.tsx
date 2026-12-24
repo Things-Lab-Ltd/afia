@@ -132,12 +132,13 @@ export default function SellerShell({ children }: { children: React.ReactNode })
       <AccessWatcher />
       <ShopPhoneIdleLock />
 
-      {/* Dashboards and grids ("fill") use the whole space beside the sidebar on big screens; lists of
-          rows, and every detail or "new" page under a section, stay at 88rem, centred; forms are narrower. */}
+      {/* Every page starts at the same left edge beside the sidebar, so the title never jumps when you
+          open something. Section pages use the whole width; detail and "new" pages under them stop at
+          88rem, and forms inside them are narrower still (their own max-w), never centred. */}
       <main
         className={cn(
           "px-4 pb-32 pt-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8",
-          here?.page.width === "fill" && here.page.href === pathname ? "max-w-none" : here?.page.width === "fill" || here?.page.width === "wide" || here?.page.width === "full" || WIDE.has(pathname) ? "mx-auto max-w-[88rem]" : "mx-auto max-w-5xl"
+          here?.page.width === "fill" && here.page.href === pathname ? "max-w-none" : here?.page.width === "fill" || here?.page.width === "wide" || here?.page.width === "full" || WIDE.has(pathname) ? "max-w-[88rem]" : "max-w-5xl"
         )}
       >
         {sectionTabs && here && <SectionTabs group={sectionTabs} pathname={pathname} attention={attention} label={(k) => t(k)} width={here.page.width} />}
@@ -250,7 +251,7 @@ function SectionTabs({
   return (
     <div
       className={cn(
-        "-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-auto sm:px-0",
+        "-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0",
         width === "fill" || width === "full" || width === "wide" ? "sm:max-w-none" : width === "3xl" ? "sm:max-w-3xl" : "sm:max-w-2xl"
       )}
     >

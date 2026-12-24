@@ -64,7 +64,7 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
   if (error && !invoice) return <p className="rounded-2xl bg-red-50 p-4 text-red-700">{error}</p>;
   if (!invoice || !shop) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4">
+      <div className="max-w-2xl space-y-4">
         <Skeleton className="h-10 w-56" />
         <Skeleton className="h-[480px]" />
       </div>
@@ -178,7 +178,7 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
   };
 
   return (
-    <div className={cn("@container", embedded ? "" : "mx-auto max-w-2xl pb-28 sm:pb-8 lg:max-w-none")}>
+    <div className={cn("@container", embedded ? "" : "max-w-2xl pb-28 sm:pb-8 lg:max-w-none")}>
       <div className="no-print">
         {embedded ? (
           <div className="mb-4 flex items-start justify-between gap-3">

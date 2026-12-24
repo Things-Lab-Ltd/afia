@@ -35,7 +35,7 @@ export default function PurchaseDetail() {
     if (shop) load();
   }, [shop, load]);
 
-  if (!purchase) return <Skeleton className="mx-auto h-64 max-w-2xl" />;
+  if (!purchase) return <Skeleton className="h-64 max-w-2xl" />;
   const left = purchase.totalKobo - purchase.paidKobo;
   const amountKobo = amount.trim() ? nairaToKobo(amount) : 0;
 
@@ -56,7 +56,7 @@ export default function PurchaseDetail() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-2xl">
       <PageHeader title={docNumber("PUR", purchase.number)} subtitle={formatDateTime(purchase.purchasedAt)} back="/dashboard/suppliers" />
       <Card className="mb-4 p-5">
         <p className="text-sm font-semibold text-stone-500">Bought from</p>

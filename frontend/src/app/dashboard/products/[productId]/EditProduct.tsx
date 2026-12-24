@@ -42,7 +42,7 @@ export default function EditProduct() {
   if (error && !product) return <p className="rounded-2xl bg-red-50 p-4 text-red-700">{error}</p>;
   if (!product) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4">
+      <div className="max-w-2xl space-y-4">
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-64" />
         <Skeleton className="h-40" />
@@ -89,7 +89,7 @@ export default function EditProduct() {
   );
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-2xl">
       <PageHeader
         title={product.name}
         subtitle={can("product.edit") ? "Edit product" : "Product details"}

@@ -16,7 +16,7 @@ import { useToast } from "@/components/ui/Toast";
 
 export default function PostPage() {
   return (
-    <Suspense fallback={<Skeleton className="mx-auto h-96 max-w-2xl" />}>
+    <Suspense fallback={<Skeleton className="h-96 max-w-2xl" />}>
       <PostView />
     </Suspense>
   );
@@ -47,7 +47,7 @@ function PostView() {
   }, [shop, load]);
 
   if (!shop) return null;
-  if (!post) return <div className="mx-auto max-w-2xl">{error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-96" />}</div>;
+  if (!post) return <div className="max-w-2xl">{error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-96" />}</div>;
 
   const run = async (kind: "caption" | "shuffle", call: () => Promise<{ post: DailyPost }>) => {
     setBusy(kind);
@@ -66,7 +66,7 @@ function PostView() {
   const shown = { ...post, imageUrl: version ? `${post.imageUrl}?v=${version}` : post.imageUrl };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="max-w-2xl space-y-4 pb-24">
       <PageHeader title="Status post" subtitle={formatDate(post.day)} back="/dashboard/post" />
       <Card className="space-y-4 p-4">
         <div className="flex justify-center">

@@ -22,7 +22,7 @@ export default function DebtorDetail() {
   const data = q.data ?? null;
   const load = () => q.refetch();
 
-  if (!shop || !data) return <Skeleton className="mx-auto h-64 max-w-2xl" />;
+  if (!shop || !data) return <Skeleton className="h-64 max-w-2xl" />;
   const { customer, owedKobo, invoices } = data;
   const lastReminded = invoices.reduce<string | null>((latest, i) => (i.remindedAt && (!latest || i.remindedAt > latest) ? i.remindedAt : latest), null);
   // One sale: link straight to it. Several: the message gives the total.
@@ -38,7 +38,7 @@ export default function DebtorDetail() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-2xl">
       <PageHeader title={customer.name} subtitle={customer.phone ? localPhone(customer.phone) : "No phone number"} back="/dashboard/debtors" />
       <Card className="mb-4 p-5">
         <p className="text-sm font-semibold text-stone-500">Owes you</p>

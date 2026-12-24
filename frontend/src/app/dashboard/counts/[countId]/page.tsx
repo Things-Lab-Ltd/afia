@@ -44,7 +44,7 @@ export default function CountDetail() {
     }
   };
 
-  if (!count) return <Skeleton className="mx-auto h-64 max-w-2xl" />;
+  if (!count) return <Skeleton className="h-64 max-w-2xl" />;
   const reviewer = can("stock.adjust");
   const lines = [...(count.lines ?? [])].sort((a, b) => {
     const da = a.expectedQty == null ? 0 : Math.abs(a.countedQty - a.expectedQty);
@@ -53,7 +53,7 @@ export default function CountDetail() {
   });
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-2xl">
       <PageHeader title={`Count by ${count.countedByName}`} subtitle={formatDateTime(count.createdAt)} back="/dashboard/counts" />
       <div className="mb-4 flex items-center gap-2">
         <Badge tone={COUNT_STATUS[count.status].tone}>{COUNT_STATUS[count.status].label}</Badge>

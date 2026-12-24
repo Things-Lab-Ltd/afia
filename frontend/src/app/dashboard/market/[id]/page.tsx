@@ -14,7 +14,7 @@ import { useToast } from "@/components/ui/Toast";
 
 export default function MarketRequestPage() {
   return (
-    <Suspense fallback={<Skeleton className="mx-auto h-80 max-w-2xl" />}>
+    <Suspense fallback={<Skeleton className="h-80 max-w-2xl" />}>
       <RequestView />
     </Suspense>
   );
@@ -38,7 +38,7 @@ function RequestView() {
     api<{ products: Product[] }>(shopPath("/products"), { auth: true }).then((d) => setProducts(d.products.filter((p) => p.isActive))).catch(() => {});
   }, [shop, shopPath, id]);
   if (!shop) return null;
-  if (!req) return <div className="mx-auto max-w-2xl">{error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-60" />}</div>;
+  if (!req) return <div className="max-w-2xl">{error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-60" />}</div>;
 
   const pick = (pid: string) => {
     setProductId(pid);
@@ -64,7 +64,7 @@ function RequestView() {
   };
   const mine = req.responses[0];
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-24">
+    <div className="max-w-2xl space-y-4 pb-24">
       <PageHeader title="Buyer request" back="/dashboard/market" />
       <Card className="space-y-2 p-4">
         <div className="flex items-start gap-2">

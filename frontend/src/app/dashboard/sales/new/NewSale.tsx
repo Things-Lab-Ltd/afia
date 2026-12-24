@@ -272,7 +272,7 @@ export default function NewSale() {
   );
 
   return (
-    <div className="mx-auto max-w-2xl pb-40 lg:max-w-none lg:pb-8">
+    <div className="max-w-2xl pb-40 lg:max-w-none lg:pb-8">
       <PageHeader title={t(mode === "paid" ? "sale.titlePaid" : mode === "credit" ? "sale.titleCredit" : "sale.titleInvoice")} subtitle={shop?.name} back="/dashboard/sales" />
 
       {/* Desktop: the shelf on the left, the receipt on the right. Phones: the receipt, products in a sheet. */}

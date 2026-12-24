@@ -92,7 +92,7 @@ export default function NewPurchase() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl pb-40 sm:pb-8">
+    <div className="max-w-2xl pb-40 sm:pb-8">
       <PageHeader title="Stock bought" subtitle="Adds to your stock and keeps cost prices right." back="/dashboard/suppliers" />
       <div className="space-y-4">
         <Card className="p-4 sm:p-5">

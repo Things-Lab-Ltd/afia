@@ -76,7 +76,7 @@ export default function NewCountPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl pb-40 sm:pb-8">
+    <div className="max-w-2xl pb-40 sm:pb-8">
       <PageHeader title="New stock count" subtitle="Count only what you want to check. Leave the rest empty." back="/dashboard/counts" />
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-stone-400" />
