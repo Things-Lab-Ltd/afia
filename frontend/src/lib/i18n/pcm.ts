@@ -63,6 +63,7 @@ export const pcm: Record<MessageKey, string> = {
   "home.checkStock": "Check goods",
   "home.shareStore": "Share shop",
   "home.last7Days": "Last 7 days",
+  "home.noSalesWeek": "No sale for the last 7 days. Any sale wey you record go show here.",
   "home.lowStock": "Goods wey dey finish",
   "home.seeAll": "See all",
   "home.wellStocked": "Goods full everywhere.",

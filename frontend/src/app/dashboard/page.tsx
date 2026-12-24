@@ -304,6 +304,10 @@ function WeekChart({ days, t }: { days: { day: string; salesKobo: number }[]; t:
           </p>
         )}
       </div>
+      <div className="relative">
+      {best.salesKobo === 0 && (
+        <p className="absolute inset-x-0 top-1/2 z-10 mx-auto max-w-xs -translate-y-1/2 px-4 text-center text-sm text-stone-500">{t("home.noSalesWeek")}</p>
+      )}
       <ul className="mt-4 flex h-32 items-end gap-1 sm:h-48 sm:gap-3">
         {days.map((d, i) => {
           const today = i === days.length - 1;
@@ -317,6 +321,7 @@ function WeekChart({ days, t }: { days: { day: string; salesKobo: number }[]; t:
           );
         })}
       </ul>
+      </div>
       <div className="mt-2 flex gap-1 sm:gap-3">
         {days.map((d, i) => (
           <span key={d.day} className={cn("min-w-0 flex-1 text-center text-[11px] sm:text-xs", i === days.length - 1 ? "font-bold text-ink" : "text-stone-400")}>

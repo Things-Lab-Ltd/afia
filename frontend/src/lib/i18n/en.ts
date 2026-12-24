@@ -61,6 +61,7 @@ export const en = {
   "home.checkStock": "Check stock",
   "home.shareStore": "Share store",
   "home.last7Days": "Last 7 days",
+  "home.noSalesWeek": "No sales in the last 7 days. Sales you record show up here.",
   "home.lowStock": "Low stock",
   "home.seeAll": "See all",
   "home.wellStocked": "Everything is well stocked.",

@@ -64,6 +64,7 @@ export const ig: Record<MessageKey, string> = {
   "home.checkStock": "Lee ngwa ahịa",
   "home.shareStore": "Kesaa ụlọ ahịa",
   "home.last7Days": "Ụbọchị 7 gara aga",
+  "home.noSalesWeek": "Ọ nweghị ihe e rere n'ụbọchị 7 gara aga. Ihe ị rere ga-apụta ebe a.",
   "home.lowStock": "Ngwa ahịa na-agwụ",
   "home.seeAll": "Lee ha niile",
   "home.wellStocked": "Ngwa ahịa zuru ebe niile.",
