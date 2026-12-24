@@ -94,7 +94,7 @@ test("a checkout names the shop's account and its share, as Afia (no X-Account-I
 test("verify reads the checkout: paid, given up, or still open", async () => {
   replies.push({
     status: 200,
-    body: { checkout_id: "chk_1", status: "completed", payment_status: "succeeded", amount: "10000.00", currency: "NGN", payment_method: "NGN_BANK_TRANSFER", completed_at: "2026-12-24T10:00:00.000Z", charge: { payment_id: "ch_9", status: "succeeded", amount: "10000.00", amount_paid: "10000.00", currency: "NGN" } },
+    body: { checkout_id: "chk_1", status: "completed", payment_status: "succeeded", amount: "10000.00", currency: "NGN", payment_method: null, completed_at: "2026-12-24T10:00:00.000Z", charge: { payment_id: "ch_9", status: "succeeded", amount: "10000.00", amount_paid: "10000.00", currency: "NGN", payment_method: "NGN_BANK_TRANSFER" } },
   });
   assert.deepEqual(await bachs.verify({ reference: "afia_abc", providerRef: "chk_1" }), {
     status: "SUCCESS",

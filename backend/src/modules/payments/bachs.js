@@ -60,6 +60,8 @@ const call = async (method, path, { body, account, idempotencyKey } = {}) => {
 };
 
 const CHANNELS = { CARD: "card", NGN_CARD: "card", NGN_BANK_TRANSFER: "bank_transfer", NGN_OPAY: "opay" };
+// How the buyer paid. Bachs names it on the charge (NGN_CARD, NGN_BANK_TRANSFER, ...).
+const channelOf = (m) => (m ? (CHANNELS[m] ?? String(m).toLowerCase()) : null);
 
 module.exports = {
   name: "bachs",
@@ -148,7 +150,7 @@ module.exports = {
     return {
       status,
       amountKobo: amount,
-      channel: CHANNELS[d.payment_method] ?? (d.payment_method ? String(d.payment_method).toLowerCase() : null),
+      channel: channelOf(charge?.payment_method ?? d.payment_method),
       paidAt: d.completed_at ? new Date(d.completed_at) : null,
       chargeId: charge?.payment_id ?? null,
     };

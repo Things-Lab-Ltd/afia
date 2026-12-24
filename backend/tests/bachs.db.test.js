@@ -78,9 +78,9 @@ const fakeBachs = () => {
         amount: c.amount,
         currency: "NGN",
         reference: c.reference,
-        payment_method: paid ? "CARD" : null,
+        payment_method: null,
         completed_at: paid ? new Date().toISOString() : null,
-        charge: paid ? { payment_id: `ch_${id}`, status: "succeeded", amount: c.amount, amount_paid: c.amount, currency: "NGN" } : null,
+        charge: paid ? { payment_id: `ch_${id}`, status: "succeeded", amount: c.amount, amount_paid: c.amount, currency: "NGN", payment_method: "NGN_CARD" } : null,
       });
     }
     if (route === "POST /v1/transfers") return reply(201, { id: "tr_e2e", status: "paid" });

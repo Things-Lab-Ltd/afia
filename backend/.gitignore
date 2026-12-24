@@ -4,3 +4,5 @@ public/uploads/*
 !public/uploads/.gitkeep
 .pgdata
 .postgis
+.env.*
+!.env.example
