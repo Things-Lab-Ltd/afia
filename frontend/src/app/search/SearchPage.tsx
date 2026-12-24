@@ -477,7 +477,10 @@ function FilterPanel({
 
       <FilterGroup title="Category">
         <Select value={filters.category} onChange={(e) => update({ category: e.target.value })} aria-label="Category" className="h-11 py-0 text-sm">
-          {filters.q ? <option value="">All categories</option> : null}
+          {/* Without a search, browsing needs a category: the empty choice is only a prompt then. */}
+          <option value="" disabled={!filters.q}>
+            {filters.q ? "All categories" : "Choose a category"}
+          </option>
           {categories.map((c) => [
             <option key={c.id} value={c.slug}>
               {c.name}
