@@ -50,7 +50,7 @@ export default function NewProductPage() {
           photos.forEach((blob, i) => form.append("images", blob, `photo-${i}.webp`));
           await api<{ product: Product }>(shopPath("/products"), { method: "POST", auth: true, body: form });
           refresh().catch(() => {});
-          toast("Product added");
+          toast(photos.length ? "Product added" : "Product added. Add a photo when you can, so buyers can see it.");
           router.replace("/dashboard/products");
         }}
       />

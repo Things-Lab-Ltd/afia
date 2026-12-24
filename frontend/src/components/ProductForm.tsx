@@ -183,7 +183,6 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
     e.preventDefault();
     const priceKobo = priceMode === "SHOWN" ? nairaToKobo(price) : null;
     if (priceMode === "SHOWN" && (!priceKobo || priceKobo <= 0)) return setError('Enter a price, or choose "Call for price".');
-    if (!initial && photos.length === 0) return setError("Add at least one photo. Listings with photos get far more visits.");
     const priceTiers = buildTiers(priceKobo);
     if (typeof priceTiers === "string") return setError(priceTiers);
     const variantFields = buildVariants();
@@ -239,11 +238,14 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
           </span>
         </div>
         {tiles.length === 0 ? (
-          <label className="flex aspect-[16/10] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-stone-200 bg-stone-50 text-center transition hover:border-brand-400 hover:bg-brand-50/40">
+          <label className={cn("flex aspect-[16/10] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-stone-200 bg-stone-50 text-center transition hover:border-brand-400 hover:bg-brand-50/40", initial && "border-marigold-300 bg-marigold-50/60")}>
             {compressing ? <Loader2 className="size-8 animate-spin text-brand-600" /> : <Camera className="size-9 text-brand-600" />}
             <span>
               <span className="block font-semibold">Take or choose photos</span>
-              <span className="text-sm text-stone-500">Up to 5. The first one is the cover.</span>
+              {/* Photos are optional: a product saves without one, and the reminder stays until it has one. */}
+              <span className={cn("text-sm", initial ? "font-semibold text-marigold-700" : "text-stone-500")}>
+                {initial ? "No photo yet. Buyers skip listings without one." : "Optional. You can add them later; listings with photos get far more visits."}
+              </span>
             </span>
             <input type="file" accept="image/*" multiple hidden onChange={(e) => addPhotos(e.target.files)} />
           </label>

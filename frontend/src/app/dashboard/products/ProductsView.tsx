@@ -4,7 +4,7 @@ import { useApi } from "@/lib/query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { EyeOff, Package, Plus, Search, Tag } from "lucide-react";
+import { Camera, EyeOff, Package, Plus, Search, Tag } from "lucide-react";
 import { errorMessage } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
@@ -21,6 +21,7 @@ const FILTERS = [
   { key: "low", label: "Low stock" },
   { key: "out", label: "Sold out" },
   { key: "hidden", label: "Hidden" },
+  { key: "nophoto", label: "No photo" },
 ] as const;
 type FilterKey = (typeof FILTERS)[number]["key"];
 
@@ -29,7 +30,8 @@ const matches = (p: Product, f: FilterKey) =>
   (f === "in" && p.quantity > LOW_AT) ||
   (f === "low" && p.quantity > 0 && p.quantity <= LOW_AT) ||
   (f === "out" && p.quantity === 0) ||
-  (f === "hidden" && !p.isActive);
+  (f === "hidden" && !p.isActive) ||
+  (f === "nophoto" && p.images.length === 0);
 
 export default function ProductsView() {
   const { shop, shopPath, can } = useSeller();
@@ -99,7 +101,8 @@ export default function ProductsView() {
           />
         </div>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Show">
-          {FILTERS.map((f) => (
+          {/* "No photo" only shows while some product lacks one. */}
+          {FILTERS.filter((f) => f.key !== "nophoto" || counts.nophoto > 0 || filter === "nophoto").map((f) => (
             <button
               key={f.key}
               type="button"
@@ -111,7 +114,7 @@ export default function ProductsView() {
                 filter === f.key ? "bg-ink text-white" : "bg-white text-stone-600 ring-1 ring-stone-900/10 hover:ring-stone-900/25"
               )}
             >
-              {(f.key === "low" || f.key === "out") && products && counts[f.key] > 0 && <span className="size-2 rounded-full bg-marigold-400" aria-hidden />}
+              {(f.key === "low" || f.key === "out" || f.key === "nophoto") && products && counts[f.key] > 0 && <span className="size-2 rounded-full bg-marigold-400" aria-hidden />}
               {f.label}
               {products && <span className={cn("tabular", filter === f.key ? "text-white/60" : "text-stone-400")}>{counts[f.key]}</span>}
             </button>
@@ -149,8 +152,13 @@ export default function ProductsView() {
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 font-semibold leading-snug">{p.name}</p>
                     <p className={cn("text-sm tabular", p.priceMode === "CALL_FOR_PRICE" ? "text-stone-400" : "text-stone-600")}>{formatPrice(p.priceKobo, p.priceMode)}</p>
-                    {(options > 0 || !p.isActive) && (
-                      <p className="mt-0.5 flex items-center gap-2 text-xs font-semibold text-stone-500">
+                    {(options > 0 || !p.isActive || (p.images.length === 0 && canEdit)) && (
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs font-semibold text-stone-500">
+                        {p.images.length === 0 && canEdit && (
+                          <span className="flex items-center gap-1 text-marigold-700">
+                            <Camera className="size-3.5" /> Add photo
+                          </span>
+                        )}
                         {options > 0 && <span>{options} options</span>}
                         {!p.isActive && (
                           <span className="flex items-center gap-1">
