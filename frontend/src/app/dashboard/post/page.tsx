@@ -130,7 +130,7 @@ export default function DailyPostPage() {
             <Input id="post-time" type="time" value={toTime(plan.minuteOfDay)} onChange={(e) => set({ minuteOfDay: fromTime(e.target.value) })} />
           </Field>
           <Field label="What to post">
-            <Segmented value={plan.mode} onChange={(mode) => set({ mode })} options={[{ value: "ROTATE", label: "Rotate" }, { value: "FIXED", label: "I choose" }]} />
+            <Segmented tight value={plan.mode} onChange={(mode) => set({ mode })} options={[{ value: "ROTATE", label: "Rotate" }, { value: "FIXED", label: "I choose" }]} />
           </Field>
         </div>
         <div>
