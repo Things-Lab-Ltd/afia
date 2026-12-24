@@ -160,7 +160,7 @@ function ResolveSheet({ open, onClose, dispute, admin, busy, onResolve }: { open
         </Field>
         {refund > 0 && (
           <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
-            {dispute.order.paidOnline ? `${money(refund)} goes back to the buyer's card or account through Paystack.` : `The buyer paid the shop directly, so the shop refunds ${money(refund)} itself.`}
+            {dispute.order.paidOnline ? `${money(refund)} goes back to the buyer's card or account.` : `The buyer paid the shop directly, so the shop refunds ${money(refund)} itself.`}
           </p>
         )}
         <Button

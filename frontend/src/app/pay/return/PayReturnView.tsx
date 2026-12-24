@@ -11,10 +11,11 @@ import type { PaymentResult, PaymentStart } from "@/lib/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Display";
 
-// Where the buyer lands after paying. The server checks with Paystack; we only show what it says.
+// Where the buyer lands after paying. The server checks with the payment provider; we only show what it says.
 export default function PayReturnView() {
   const params = useSearchParams();
-  const reference = params.get("reference") || params.get("trxref") || "";
+  // Ours, Paystack's names for it, or Bachs's checkout id (the server finds the payment by either).
+  const reference = params.get("reference") || params.get("trxref") || params.get("checkout_id") || "";
   const [result, setResult] = useState<PaymentResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gaveUp, setGaveUp] = useState(false);

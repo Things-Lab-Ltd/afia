@@ -424,14 +424,14 @@ export interface ShopOrdering {
   acceptsOrders: boolean;
   pickup: boolean;
   zones: DeliveryZone[];
-  // Pay now online (card, bank, USSD through Paystack); pay small small terms when offered.
+  // Pay now online (card or bank transfer through Afia's payment provider); pay small small terms when offered.
   payOnline?: boolean;
   layaway?: { days: number; minBps: number } | null;
 }
 
 export type CheckoutPayment = "ON_DELIVERY" | "ONLINE" | "LAYAWAY";
 
-// Where the buyer goes to pay (Paystack, or the test page in development).
+// Where the buyer goes to pay (the payment provider's page, or the test page in development).
 export interface PaymentStart {
   reference: string;
   authorizationUrl: string;
@@ -487,8 +487,11 @@ export interface PaymentSettings {
   layawayMinBps: number;
   kycStatus: KycStatus;
   lastCheck: { kind: "BVN" | "NIN" | "CAC"; status: KycStatus; idLast4: string; failureReason: string | null; createdAt: string } | null;
-  payout: { bankCode: string; bankName: string; accountNumber: string; accountName: string } | null;
+  // needsUpdate: saved with the payment provider Afia used before; has to be saved again.
+  payout: { bankCode: string; bankName: string; accountNumber: string; accountName: string; needsUpdate: boolean } | null;
   dedicatedAccount: { accountNumber: string | null; accountName: string | null; bankName: string | null; active: boolean } | null;
+  // The shop's own account number can be set up (not offered by every payment provider).
+  accountNumbers: boolean;
   feeBps: number;
 }
 

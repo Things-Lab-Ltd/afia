@@ -381,7 +381,7 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
               <p className="font-semibold">How do you want to pay?</p>
               {(
                 [
-                  { value: "ONLINE", icon: <CreditCard className="size-5" />, title: `Pay now · ${money(total)}`, body: "Card, bank transfer or USSD. The shop is told once it's paid." },
+                  { value: "ONLINE", icon: <CreditCard className="size-5" />, title: `Pay now · ${money(total)}`, body: "Card or bank transfer. The shop is told once it's paid." },
                   ...(layaway
                     ? [{ value: "LAYAWAY", icon: <HandCoins className="size-5" />, title: `Pay small small · ${money(firstPart)} now`, body: `Pay at least ${layaway.minBps / 100}% now and the rest within ${layaway.days} days. The shop keeps it for you; you get it when it's fully paid.` }]
                     : []),
@@ -399,7 +399,7 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
               ))}
               {payment !== "ON_DELIVERY" && (
                 <p className="flex items-center gap-1.5 text-xs text-[var(--st-muted)]">
-                  <ShieldCheck className="size-4 shrink-0" /> Paid through Paystack to a verified seller. If something goes wrong, report a problem from your order.
+                  <ShieldCheck className="size-4 shrink-0" /> Paid securely to a verified seller. If something goes wrong, report a problem from your order.
                 </p>
               )}
             </div>

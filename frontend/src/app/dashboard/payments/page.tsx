@@ -51,7 +51,7 @@ export default function PaymentsPage() {
             <Identity settings={settings} onDone={load} />
             <Payout settings={settings} onDone={load} />
             <Options settings={settings} onDone={load} />
-            <ShopAccount settings={settings} onDone={load} />
+            {settings.accountNumbers && <ShopAccount settings={settings} onDone={load} />}
           </>
         ))}
       </div>
@@ -148,10 +148,12 @@ function Identity({ settings, onDone }: { settings: PaymentSettings; onDone: () 
 function Payout({ settings, onDone }: { settings: PaymentSettings; onDone: () => void }) {
   const { shopPath } = useSeller();
   const toast = useToast();
-  const [editing, setEditing] = useState(!settings.payout);
+  // Saved with the payment provider Afia used before: entered again (filled in) to keep taking payments.
+  const redo = Boolean(settings.payout?.needsUpdate);
+  const [editing, setEditing] = useState(!settings.payout || redo);
   const [banks, setBanks] = useState<Bank[] | null>(null);
   const [bankCode, setBankCode] = useState(settings.payout?.bankCode ?? "");
-  const [accountNumber, setAccountNumber] = useState("");
+  const [accountNumber, setAccountNumber] = useState(redo ? (settings.payout?.accountNumber ?? "") : "");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (editing && !banks) api<{ banks: Bank[] }>(shopPath("/payments/banks"), { auth: true }).then((d) => setBanks(d.banks)).catch(() => setBanks([]));
@@ -170,7 +172,7 @@ function Payout({ settings, onDone }: { settings: PaymentSettings; onDone: () =>
     }
   };
   return (
-    <Step n={2} title="Where we pay you" done={Boolean(settings.payout)}>
+    <Step n={2} title="Where we pay you" done={Boolean(settings.payout) && !redo}>
       {settings.payout && !editing ? (
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -184,7 +186,12 @@ function Payout({ settings, onDone }: { settings: PaymentSettings; onDone: () =>
         </div>
       ) : (
         <>
-          <p className="text-sm text-stone-600">Money buyers pay online settles straight into this account (Paystack pays out daily).{settings.feeBps ? ` Afia keeps ${settings.feeBps / 100}% of each online payment.` : ""}</p>
+          {redo && (
+            <p className="rounded-2xl bg-marigold-50 p-3 text-sm text-marigold-700 ring-1 ring-marigold-300">
+              Afia has a new payment partner. Check your bank details below and save them again so buyers can keep paying you online.
+            </p>
+          )}
+          <p className="text-sm text-stone-600">Money buyers pay you online is sent to this account every evening.{settings.feeBps ? ` Afia keeps ${settings.feeBps / 100}% of each online payment.` : ""}</p>
           <Field label="Bank">
             <Select value={bankCode} onChange={(e) => setBankCode(e.target.value)} disabled={!banks}>
               <option value="">{banks ? "Choose your bank" : "Loading banks…"}</option>
@@ -196,7 +203,7 @@ function Payout({ settings, onDone }: { settings: PaymentSettings; onDone: () =>
           </Field>
           <div className="flex gap-2">
             <Button loading={busy} disabled={!bankCode || accountNumber.length !== 10} onClick={save}>Save account</Button>
-            {settings.payout && <Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
+            {settings.payout && !redo && <Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
           </div>
         </>
       )}
@@ -207,7 +214,7 @@ function Payout({ settings, onDone }: { settings: PaymentSettings; onDone: () =>
 function Options({ settings, onDone }: { settings: PaymentSettings; onDone: () => void }) {
   const { shopPath } = useSeller();
   const toast = useToast();
-  const ready = settings.kycStatus === "VERIFIED" && Boolean(settings.payout);
+  const ready = settings.kycStatus === "VERIFIED" && Boolean(settings.payout) && !settings.payout?.needsUpdate;
   const change = async (body: object) => {
     try {
       await api(shopPath("/payments/options"), { method: "PATCH", auth: true, body });
@@ -222,7 +229,7 @@ function Options({ settings, onDone }: { settings: PaymentSettings; onDone: () =
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-semibold">Pay now online</p>
-          <p className="text-sm text-stone-500">Card, bank transfer or USSD at checkout. You&apos;re told when the money is in.</p>
+          <p className="text-sm text-stone-500">Card or bank transfer at checkout. You&apos;re told when the money is in.</p>
         </div>
         <Toggle checked={settings.cardPayments} onChange={(v) => ready && change({ cardPayments: v })} label="Pay now online" />
       </div>

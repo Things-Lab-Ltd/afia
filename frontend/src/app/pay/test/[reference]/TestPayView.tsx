@@ -6,7 +6,7 @@ import { FlaskConical } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 
-// Development only: stands in for Paystack's page. The server refuses it once Paystack is set up.
+// Development only: stands in for the payment provider's page. The server refuses it once one is set up.
 export default function TestPayView() {
   const { reference } = useParams<{ reference: string }>();
   const router = useRouter();
@@ -30,7 +30,7 @@ export default function TestPayView() {
       <div className="w-full max-w-sm space-y-4 rounded-[28px] bg-white p-6 text-center shadow-sm ring-2 ring-amber-300">
         <FlaskConical className="mx-auto size-12 text-amber-600" />
         <h1 className="text-xl font-bold">Test payment</h1>
-        <p className="text-sm text-stone-600">Paystack isn&apos;t connected on this server, so no real money moves. Choose what happens.</p>
+        <p className="text-sm text-stone-600">No payment provider is connected on this server, so no real money moves. Choose what happens.</p>
         {error && <p className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-800">{error}</p>}
         <Button className="w-full" loading={busy === "pay"} disabled={busy !== null} onClick={() => finish(true)}>
           Pay (test)
