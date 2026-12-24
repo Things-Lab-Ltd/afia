@@ -31,7 +31,7 @@ export default function DebtorsPage() {
       <PageHeader
         title="Who owes me"
         subtitle={can("sale.viewAll") ? "Customers who took goods on credit, oldest first." : "Customers you sold to on credit."}
-        action={<ButtonLink href="/dashboard/sales/new" variant="secondary">Sell on credit</ButtonLink>}
+        action={<ButtonLink href="/dashboard/sales/new?credit=1" variant="secondary">Sell on credit</ButtonLink>}
       />
       {!data ? (
         <Skeleton className="h-48" />

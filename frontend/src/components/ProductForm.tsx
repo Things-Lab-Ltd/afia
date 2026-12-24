@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, ScanBarcode, Sparkles, X } from "lucide-react";
 import { errorMessage } from "@/lib/api";
 import { koboToNaira, money, nairaToKobo } from "@/lib/format";
@@ -95,6 +95,11 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The message sits at the end of a long form, below the Save bar on phones: bring it into view.
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
   const toast = useToast();
   const [reading, setReading] = useState(false);
   const [hints, setHints] = useState<string[]>([]);
@@ -411,7 +416,11 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
         </Card>
       )}
 
-      {error && <p className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
+      {error && (
+        <p ref={errorRef} role="alert" className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">
+          {error}
+        </p>
+      )}
 
       <div className="pb-safe-3 fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 px-3 pt-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
         <Button type="submit" size="lg" className="w-full sm:w-auto" loading={busy} disabled={compressing}>

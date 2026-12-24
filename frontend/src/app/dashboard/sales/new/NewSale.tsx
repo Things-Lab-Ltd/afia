@@ -70,7 +70,7 @@ export default function NewSale() {
   const { shop, shopPath, can } = useSeller();
   const [lines, setLines] = useState<Line[]>([]);
   const [customer, setCustomer] = useState<CustomerChoice>(null);
-  const [mode, setMode] = useState<"paid" | "invoice" | "credit">(params.get("paid") ? "paid" : "invoice");
+  const [mode, setMode] = useState<"paid" | "invoice" | "credit">(params.get("paid") ? "paid" : params.get("credit") ? "credit" : "invoice");
   // On credit: what the customer pays now, if anything.
   const [deposit, setDeposit] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("TRANSFER");

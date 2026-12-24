@@ -69,7 +69,7 @@ export default function SellerShell({ children }: { children: React.ReactNode })
           <BranchSwitcher />
         </div>
         <Link
-          href="/dashboard/sales/new"
+          href="/dashboard/sales/new?paid=1"
           className="mt-4 flex h-12 items-center justify-center gap-2 rounded-2xl bg-brand-700 font-semibold text-white shadow-soft transition hover:bg-brand-800"
         >
           <Plus className="size-5" /> {t("nav.newSale")}
@@ -155,7 +155,7 @@ export default function SellerShell({ children }: { children: React.ReactNode })
           ))}
           <div className="flex justify-center">
             <Link
-              href="/dashboard/sales/new"
+              href="/dashboard/sales/new?paid=1"
               className="-mt-6 flex size-15 items-center justify-center rounded-full bg-brand-700 text-white shadow-lift ring-4 ring-canvas transition active:scale-95"
               aria-label={t("nav.newSale")}
             >

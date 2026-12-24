@@ -36,14 +36,15 @@ export default function HoursEditor({ value, onChange }: { value: Hours; onChang
         {DAYS.map(({ key, label }) => {
           const day = value[key];
           return (
-            <div key={key} className="flex min-h-14 items-center gap-3 py-2">
+            // Phones: the times go on their own line under the day (two time boxes don't fit beside it).
+            <div key={key} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2">
               <Toggle checked={Boolean(day)} onChange={(on) => set(key, on ? (first ?? { open: "08:00", close: "18:00" }) : null)} label={`Open on ${label}`} />
               <span className={cn("w-24 text-sm font-semibold", !day && "text-stone-400")}>{label}</span>
               {day ? (
-                <div className="ml-auto flex items-center gap-1.5">
-                  <input type="time" value={day.open} onChange={(e) => set(key, { ...day, open: e.target.value })} className={timeClass} aria-label={`${label} opens`} />
+                <div className="flex w-full items-center gap-1.5 sm:ml-auto sm:w-auto">
+                  <input type="time" value={day.open} onChange={(e) => set(key, { ...day, open: e.target.value })} className={cn(timeClass, "min-w-0 flex-1 sm:flex-none")} aria-label={`${label} opens`} />
                   <span className="text-stone-400">–</span>
-                  <input type="time" value={day.close} onChange={(e) => set(key, { ...day, close: e.target.value })} className={timeClass} aria-label={`${label} closes`} />
+                  <input type="time" value={day.close} onChange={(e) => set(key, { ...day, close: e.target.value })} className={cn(timeClass, "min-w-0 flex-1 sm:flex-none")} aria-label={`${label} closes`} />
                 </div>
               ) : (
                 <span className="ml-auto text-sm text-stone-400">Closed</span>
