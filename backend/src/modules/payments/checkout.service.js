@@ -255,7 +255,8 @@ const handleWebhook = async (rawBody, header) => {
 
 // The buyer's return page asks how the payment went; a pending one is checked with the provider.
 // `reference` is ours, or the provider's checkout id (Bachs sends the buyer back with that).
-const paymentStatus = async (reference) => {
+// `recheck: false` reads what's stored without asking the provider again.
+const paymentStatus = async (reference, { recheck = true } = {}) => {
   const ref = String(reference);
   const att = await prisma.paymentAttempt.findFirst({
     where: { OR: [{ reference: ref }, { providerRef: ref }] },
@@ -269,10 +270,11 @@ const paymentStatus = async (reference) => {
     },
   });
   if (!att) throw new AppError(404, "Payment not found");
-  if (att.status === "PENDING" && gateway()) {
-    await limit(`paycheck:${att.reference}`, 30, 3_600_000, "Checking too often. Wait a moment.");
+  if (recheck && att.status === "PENDING" && gateway()) {
+    await limit(`paycheck:${att.reference}`, 120, 3_600_000, "Checking too often. Wait a moment.");
     await settle(att.reference, await check(att));
-    return paymentStatus(att.reference);
+    // Once per request: still pending just means "not yet", and the page asks again later.
+    return paymentStatus(att.reference, { recheck: false });
   }
   const { invoice, providerRef: _providerRef, ...rest } = att;
   return { ...rest, order: { ...invoice, number: orderLabel(invoice) } };

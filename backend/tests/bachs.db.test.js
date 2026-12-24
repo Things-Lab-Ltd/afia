@@ -156,6 +156,13 @@ test("Bachs: payout setup, a paid order, the return page and a late payment refu
   assert.equal((await deliver(server, { type: "collection.succeeded", data: { reference, checkout_id: checkoutId } })).status, 200);
   assert.equal((await prisma.invoice.findFirst({ where: { shopId: shop.id, payOnline: true } })).status, "UNPAID");
 
+  // The buyer's return page polls while it's still pending: each check answers "pending", never
+  // "checking too often" (one look at Bachs per request, not a loop until the limit).
+  for (let i = 0; i < 3; i++) {
+    const waiting = await pub("GET", `/public/payments/${reference}`);
+    assert.deepEqual([waiting.status, waiting.body.payment?.status], [200, "PENDING"]);
+  }
+
   // Paid: the webhook settles it, once (delivered twice).
   bachs.pay(checkoutId);
   assert.equal((await deliver(server, { type: "collection.succeeded", data: { reference, checkout_id: checkoutId, amount: "20000.00", currency: "NGN" } })).status, 200);
