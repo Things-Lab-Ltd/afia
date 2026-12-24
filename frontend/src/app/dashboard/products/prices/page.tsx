@@ -46,14 +46,17 @@ export default function StalePricesPage() {
       ) : (
         <div className={CARD_GRID}>
           {rows.map((p) => (
-            <div key={p.id} className={cn(ROW_CARD, "flex items-center gap-3 px-4 py-3")}>
+            // Phones: the two actions sit under the name, so the name and age aren't squeezed.
+            <div key={p.id} className={cn(ROW_CARD, "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3")}>
               <ProductThumb src={p.images[0]?.url} name={p.name} className="size-10" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{p.name}</p>
-                <p className="text-sm text-stone-500">{p.priceKobo != null ? money(Number(p.priceKobo)) : ""} · set {ageLabel(p.priceUpdatedAt)}</p>
+                <p className="truncate text-sm text-stone-500">{p.priceKobo != null ? money(Number(p.priceKobo)) : ""} · set {ageLabel(p.priceUpdatedAt)}</p>
               </div>
-              <Link href={`/dashboard/products/${p.id}`} className="text-sm font-semibold text-stone-600">Change</Link>
-              <Button size="sm" variant="secondary" icon={<CheckCheck className="size-4" />} loading={busy === p.id} onClick={() => confirm(p.id)}>Still right</Button>
+              <div className="flex w-full items-center justify-end gap-3 sm:w-auto">
+                <Link href={`/dashboard/products/${p.id}`} className="text-sm font-semibold text-stone-600">Change</Link>
+                <Button size="sm" variant="secondary" icon={<CheckCheck className="size-4" />} loading={busy === p.id} onClick={() => confirm(p.id)}>Still right</Button>
+              </div>
             </div>
           ))}
         </div>
