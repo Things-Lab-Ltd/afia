@@ -8,6 +8,7 @@ import { Banknote, Ban, Check, CreditCard, FileDown, Landmark, Link2, Loader2, P
 import { downloadDocumentPdf } from "@/lib/documentPdf";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { formatDateTime, money, nairaToKobo, whatsappUrl, paymentWord } from "@/lib/format";
+import { nextOrderStatus } from "@/lib/orders";
 
 import { useSeller } from "@/lib/seller";
 import type { Invoice, PaymentMethod, PublicDocument } from "@/lib/types";
@@ -73,6 +74,8 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
 
   const isReceipt = invoice.status === "PAID";
   const onCredit = invoice.status === "UNPAID" && Boolean(invoice.creditAt);
+  // An online order with a step still to take: that step (in the order panel) is the one green button.
+  const orderStep = invoice.source === "STOREFRONT" && invoice.status !== "CANCELLED" && invoice.orderStatus ? nextOrderStatus(invoice.orderStatus, invoice.fulfillment) : null;
   const leftKobo = invoice.totalKobo - invoice.paidKobo;
   const title = isReceipt
     ? `Receipt ${invoice.receiptRef}`
@@ -227,7 +230,10 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
             href={waNumber ? whatsappUrl(`+${waNumber}`, message) : `https://wa.me/?text=${encodeURIComponent(message)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex flex-col items-center gap-1.5 rounded-2xl bg-[#25D366] py-3 text-sm font-semibold text-white transition hover:brightness-95"
+            className={cn(
+              "flex flex-col items-center gap-1.5 rounded-2xl py-3 text-sm font-semibold transition",
+              orderStep ? "bg-white text-ink shadow-soft ring-1 ring-stone-900/5 hover:bg-stone-50 [&>svg]:text-[#25D366]" : "bg-[#25D366] text-white hover:brightness-95"
+            )}
           >
             <WhatsAppIcon /> WhatsApp
           </a>
@@ -338,7 +344,9 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
             ) : (
               !isReceipt &&
               can("sale.pay") && (
-                <Button className="flex-1 @min-[52rem]:w-full @min-[52rem]:flex-none" size="lg" icon={<Check className="size-5" />} onClick={() => setPayOpen(true)}>
+                <Button
+                  variant={orderStep ? "secondary" : "primary"}
+                  className="flex-1 @min-[52rem]:w-full @min-[52rem]:flex-none" size="lg" icon={<Check className="size-5" />} onClick={() => setPayOpen(true)}>
                   Mark as paid · {money(invoice.totalKobo)}
                 </Button>
               )

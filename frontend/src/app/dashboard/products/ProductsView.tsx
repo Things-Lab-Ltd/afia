@@ -72,11 +72,9 @@ export default function ProductsView() {
         <div className="flex items-center gap-2">
           <ExportButton what="products" />
           {canEdit && (
-            <div className="hidden sm:block">
-              <ButtonLink href="/dashboard/products/new" icon={<Plus className="size-4.5" />}>
-                Add product
-              </ButtonLink>
-            </div>
+            <ButtonLink href="/dashboard/products/new" icon={<Plus className="size-4.5" />}>
+              Add product
+            </ButtonLink>
           )}
         </div>
       </div>
@@ -170,14 +168,6 @@ export default function ProductsView() {
         </ul>
       )}
 
-      {canEdit && (
-        <Link
-          href="/dashboard/products/new"
-          className="fixed bottom-24 right-4 z-20 flex h-14 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white shadow-float transition active:scale-95 sm:hidden"
-        >
-          <Plus className="size-5" /> Product
-        </Link>
-      )}
     </div>
   );
 }

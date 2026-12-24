@@ -55,7 +55,7 @@ export default function RiderCard({ invoice, onChange }: { invoice: Invoice; onC
           <Field label="Rider's phone"><Input value={phone} inputMode="tel" onChange={(e) => setPhone(e.target.value)} placeholder="0803 123 4567" /></Field>
         </div>
         <div className="flex gap-2">
-          <Button size="sm" loading={busy} disabled={name.trim().length < 2 || phone.replace(/\D/g, "").length < 10} onClick={assign}>{delivery ? "Change rider" : "Set rider"}</Button>
+          <Button size="sm" variant="secondary" loading={busy} disabled={name.trim().length < 2 || phone.replace(/\D/g, "").length < 10} onClick={assign}>{delivery ? "Change rider" : "Set rider"}</Button>
           {delivery && <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
         </div>
         {delivery && <p className="text-xs text-stone-500">The old rider&apos;s link stops working.</p>}
@@ -72,7 +72,7 @@ export default function RiderCard({ invoice, onChange }: { invoice: Invoice; onC
       {delivery.status !== "DELIVERED" && delivery.riderLink && (
         <div className="grid grid-cols-2 gap-2">
           {delivery.riderPhone && (
-            <a href={whatsappUrl(delivery.riderPhone, message)} target="_blank" rel="noopener noreferrer" className="flex h-10 items-center justify-center gap-2 rounded-xl bg-[#25D366] text-sm font-semibold text-white">
+            <a href={whatsappUrl(delivery.riderPhone, message)} target="_blank" rel="noopener noreferrer" className="flex h-10 items-center justify-center gap-2 rounded-xl bg-white text-sm font-semibold ring-1 ring-inset ring-stone-200 hover:bg-stone-50">
               <Share2 className="size-4" /> Send link
             </a>
           )}

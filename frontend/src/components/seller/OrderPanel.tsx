@@ -127,7 +127,7 @@ export default function OrderPanel({ invoice, onChange }: { invoice: Invoice; on
           <a href={telUrl(phone)} className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-stone-100 text-sm font-semibold">
             <Phone className="size-4" /> Call buyer
           </a>
-          <a href={whatsappUrl(phone, tellBuyer(status))} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-[#25D366] text-sm font-semibold text-white">
+          <a href={whatsappUrl(phone, tellBuyer(status))} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-stone-100 text-sm font-semibold">
             WhatsApp buyer
           </a>
         </div>
