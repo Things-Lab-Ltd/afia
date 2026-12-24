@@ -29,39 +29,58 @@ const call = async (method, path, body) => {
   return json.data;
 };
 
+// What a Paystack delivery means for Afia, in the shape checkout.handleWebhook understands.
+// (The development test gateway sends the same shapes.)
+const parsePaystackEvent = (event) => {
+  const data = event?.data ?? {};
+  if (event?.event === "charge.success" && data.reference) {
+    // Money into a shop's own account number arrives as a charge with no attempt of ours behind it.
+    return { kind: "payment", reference: String(data.reference), providerRef: null, deposit: data.channel === "dedicated_nuban" ? data : null };
+  }
+  if (event?.event === "dedicatedaccount.assign.success") return { kind: "accountAssigned", data };
+  if ((event?.event === "refund.processed" || event?.event === "refund.failed") && data.id != null) {
+    return { kind: "refund", providerRef: String(data.id), status: event.event === "refund.processed" ? "PROCESSED" : "FAILED" };
+  }
+  return null;
+};
+
 module.exports = {
   name: "paystack",
+  parsePaystackEvent,
 
   listBanks: async () => (await call("GET", "/bank?country=nigeria&perPage=200")).map((b) => ({ code: b.code, name: b.name })),
 
   resolveAccount: async (accountNumber, bankCode) =>
     (await call("GET", `/bank/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bankCode)}`)).account_name,
 
-  createSubaccount: async ({ businessName, bankCode, accountNumber, percentage }) =>
-    (await call("POST", "/subaccount", { business_name: businessName, settlement_bank: bankCode, account_number: accountNumber, percentage_charge: percentage })).subaccount_code,
-
-  updateSubaccount: async (code, { businessName, bankCode, accountNumber }) =>
-    call("PUT", `/subaccount/${encodeURIComponent(code)}`, { business_name: businessName, settlement_bank: bankCode, account_number: accountNumber }),
+  // Creates the shop's subaccount the first time, or points it at a new bank. Returns its code.
+  savePayout: async ({ code, shopName, bankCode, accountNumber, percentage }) => {
+    if (code) {
+      await call("PUT", `/subaccount/${encodeURIComponent(code)}`, { business_name: shopName, settlement_bank: bankCode, account_number: accountNumber });
+      return code;
+    }
+    return (await call("POST", "/subaccount", { business_name: shopName, settlement_bank: bankCode, account_number: accountNumber, percentage_charge: percentage })).subaccount_code;
+  },
 
   // Starts a payment. The shop's subaccount receives it; Afia's share (if any) is taken by Paystack.
-  initialize: async ({ reference, amountKobo, email, subaccount, feeKobo, callbackUrl, metadata }) => {
+  initialize: async ({ reference, amountKobo, email, payoutCode, feeKobo, returnUrl, metadata }) => {
     const data = await call("POST", "/transaction/initialize", {
       reference,
       amount: amountKobo,
       email,
-      subaccount,
+      subaccount: payoutCode,
       bearer: "subaccount",
       ...(feeKobo > 0 && { transaction_charge: feeKobo }),
-      callback_url: callbackUrl,
+      callback_url: returnUrl,
       metadata,
     });
-    return { authorizationUrl: data.authorization_url };
+    return { authorizationUrl: data.authorization_url, providerRef: null, sellerShareKobo: null };
   },
 
   // The truth about a payment, straight from Paystack.
-  verify: async (reference) => {
+  verify: async ({ reference }) => {
     const d = await call("GET", `/transaction/verify/${encodeURIComponent(reference)}`);
-    return { status: d.status === "success" ? "SUCCESS" : d.status === "failed" ? "FAILED" : d.status === "abandoned" ? "ABANDONED" : "PENDING", amountKobo: d.amount, channel: d.channel, paidAt: d.paid_at ? new Date(d.paid_at) : null };
+    return { status: d.status === "success" ? "SUCCESS" : d.status === "failed" ? "FAILED" : d.status === "abandoned" ? "ABANDONED" : "PENDING", amountKobo: d.amount, channel: d.channel, paidAt: d.paid_at ? new Date(d.paid_at) : null, chargeId: null };
   },
 
   refund: async ({ reference, amountKobo }) => {
@@ -83,11 +102,14 @@ module.exports = {
   },
 
   // Webhooks are signed with the secret key (HMAC SHA-512 of the raw body).
-  verifySignature: (rawBody, signature) => {
+  verifySignature: (rawBody, header) => {
+    const signature = header("x-paystack-signature");
     if (!signature || !rawBody) return false;
     const expected = crypto.createHmac("sha512", secret()).update(rawBody).digest("hex");
     const a = Buffer.from(expected);
     const b = Buffer.from(String(signature));
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   },
+
+  parseEvent: parsePaystackEvent,
 };

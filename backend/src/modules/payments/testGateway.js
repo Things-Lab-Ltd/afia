@@ -1,8 +1,11 @@
 const crypto = require("crypto");
+const { parsePaystackEvent } = require("./paystack");
 
-// Stands in for Paystack in development (no keys). The buyer lands on our own "test payment"
-// page and chooses pay or fail. Refused in production: see gateway.js.
+// Stands in for the payment provider in development (no keys). The buyer lands on our own "test
+// payment" page and chooses pay or fail. Refused in production: see gateway.js.
+// Its webhooks have Paystack's shape, signed with a dev-only secret.
 const results = new Map();
+const sign = (rawBody) => crypto.createHmac("sha512", "afia-test-webhook").update(rawBody).digest("hex");
 
 module.exports = {
   name: "test",
@@ -12,15 +15,16 @@ module.exports = {
     { code: "999", name: "Test Bank" },
   ],
   resolveAccount: async (accountNumber) => (accountNumber === "0000000000" ? null : "TEST ACCOUNT HOLDER"),
-  createSubaccount: async () => `ACCT_test_${crypto.randomBytes(6).toString("hex")}`,
-  updateSubaccount: async () => null,
-  initialize: async ({ reference, callbackUrl }) => ({
-    authorizationUrl: `${callbackUrl.split("/pay/")[0]}/pay/test/${encodeURIComponent(reference)}`,
+  savePayout: async ({ code }) => code || `ACCT_test_${crypto.randomBytes(6).toString("hex")}`,
+  initialize: async ({ reference, returnUrl }) => ({
+    authorizationUrl: `${returnUrl.split("/pay/")[0]}/pay/test/${encodeURIComponent(reference)}`,
+    providerRef: null,
+    sellerShareKobo: null,
   }),
   setResult: (reference, status, amountKobo) => results.set(reference, { status, amountKobo }),
-  verify: async (reference) => {
+  verify: async ({ reference }) => {
     const r = results.get(reference);
-    return { status: r?.status ?? "PENDING", amountKobo: r?.amountKobo ?? 0, channel: "test", paidAt: r?.status === "SUCCESS" ? new Date() : null };
+    return { status: r?.status ?? "PENDING", amountKobo: r?.amountKobo ?? 0, channel: "test", paidAt: r?.status === "SUCCESS" ? new Date() : null, chargeId: null };
   },
   refund: async () => ({ providerRef: `rf_test_${crypto.randomBytes(4).toString("hex")}`, status: "PROCESSED" }),
   createDedicatedAccount: async () => ({
@@ -30,10 +34,7 @@ module.exports = {
     bankName: "Test Bank",
     active: true,
   }),
-  // Test webhooks are signed with a dev-only secret.
-  verifySignature: (rawBody, signature) => {
-    const expected = crypto.createHmac("sha512", "afia-test-webhook").update(rawBody).digest("hex");
-    return signature === expected;
-  },
-  sign: (rawBody) => crypto.createHmac("sha512", "afia-test-webhook").update(rawBody).digest("hex"),
+  verifySignature: (rawBody, header) => header("x-paystack-signature") === sign(rawBody),
+  parseEvent: parsePaystackEvent,
+  sign,
 };

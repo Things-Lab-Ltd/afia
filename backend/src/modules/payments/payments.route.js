@@ -41,20 +41,20 @@ publicRouter.get("/:reference", async (req, res) => {
 publicRouter.post("/orders/:token", validateRequest(s.payOrderSchema), async (req, res) => {
   res.status(201).json({ payment: await checkout.payOrder(req.params.token, req.body.amountKobo) });
 });
-// Development only (404 when Paystack is set up or in production).
+// Development only (404 when a payment provider is set up, or in production).
 publicRouter.post("/test/:reference", validateRequest(s.testResultSchema), async (req, res) => {
   res.json({ payment: await checkout.completeTestPayment(req.params.reference, req.body.success) });
 });
 
-// Paystack calls this. Needs the raw body for the signature, so it's mounted before express.json.
+// The payment provider calls this. Needs the raw body for the signature, so it's mounted before express.json.
 const webhook = async (req, res) => {
   try {
-    await checkout.handleWebhook(req.body, req.get("x-paystack-signature"));
+    await checkout.handleWebhook(req.body, (name) => req.get(name));
     res.status(200).json({ ok: true });
   } catch (err) {
     const status = err.statusCode ?? err.status ?? 500;
     if (status >= 500) console.error("payment webhook:", err);
-    // A 5xx makes Paystack try again later; anything else won't get better by retrying.
+    // A 5xx makes the provider try again later; anything else won't get better by retrying.
     res.status(status >= 500 ? 500 : status).json({ error: status >= 500 ? "Try again" : err.message });
   }
 };

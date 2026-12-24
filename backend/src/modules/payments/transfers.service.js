@@ -5,7 +5,7 @@ const { limit } = require("../../utils/rateLimit");
 const { getShopAccess } = require("../access/access.service");
 const { logActivity } = require("../activity/activity.service");
 const { notify, signal, shopRecipients } = require("../notifications/notification.service");
-const { gateway } = require("./gateway");
+const { gateway, payoutReady } = require("./gateway");
 
 // The shop's own account number (item 34). Money sent to it arrives by webhook and confirms the
 // waiting transfer sale of the same amount; if none or several fit, the seller picks.
@@ -19,12 +19,13 @@ const createAccount = async (shopId, user) => {
   await limit(`dva:${shopId}`, 5, 86_400_000, "Too many tries today. Try again tomorrow.");
   const g = gateway();
   if (!g) throw new AppError(503, "Online payments aren't switched on yet");
+  if (!g.createDedicatedAccount) throw new AppError(400, "Shop account numbers aren't available yet. They're coming soon.");
   const shop = await prisma.shop.findUnique({
     where: { id: shopId },
-    select: { kycStatus: true, phone: true, owner: { select: { name: true } }, payout: { select: { subaccountCode: true } }, dedicatedAccount: true },
+    select: { kycStatus: true, phone: true, owner: { select: { name: true } }, payout: { select: { subaccountCode: true, provider: true } }, dedicatedAccount: true },
   });
   if (shop.kycStatus !== "VERIFIED") throw new AppError(400, "Verify your identity first");
-  if (!shop.payout) throw new AppError(400, "Add the bank account to pay you into first");
+  if (!payoutReady(shop.payout)) throw new AppError(400, "Add the bank account to pay you into first");
   if (shop.dedicatedAccount?.accountNumber) throw new AppError(409, "This shop already has an account number");
   const [firstName, ...rest] = (shop.owner.name || "Afia Seller").split(/\s+/);
   const created = await g.createDedicatedAccount({
@@ -71,7 +72,7 @@ const recordIncoming = async (data) => {
   const account = code ? await prisma.dedicatedAccount.findUnique({ where: { customerCode: String(code) }, select: { shopId: true } }) : null;
   if (!account) return null;
   // Signed webhook, but money is only recorded after asking Paystack directly.
-  const verified = await gateway().verify(String(data.reference));
+  const verified = await gateway().verify({ reference: String(data.reference) });
   if (verified.status !== "SUCCESS") return null;
   const amount = BigInt(verified.amountKobo);
   const auth = data.authorization ?? {};

@@ -1397,7 +1397,8 @@ enum RefundStatus {
   FAILED
 }
 
-// Where a shop's online payments settle (a Paystack subaccount).
+// Where a shop's online payments settle: its account at the payment provider (a Bachs connected
+// account, or a Paystack subaccount before). A setup made with another provider must be saved again.
 model ShopPayout {
   shopId         String   @id
   shop           Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
@@ -1406,6 +1407,7 @@ model ShopPayout {
   accountNumber  String
   accountName    String
   subaccountCode String   @unique
+  provider       String   @default("paystack")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
@@ -1488,6 +1490,11 @@ model PaymentAttempt {
   provider         String
   channel          String?
   authorizationUrl String?
+  // The provider's own ids: the checkout (to look the payment up) and the charge (to refund it).
+  providerRef      String?       @unique
+  chargeId         String?
+  // What the shop's provider account receives from this payment (Bachs moves it at once).
+  sellerShareKobo  BigInt?
   failureReason    String?
   paidAt           DateTime?
   createdAt        DateTime      @default(now())

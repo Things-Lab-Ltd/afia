@@ -7,7 +7,7 @@ const { limit } = require("../../utils/rateLimit");
 const { logActivity } = require("../activity/activity.service");
 const { notify, signal, shopRecipients } = require("../notifications/notification.service");
 const { lockInvoice, markPaidInTx, addPaymentInTx } = require("../sales/invoice.service");
-const { gateway, enabled, feeBps, isTest, testGateway } = require("./gateway");
+const { gateway, feeBps, payoutReady, isTest, testGateway } = require("./gateway");
 const { releaseHoldsInTx, extendHoldsInTx } = require("./holds");
 
 // Online payments for storefront orders: start, settle (from the webhook, the buyer's return page or
@@ -19,12 +19,15 @@ const PAY_WINDOW_MS = 30 * 60 * 1000;
 const MIN_INSTALMENT_KOBO = 100_000; // ₦1,000, or whatever is left if less
 const orderLabel = (invoice) => invoice.invoiceRef;
 
-const canTakeOnline = (shop) => enabled() && shop.cardPayments && shop.kycStatus === "VERIFIED" && Boolean(shop.payout?.subaccountCode);
+const canTakeOnline = (shop) => shop.cardPayments && shop.kycStatus === "VERIFIED" && payoutReady(shop.payout);
 
-// Paystack needs an email; buyers give a phone. This address is only a label on the payment.
+// Asks the provider how a payment went (by our reference, or its own checkout id).
+const check = (att) => gateway().verify({ reference: att.reference, providerRef: att.providerRef ?? null });
+
+// Providers want an email; buyers give a phone. This address is only a label on the payment.
 const payEmail = (phone) => `${String(phone ?? "buyer").replace(/\D/g, "") || "buyer"}@${process.env.PAY_EMAIL_DOMAIN || "buyers.afia.ng"}`;
 
-const startPayment = async (invoice, amountKobo, subaccount) => {
+const startPayment = async (invoice, amountKobo, payoutCode) => {
   const g = gateway();
   if (!g) throw new AppError(503, "Online payments aren't available right now");
   const reference = `afia_${crypto.randomBytes(12).toString("hex")}`;
@@ -32,16 +35,23 @@ const startPayment = async (invoice, amountKobo, subaccount) => {
     data: { shopId: invoice.shopId, invoiceId: invoice.id, reference, amountKobo, provider: g.name },
   });
   try {
-    const { authorizationUrl } = await g.initialize({
+    const started = await g.initialize({
       reference,
       amountKobo,
       email: payEmail(invoice.customerPhone),
-      subaccount,
+      name: invoice.customerName,
+      payoutCode,
       feeKobo: Math.floor((amountKobo * feeBps()) / 10_000),
-      callbackUrl: appUrl("/pay/return"),
+      // Paystack adds ?reference= to this, Bachs ?checkout_id=. Giving up comes back with ours.
+      returnUrl: appUrl("/pay/return"),
+      cancelUrl: appUrl(`/pay/return?reference=${reference}`),
       metadata: { invoiceId: invoice.id, order: orderLabel(invoice) },
     });
-    await prisma.paymentAttempt.update({ where: { id: attempt.id }, data: { authorizationUrl } });
+    const { authorizationUrl } = started;
+    await prisma.paymentAttempt.update({
+      where: { id: attempt.id },
+      data: { authorizationUrl, providerRef: started.providerRef ?? null, sellerShareKobo: started.sellerShareKobo != null ? BigInt(started.sellerShareKobo) : null },
+    });
     return { reference, authorizationUrl, amountKobo };
   } catch (err) {
     await prisma.paymentAttempt.update({ where: { id: attempt.id }, data: { status: "FAILED", failureReason: "Couldn't start" } });
@@ -124,7 +134,7 @@ const settle = async (reference, verified) => {
         await tx.paymentAttempt.update({ where: { id: att.id }, data: { status: "FAILED", failureReason: `Amount paid (${verified.amountKobo}) didn't match` } });
         return;
       }
-      await tx.paymentAttempt.update({ where: { id: att.id }, data: { status: "SUCCESS", channel: verified.channel ?? null, paidAt: verified.paidAt ?? new Date() } });
+      await tx.paymentAttempt.update({ where: { id: att.id }, data: { status: "SUCCESS", channel: verified.channel ?? null, paidAt: verified.paidAt ?? new Date(), chargeId: verified.chargeId ?? null } });
 
       const row = await lockInvoice(tx, att.invoiceId);
       const invoice = await tx.invoice.findUnique({ where: { id: att.invoiceId }, include: { items: true } });
@@ -186,7 +196,20 @@ const sendRefund = async (refundId) => {
   const refund = await prisma.refund.findUnique({ where: { id: refundId } });
   if (!count) return refund;
   try {
-    const r = await gateway().refund({ reference: refund.reference, amountKobo: Number(refund.amountKobo) });
+    // The payment it gives back: its charge, and the shop's share of it (taken back first on Bachs).
+    const paid = await prisma.paymentAttempt.findUnique({
+      where: { reference: refund.reference },
+      select: { chargeId: true, amountKobo: true, sellerShareKobo: true, shop: { select: { payout: { select: { subaccountCode: true } } } } },
+    });
+    const r = await gateway().refund({
+      refundId: refund.id,
+      reference: refund.reference,
+      amountKobo: Number(refund.amountKobo),
+      chargeId: paid?.chargeId ?? null,
+      paymentKobo: paid ? Number(paid.amountKobo) : null,
+      sellerShareKobo: paid?.sellerShareKobo != null ? Number(paid.sellerShareKobo) : null,
+      payoutCode: paid?.shop.payout?.subaccountCode ?? null,
+    });
     return prisma.refund.update({ where: { id: refund.id }, data: { providerRef: r.providerRef, status: r.status } });
   } catch (err) {
     // Left pending; the worker tries again, and gives up (for Afia to handle) after a day.
@@ -203,37 +226,42 @@ const sendPendingRefunds = async () => {
 };
 
 // The provider says something happened. Always re-checked with the provider before money moves.
-const handleWebhook = async (rawBody, signature) => {
+// `header(name)` reads a request header (each provider signs differently).
+const handleWebhook = async (rawBody, header) => {
   const g = gateway();
   if (!g) throw new AppError(404, "Not found");
-  if (!g.verifySignature(rawBody, signature)) throw new AppError(401, "Bad signature");
+  if (!g.verifySignature(rawBody, header)) throw new AppError(401, "Bad signature");
   let event;
   try {
     event = JSON.parse(rawBody.toString("utf8"));
   } catch {
     throw new AppError(400, "Bad body");
   }
-  const data = event?.data ?? {};
-  if (event.event === "charge.success" && data.reference) {
-    const attempt = await prisma.paymentAttempt.findUnique({ where: { reference: String(data.reference) }, select: { id: true } });
-    if (attempt) return settle(String(data.reference), await g.verify(String(data.reference)));
-    if (data.channel === "dedicated_nuban") return require("./transfers.service").recordIncoming(data);
+  const e = g.parseEvent(event);
+  if (!e) return null;
+  if (e.kind === "payment") {
+    const attempt = await prisma.paymentAttempt.findFirst({
+      where: { OR: [...(e.reference ? [{ reference: e.reference }] : []), ...(e.providerRef ? [{ providerRef: e.providerRef }] : [])] },
+      select: { reference: true, providerRef: true },
+    });
+    if (attempt) return settle(attempt.reference, await check(attempt));
+    if (e.deposit) return require("./transfers.service").recordIncoming(e.deposit);
     return null;
   }
-  if (event.event === "dedicatedaccount.assign.success") return require("./transfers.service").accountAssigned(data);
-  if (event.event === "refund.processed" || event.event === "refund.failed") {
-    const ref = data.id != null ? String(data.id) : null;
-    if (ref) await prisma.refund.updateMany({ where: { providerRef: ref }, data: { status: event.event === "refund.processed" ? "PROCESSED" : "FAILED" } });
-  }
+  if (e.kind === "accountAssigned") return require("./transfers.service").accountAssigned(e.data);
+  if (e.kind === "refund") await prisma.refund.updateMany({ where: { providerRef: e.providerRef }, data: { status: e.status } });
   return null;
 };
 
 // The buyer's return page asks how the payment went; a pending one is checked with the provider.
+// `reference` is ours, or the provider's checkout id (Bachs sends the buyer back with that).
 const paymentStatus = async (reference) => {
-  const att = await prisma.paymentAttempt.findUnique({
-    where: { reference: String(reference) },
+  const ref = String(reference);
+  const att = await prisma.paymentAttempt.findFirst({
+    where: { OR: [{ reference: ref }, { providerRef: ref }] },
     select: {
       reference: true,
+      providerRef: true,
       status: true,
       amountKobo: true,
       createdAt: true,
@@ -243,10 +271,10 @@ const paymentStatus = async (reference) => {
   if (!att) throw new AppError(404, "Payment not found");
   if (att.status === "PENDING" && gateway()) {
     await limit(`paycheck:${att.reference}`, 30, 3_600_000, "Checking too often. Wait a moment.");
-    await settle(att.reference, await gateway().verify(att.reference));
-    return paymentStatus(reference);
+    await settle(att.reference, await check(att));
+    return paymentStatus(att.reference);
   }
-  const { invoice, ...rest } = att;
+  const { invoice, providerRef: _providerRef, ...rest } = att;
   return { ...rest, order: { ...invoice, number: orderLabel(invoice) } };
 };
 
@@ -255,7 +283,7 @@ const payOrder = async (token, amountKobo) => {
   await limit(`payorder:${token}`, 10, 3_600_000, "Too many tries. Try again later.");
   const invoice = await prisma.invoice.findUnique({
     where: { publicToken: String(token) },
-    include: { shop: { select: { cardPayments: true, kycStatus: true, layaway: true, payout: { select: { subaccountCode: true } } } } },
+    include: { shop: { select: { cardPayments: true, kycStatus: true, layaway: true, payout: { select: { subaccountCode: true, provider: true } } } } },
   });
   if (!invoice || !invoice.payOnline) throw new AppError(404, "Order not found");
   if (invoice.status !== "UNPAID") throw new AppError(400, invoice.status === "PAID" ? "This order is already paid" : "This order was cancelled");
@@ -284,11 +312,11 @@ const payOrder = async (token, amountKobo) => {
 const sweep = async () => {
   const stale = await prisma.invoice.findMany({
     where: { payOnline: true, status: "UNPAID", paidKobo: 0, createdAt: { lt: new Date(Date.now() - PAY_WINDOW_MS) }, stockHolds: { none: { expiresAt: { gt: new Date() } } } },
-    select: { id: true, paymentAttempts: { where: { status: "PENDING" }, select: { reference: true } } },
+    select: { id: true, paymentAttempts: { where: { status: "PENDING" }, select: { reference: true, providerRef: true } } },
     take: 50,
   });
   for (const inv of stale) {
-    for (const a of inv.paymentAttempts) await settle(a.reference, await gateway().verify(a.reference)).catch((err) => console.error("sweep verify:", err.message));
+    for (const a of inv.paymentAttempts) await settle(a.reference, await check(a)).catch((err) => console.error("sweep verify:", err.message));
     await abandonOrder(inv.id);
   }
   const overdue = await prisma.invoice.findMany({
@@ -323,7 +351,7 @@ const completeTestPayment = async (reference, success) => {
   if (!att) throw new AppError(404, "Payment not found");
   testGateway.setResult(att.reference, success ? "SUCCESS" : "FAILED", Number(att.amountKobo));
   const body = Buffer.from(JSON.stringify({ event: success ? "charge.success" : "charge.failed", data: { reference: att.reference, amount: Number(att.amountKobo), channel: "card" } }));
-  if (success) await handleWebhook(body, testGateway.sign(body));
+  if (success) await handleWebhook(body, (h) => (h === "x-paystack-signature" ? testGateway.sign(body) : undefined));
   else await prisma.paymentAttempt.update({ where: { id: att.id }, data: { status: "FAILED" } });
   return paymentStatus(reference);
 };

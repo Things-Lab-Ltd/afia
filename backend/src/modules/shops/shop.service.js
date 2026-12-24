@@ -309,7 +309,7 @@ const findPublicShop = async (slug) => {
     select: {
       ...publicShopSelect, design: true, acceptsOrders: true,
       cardPayments: true, layaway: true, layawayDays: true, layawayMinBps: true, kycStatus: true, ratingCount: true, ratingSum: true,
-      payout: { select: { subaccountCode: true } },
+      payout: { select: { subaccountCode: true, provider: true } },
     },
   });
   if (!shop || shop.status === "SUSPENDED") throw new AppError(404, "Shop not found");

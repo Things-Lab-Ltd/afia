@@ -4,7 +4,7 @@ const AppError = require("../../utils/AppError");
 const { limit } = require("../../utils/rateLimit");
 const { getShopAccess } = require("../access/access.service");
 const { logActivity } = require("../activity/activity.service");
-const { gateway, enabled, feeBps } = require("./gateway");
+const { gateway, enabled, feeBps, payoutReady } = require("./gateway");
 const { kycProvider } = require("./kycProvider");
 
 // ---------- Banks and payout account ----------
@@ -17,7 +17,8 @@ const listBanks = async () => {
   return banksCache.banks;
 };
 
-const payoutView = (p) => (p ? { bankCode: p.bankCode, bankName: p.bankName, accountNumber: p.accountNumber, accountName: p.accountName } : null);
+// needsUpdate: saved with an earlier payment provider, so it has to be saved again to take payments.
+const payoutView = (p) => (p ? { bankCode: p.bankCode, bankName: p.bankName, accountNumber: p.accountNumber, accountName: p.accountName, needsUpdate: !payoutReady(p) } : null);
 
 // What the owner sees on the Payments screen.
 const paymentSettings = async (shopId, userId) => {
@@ -45,11 +46,14 @@ const paymentSettings = async (shopId, userId) => {
     lastCheck: shop.kycChecks[0] ?? null,
     payout: payoutView(shop.payout),
     dedicatedAccount: shop.dedicatedAccount,
+    // Shop account numbers: only where the provider offers them (not on Bachs yet).
+    accountNumbers: Boolean(gateway()?.createDedicatedAccount),
     feeBps: feeBps(),
   };
 };
 
-// Checks the account name with the bank, then creates (or updates) the shop's Paystack subaccount.
+// Checks the account name with the bank, then sets up (or updates) the shop's account at the payment
+// provider: a Bachs connected account paid out to this bank (a Paystack subaccount before).
 const setPayout = async (shopId, user, { bankCode, accountNumber }) => {
   await getShopAccess(shopId, user.id, "shop.edit");
   await limit(`payout:${shopId}`, 10, 3_600_000, "Too many tries. Try again later.");
@@ -59,12 +63,18 @@ const setPayout = async (shopId, user, { bankCode, accountNumber }) => {
   if (!bank) throw new AppError(400, "Choose your bank from the list");
   const accountName = await g.resolveAccount(accountNumber, bankCode);
   if (!accountName) throw new AppError(400, "That account number wasn't found at that bank");
-  const shop = await prisma.shop.findUnique({ where: { id: shopId }, select: { name: true, payout: true } });
-  const pct = feeBps() / 100;
-  let subaccountCode = shop.payout?.subaccountCode;
-  if (subaccountCode) await g.updateSubaccount(subaccountCode, { businessName: shop.name, bankCode, accountNumber });
-  else subaccountCode = await g.createSubaccount({ businessName: shop.name, bankCode, accountNumber, percentage: pct });
-  const data = { bankCode, bankName: bank.name, accountNumber, accountName, subaccountCode };
+  const shop = await prisma.shop.findUnique({ where: { id: shopId }, select: { name: true, payout: true, owner: { select: { name: true, email: true } } } });
+  // One made with another provider is replaced, not updated.
+  const subaccountCode = await g.savePayout({
+    code: shop.payout?.provider === g.name ? shop.payout.subaccountCode : null,
+    shopId,
+    shopName: shop.name,
+    owner: shop.owner,
+    bankCode,
+    accountNumber,
+    percentage: feeBps() / 100,
+  });
+  const data = { bankCode, bankName: bank.name, accountNumber, accountName, subaccountCode, provider: g.name };
   const payout = await prisma.$transaction(async (tx) => {
     const row = await tx.shopPayout.upsert({ where: { shopId }, create: { shopId, ...data }, update: data });
     await logActivity(tx, {
@@ -159,12 +169,12 @@ const adminDecideKyc = async (shopId, admin, { status, reason }) => {
 
 const setPaymentOptions = async (shopId, user, input) => {
   await getShopAccess(shopId, user.id, "shop.edit");
-  const shop = await prisma.shop.findUnique({ where: { id: shopId }, select: { kycStatus: true, cardPayments: true, payout: { select: { shopId: true } } } });
+  const shop = await prisma.shop.findUnique({ where: { id: shopId }, select: { kycStatus: true, cardPayments: true, payout: { select: { subaccountCode: true, provider: true } } } });
   const wantsOnline = input.cardPayments ?? shop.cardPayments;
   if (input.cardPayments || input.layaway) {
     if (!enabled()) throw new AppError(503, "Online payments aren't switched on yet");
     if (shop.kycStatus !== "VERIFIED") throw new AppError(400, "Verify your identity first");
-    if (!shop.payout) throw new AppError(400, "Add the bank account to pay you into first");
+    if (!payoutReady(shop.payout)) throw new AppError(400, shop.payout ? "Save your bank account again to keep taking online payments" : "Add the bank account to pay you into first");
   }
   if (input.layaway && !wantsOnline) throw new AppError(400, "Pay small small needs online payments on");
   const updated = await prisma.shop.update({

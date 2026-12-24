@@ -44,7 +44,7 @@ const findShop = async (slug) => {
     where: { slug: String(slug) },
     select: {
       id: true, name: true, type: true, status: true, acceptsOrders: true, whatsapp: true, phone: true,
-      cardPayments: true, layaway: true, layawayDays: true, layawayMinBps: true, kycStatus: true, payout: { select: { subaccountCode: true } },
+      cardPayments: true, layaway: true, layawayDays: true, layawayMinBps: true, kycStatus: true, payout: { select: { subaccountCode: true, provider: true } },
     },
   });
   if (!shop || shop.status === "SUSPENDED") throw new AppError(404, "Shop not found");
