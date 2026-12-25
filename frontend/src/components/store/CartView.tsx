@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, CreditCard, HandCoins, Loader2, MapPin, ShieldCheck, ShoppingBag, Store, Trash2, Truck, Wallet } from "lucide-react";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { track } from "@/lib/telemetry";
 import { useAuth } from "@/lib/auth";
 import { clearCart, saveBuyer, savedBuyer, setLineQuantity, useCart, type CartLine } from "@/lib/cart";
 import { storeUrl } from "@/lib/config";
@@ -229,6 +230,7 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
     if (!isNigerianMobile(buyer.phone)) found.phone = buyer.phone.trim() ? "That phone number doesn't look right. Use a Nigerian number, like 0803 123 4567." : "Enter your phone number so the shop can reach you.";
     if (fulfillment === "DELIVERY" && address.trim().length < 5) found.address = "Enter the address we should deliver to.";
     setFieldErrors(found);
+    track("checkout.start", { fulfillment, payment, items: lines.length, problems: Object.keys(found).join(",") || null }, { shopId: shop.id });
     if (Object.keys(found).length) return fail(Object.keys(found).length === 1 ? Object.values(found)[0] : "Please fill in the boxes marked in red.");
     setBusy(true);
     try {
@@ -250,11 +252,13 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
         },
       });
       saveBuyer({ ...buyer, email: email.trim() });
+      track("checkout.placed", { fulfillment, payment, items: lines.length, payNow: Boolean(paid) }, { shopId: shop.id });
       clearCart(shop.id);
       // Paying now: on to the payment page; the order is confirmed when the money arrives.
       if (paid) return goToPayment(paid);
       onPlaced(order);
     } catch (err) {
+      track("checkout.failed", { status: err instanceof ApiError ? err.status : 0, code: err instanceof ApiError ? (err.code ?? null) : "network", message: errorMessage(err).slice(0, 200) }, { shopId: shop.id });
       // A real "no" from the server: the next try is a new order. A dropped connection keeps the same id.
       if (err instanceof ApiError) {
         setClientRef(crypto.randomUUID());

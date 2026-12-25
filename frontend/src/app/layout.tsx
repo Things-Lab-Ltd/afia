@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { mainUrl } from "@/lib/config";
 import { Geist, Geist_Mono } from "next/font/google";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -44,7 +45,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 {children}
                 <CartSync />
                 <CartSavePrompt />
-                <Telemetry />
+                {/* Reads the page address, so it streams in after the page instead of holding it up. */}
+                <Suspense fallback={null}>
+                  <Telemetry />
+                </Suspense>
               </ToastProvider>
             </AuthProvider>
           </QueryProvider>

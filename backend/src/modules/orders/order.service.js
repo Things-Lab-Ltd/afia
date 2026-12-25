@@ -242,6 +242,10 @@ const placeOrder = async (slug, body, ip) => {
     }
     throw err;
   }
+  require("../telemetry/telemetry.service").track("order.placed", {
+    shopId: shop.id,
+    props: { payment: body.payment, fulfillment: body.fulfillment, items: body.items.length, totalKobo: Number(placed.invoice.totalKobo), discount: Boolean(body.discountCode) },
+  });
   if (!placed.invoice.payOnline) return { order: placed.order, payment: null };
   return { order: placed.order, payment: await checkout.startOrderPayment(placed.invoice, firstPayKobo, shop) };
 };

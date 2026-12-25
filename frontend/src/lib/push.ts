@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { track } from "./telemetry";
 
 // Phone and browser notifications (Web Push). Needs HTTPS (or localhost) and a service worker.
 
@@ -29,13 +30,17 @@ export async function enablePush(): Promise<PushStatus> {
   const { publicKey } = await api<{ publicKey: string | null }>("/api/notifications/push/key", { auth: true });
   if (!publicKey) return "off-server";
   const permission = await Notification.requestPermission();
-  if (permission !== "granted") return permission === "denied" ? "blocked" : "off";
+  if (permission !== "granted") {
+    track(permission === "denied" ? "push.blocked" : "push.dismissed");
+    return permission === "denied" ? "blocked" : "off";
+  }
   const reg = await registration();
   await navigator.serviceWorker.ready;
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));
   await api("/api/notifications/push/subscriptions", { method: "POST", auth: true, body: sub.toJSON() });
+  track("push.enabled");
   return "on";
 }
 
@@ -46,5 +51,6 @@ export async function disablePush(): Promise<PushStatus> {
     await api("/api/notifications/push/subscriptions", { method: "DELETE", auth: true, body: { endpoint: sub.endpoint } }).catch(() => {});
     await sub.unsubscribe();
   }
+  track("push.disabled");
   return "off";
 }

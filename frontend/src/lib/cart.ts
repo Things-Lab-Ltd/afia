@@ -3,6 +3,7 @@
 // keeps each cart with their account, so it follows them to any phone and any store link.
 import { useSyncExternalStore } from "react";
 import { ROOT_DOMAIN } from "./config";
+import { track } from "./telemetry";
 
 // A product (optionally at an accepted offer's price) or a bundle.
 export type CartLine =
@@ -97,6 +98,7 @@ export const addToCart = (shop: { id: string; slug: string; name?: string }, lin
   write(shop.id, { ...cart, slug: shop.slug, ...(shop.name && { name: shop.name }), lines });
   // For the "sign up to keep your cart" card.
   window.dispatchEvent(new CustomEvent(CART_ADDED));
+  track("cart.add", { quantity, kind: line.bundleId ? "bundle" : line.offerToken ? "offer" : "product", lines: lines.length }, { shopId: shop.id });
   return quantity;
 };
 export const CART_ADDED = "afia:cart-added";
@@ -106,6 +108,7 @@ export const setLineQuantity = (shopId: string, line: LineKey, quantity: number)
   if (!cart) return;
   const lines = quantity <= 0 ? cart.lines.filter((l) => !same(l, line)) : cart.lines.map((l) => (same(l, line) ? ({ ...l, quantity: Math.min(999, quantity) } as CartLine) : l));
   write(shopId, { ...cart, lines });
+  if (quantity <= 0) track("cart.remove", { lines: lines.length }, { shopId });
 };
 
 export const clearCart = (shopId: string) => write(shopId, null);

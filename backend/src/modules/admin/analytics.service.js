@@ -4,6 +4,7 @@
 const { Prisma } = require("@prisma/client");
 const prisma = require("../../config/prismaClient");
 const { DAY_MS, periodStarts, watDate } = require("../../utils/time");
+const { CELL_DEG } = require("../stats/demand.service");
 
 const n = (v) => Number(v ?? 0);
 // Enugu calendar day of a timestamp column, as text.
@@ -337,6 +338,58 @@ const payments = async (days) => {
 
 // --- Buyers and the marketplace -----------------------------------------------------------------
 
+// Map searches are counted per ~2 km square ("lat:lng" cell numbers). Name each square after the
+// nearest shop's area so the list reads as places, with the square's centre for a map link.
+const nameCells = async (rows) => {
+  if (!rows.length) return rows;
+  const shops = await prisma.shop.findMany({
+    where: { latitude: { not: null }, longitude: { not: null }, area: { not: null } },
+    select: { latitude: true, longitude: true, area: true, state: true },
+  });
+  return rows.map((r) => {
+    const [a, b] = r.k.split(":").map(Number);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return { ...r, place: null, lat: null, lng: null };
+    const lat = (a + 0.5) * CELL_DEG;
+    const lng = (b + 0.5) * CELL_DEG;
+    let best = null;
+    for (const s of shops) {
+      const d = (s.latitude - lat) ** 2 + ((s.longitude - lng) * Math.cos((lat * Math.PI) / 180)) ** 2;
+      if (s.area && (!best || d < best.d)) best = { d, area: s.area, state: s.state };
+    }
+    // ~0.05° ≈ 5 km: further than that, "near X" would mislead.
+    const place = best && Math.sqrt(best.d) < 0.05 ? `Near ${best.area}${best.state ? `, ${best.state}` : ""}` : null;
+    return { ...r, place, lat: Math.round(lat * 1e4) / 1e4, lng: Math.round(lng * 1e4) / 1e4 };
+  });
+};
+
+// From looking to paying, as times each step happened in the period (views come from the shop
+// counters, cart and checkout from the app's tracking, orders and payments from the server).
+const buyerJourney = async (from, to, fromDay, toDay) => {
+  const [views] = await prisma.$queryRaw`SELECT
+      coalesce(sum(count) FILTER (WHERE kind = 'STORE_VIEW'), 0)::int AS store,
+      coalesce(sum(count) FILTER (WHERE kind = 'PRODUCT_VIEW'), 0)::int AS product
+    FROM "ShopStat" WHERE day >= ${fromDay}::date AND day < ${toDay}::date + 1`;
+  const rows = await prisma.$queryRaw`SELECT name, count(*)::int AS c, count(DISTINCT coalesce("userId", "visitorId"))::int AS people FROM "AppEvent"
+    WHERE name IN ('cart.add', 'checkout.start', 'checkout.failed', 'order.placed', 'payment.succeeded', 'payment.failed', 'payment.abandoned')
+      AND "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1`;
+  const ev = Object.fromEntries(rows.map((r) => [r.name, r]));
+  const c = (n) => ev[n]?.c ?? 0;
+  return {
+    steps: [
+      { key: "store", label: "Store visits", value: views.store },
+      { key: "product", label: "Product views", value: views.product },
+      { key: "cart", label: "Added to cart", value: c("cart.add") },
+      { key: "checkout", label: "Started checkout", value: c("checkout.start") },
+      { key: "order", label: "Orders placed", value: c("order.placed") },
+      { key: "paid", label: "Paid online", value: c("payment.succeeded") },
+    ],
+    shoppers: ev["cart.add"]?.people ?? 0,
+    checkoutFailed: c("checkout.failed"),
+    paymentsFailed: c("payment.failed"),
+    paymentsAbandoned: c("payment.abandoned"),
+  };
+};
+
 const marketplace = async (days) => {
   const { from, to, fromDay, toDay } = window(days);
   const [terms, zero, areas, counts, offers, requests, questions, carts] = await Promise.all([
@@ -371,7 +424,8 @@ const marketplace = async (days) => {
   return {
     searchTerms: terms,
     zeroResultTerms: zero,
-    searchAreas: areas,
+    searchAreas: await nameCells(areas),
+    journey: await buyerJourney(from, to, fromDay, toDay),
     counts: { ...counts[0], active_carts: carts[0].c },
     offers,
     marketRequests: requests,
@@ -583,13 +637,31 @@ const listUsers = async ({ q, role, cursor, limit }) => {
 const getUser = async (id) => {
   const u = await prisma.user.findUnique({ where: { id }, select: userSelect });
   if (!u) return null;
-  const [shops, memberships, active, orders] = await Promise.all([
+  const [shops, memberships, active, orders, events, usage] = await Promise.all([
     prisma.shop.findMany({ where: { ownerId: id }, select: { id: true, name: true, slug: true, status: true, kycStatus: true, createdAt: true } }),
     prisma.shopMember.findMany({ where: { userId: id }, select: { role: true, status: true, shop: { select: { id: true, name: true } } } }),
     prisma.userActiveDay.findMany({ where: { userId: id }, orderBy: { day: "desc" }, take: 60, select: { day: true } }),
     u.phone ? prisma.invoice.count({ where: { customerPhone: u.phone, source: "STOREFRONT" } }) : 0,
+    prisma.appEvent.findMany({
+      where: { userId: id },
+      orderBy: { createdAt: "desc" },
+      take: 80,
+      select: { name: true, path: true, props: true, platform: true, device: true, createdAt: true },
+    }),
+    // Time in the app over the last 30 days, from every browser this account used.
+    prisma.$queryRaw`SELECT coalesce(sum(seconds),0)::int AS secs, coalesce(sum("pageViews"),0)::int AS views, coalesce(sum(sessions),0)::int AS sessions,
+        count(DISTINCT day)::int AS days, array_remove(array_agg(DISTINCT platform), NULL) AS platforms, array_remove(array_agg(DISTINCT device), NULL) AS devices
+      FROM "UsageDay" WHERE "userId" = ${id} AND day > CURRENT_DATE - 30`,
   ]);
-  return { user: userRow(u, active[0]?.day), shops, memberships, activeDays: active.map((a) => a.day), storefrontOrders: orders };
+  return {
+    user: userRow(u, active[0]?.day),
+    shops,
+    memberships,
+    activeDays: active.map((a) => a.day),
+    storefrontOrders: orders,
+    events,
+    usage: { minutes: Math.round(usage[0].secs / 60), pageViews: usage[0].views, sessions: usage[0].sessions, days: usage[0].days, platforms: usage[0].platforms, devices: usage[0].devices },
+  };
 };
 
 module.exports = { overview, series, funnel, breakdowns, cohorts, payments, marketplace, operations, usage, events, health, listUsers, getUser };

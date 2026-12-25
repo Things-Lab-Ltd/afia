@@ -120,6 +120,8 @@ const shortagesInTx = async (tx, items) => {
 // Records a confirmed payment, once. `verified` comes from the provider, never from the buyer.
 const settle = async (reference, verified) => {
   const refunds = [];
+  // What happened, for the admin dashboard; recorded once the transaction has committed.
+  let outcome = null;
   await prisma.$transaction(
     async (tx) => {
       const [att] = await tx.$queryRaw`
@@ -129,18 +131,21 @@ const settle = async (reference, verified) => {
       if (verified.status !== "SUCCESS") {
         if (verified.status === "FAILED" || verified.status === "ABANDONED") {
           await tx.paymentAttempt.update({ where: { id: att.id }, data: { status: verified.status } });
+          outcome = { name: verified.status === "FAILED" ? "payment.failed" : "payment.abandoned", invoiceId: att.invoiceId, props: { amountKobo: Number(amount) } };
         }
         return;
       }
       if (BigInt(verified.amountKobo) !== amount) {
         console.error(`payment ${reference}: paid ${verified.amountKobo}, expected ${amount}`);
         await tx.paymentAttempt.update({ where: { id: att.id }, data: { status: "FAILED", failureReason: `Amount paid (${verified.amountKobo}) didn't match` } });
+        outcome = { name: "payment.failed", invoiceId: att.invoiceId, props: { amountKobo: Number(amount), reason: "amount_mismatch" } };
         return;
       }
       await tx.paymentAttempt.update({ where: { id: att.id }, data: { status: "SUCCESS", channel: verified.channel ?? null, paidAt: verified.paidAt ?? new Date(), chargeId: verified.chargeId ?? null } });
 
       const row = await lockInvoice(tx, att.invoiceId);
       const invoice = await tx.invoice.findUnique({ where: { id: att.invoiceId }, include: { items: true } });
+      outcome = { name: "payment.succeeded", shopId: invoice.shopId, props: { amountKobo: Number(amount), channel: verified.channel ?? null, late: row.status !== "UNPAID" } };
       // Paid for an order that had already expired (or was paid another way): send the money back.
       if (row.status !== "UNPAID" || row.paidKobo + amount > row.totalKobo) {
         const refund = await tx.refund.create({ data: { shopId: invoice.shopId, invoiceId: invoice.id, amountKobo: amount, reference } });
@@ -188,6 +193,10 @@ const settle = async (reference, verified) => {
     },
     { timeout: 30_000 }
   );
+  if (outcome) {
+    const shopId = outcome.shopId ?? (outcome.invoiceId && (await prisma.invoice.findUnique({ where: { id: outcome.invoiceId }, select: { shopId: true } }))?.shopId);
+    require("../telemetry/telemetry.service").track(outcome.name, { shopId: shopId ?? undefined, props: outcome.props });
+  }
   for (const r of refunds) await sendRefund(r.id);
 };
 
