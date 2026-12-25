@@ -11,6 +11,18 @@ const {
 } = require("./token.service");
 
 const { publicUser } = account;
+const { track } = require("../telemetry/telemetry.service");
+
+// Sign-in analytics: which way people log in, how often it fails, and how many accounts are new.
+const isNew = (user) => Date.now() - new Date(user.createdAt).getTime() < 60_000;
+const tracked = (method, fn) => async (req, res, next) => {
+  try {
+    await fn(req, res, next);
+  } catch (err) {
+    track("auth.login_failed", { path: req.path, props: { method, status: err.status ?? 500, code: err.code ?? null } });
+    throw err;
+  }
+};
 
 const issueSession = (res, user) => {
   res.cookie(REFRESH_COOKIE, signRefreshToken(user), refreshCookieOptions());
@@ -32,6 +44,7 @@ const verifyCode = async (req, res) => {
     update: {},
     create: { phone },
   });
+  track(isNew(user) ? "auth.signup" : "auth.login", { userId: user.id, props: { method: "phone" } });
   res.json(issueSession(res, await account.afterLogin(user)));
 };
 
@@ -55,6 +68,7 @@ const refresh = async (req, res) => {
 };
 
 const logout = async (req, res) => {
+  track("auth.logout", {});
   res.clearCookie(REFRESH_COOKIE, { ...refreshCookieOptions(), maxAge: undefined });
   res.json({ message: "Logged out" });
 };
@@ -62,6 +76,7 @@ const logout = async (req, res) => {
 // Ends every session on every device.
 const logoutAll = async (req, res) => {
   const user = await prisma.user.update({ where: { id: req.user.id }, data: { tokenVersion: { increment: 1 } } });
+  track("auth.logout_all", { userId: user.id });
   await sendSecurityEmail(user, "loggedOutEverywhere");
   res.clearCookie(REFRESH_COOKIE, { ...refreshCookieOptions(), maxAge: undefined });
   res.json({ message: "Logged out everywhere" });
@@ -78,8 +93,9 @@ const updateMe = async (req, res) => {
 
 // Logs in (or keeps signed in) with a fresh session. passwordRemoved tells the app to explain why
 // the old password stopped working (see provenEmailAccount).
-const login = (fn) => async (req, res) => {
+const login = (fn, method) => async (req, res) => {
   const { user, passwordRemoved } = await fn(req.body, req.ip);
+  track(method === "email_signup" || isNew(user) ? "auth.signup" : "auth.login", { userId: user.id, props: { method } });
   res.json({ ...issueSession(res, user), ...(passwordRemoved && { passwordRemoved: true }) });
 };
 
@@ -99,23 +115,25 @@ const accountHandlers = {
   // No session yet: the account opens once the emailed code is entered (verifySignup).
   signup: async (req, res) => {
     await account.signup(req.body, req.ip);
+    track("auth.signup_started", { props: { method: "email" } });
     res.status(202).json({ pending: true, message: "We sent a 6-digit code to your email." });
   },
   resendSignupCode: async (req, res) => {
     await account.resendSignupCode(req.body.email, req.ip);
     res.json({ message: "If you started signing up with that email, we sent it a new code." });
   },
-  verifySignup: login(account.verifySignup),
-  passwordLogin: login(account.passwordLogin),
-  codeLogin: login(account.codeLogin),
-  resetPassword: login(account.resetPassword),
-  googleLogin: login(account.googleLogin),
+  verifySignup: tracked("email_signup", login(account.verifySignup, "email_signup")),
+  passwordLogin: tracked("password", login(account.passwordLogin, "password")),
+  codeLogin: tracked("email_code", login(account.codeLogin, "email_code")),
+  resetPassword: tracked("password_reset", login(account.resetPassword, "password_reset")),
+  googleLogin: tracked("google", login(account.googleLogin, "google")),
   sendLoginCode: async (req, res) => {
     await account.sendLoginCode(req.body.email, req.ip);
     res.json({ message: "Code sent" });
   },
   sendResetCode: async (req, res) => {
     await account.sendResetCode(req.body.email, req.ip);
+    track("auth.password_reset_requested", {});
     res.json({ message: "If that email has an Afia account, we sent it a code." });
   },
   linkGoogle: self(account.linkGoogle),
@@ -129,4 +147,4 @@ const accountHandlers = {
   addPhone: self(account.addPhone),
 };
 
-module.exports = { sendCode, verifyCode, refresh, logout, logoutAll, me, updateMe, ...accountHandlers };
+module.exports = { sendCode, verifyCode: tracked("phone", verifyCode), refresh, logout, logoutAll, me, updateMe, ...accountHandlers };

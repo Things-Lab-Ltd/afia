@@ -54,6 +54,7 @@ const startPayment = async (invoice, amountKobo, payoutCode) => {
       where: { id: attempt.id },
       data: { authorizationUrl, providerRef: started.providerRef ?? null, sellerShareKobo: started.sellerShareKobo != null ? BigInt(started.sellerShareKobo) : null },
     });
+    require("../telemetry/telemetry.service").track("payment.started", { shopId: invoice.shopId, props: { provider: g.name, amountKobo } });
     return { reference, authorizationUrl, amountKobo };
   } catch (err) {
     await prisma.paymentAttempt.update({ where: { id: attempt.id }, data: { status: "FAILED", failureReason: "Couldn't start" } });
@@ -232,13 +233,18 @@ const sendPendingRefunds = async () => {
 const handleWebhook = async (rawBody, header) => {
   const g = gateway();
   if (!g) throw new AppError(404, "Not found");
-  if (!g.verifySignature(rawBody, header)) throw new AppError(401, "Bad signature");
+  const { track } = require("../telemetry/telemetry.service");
+  if (!g.verifySignature(rawBody, header)) {
+    track("payment.webhook_rejected", { props: { provider: g.name } });
+    throw new AppError(401, "Bad signature");
+  }
   let event;
   try {
     event = JSON.parse(rawBody.toString("utf8"));
   } catch {
     throw new AppError(400, "Bad body");
   }
+  track("payment.webhook", { props: { provider: g.name, type: String(event?.type ?? event?.event ?? "unknown").slice(0, 60) } });
   const e = g.parseEvent(event);
   if (!e) return null;
   if (e.kind === "payment") {

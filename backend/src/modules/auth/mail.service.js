@@ -11,7 +11,7 @@ const mailAvailable = () => provider() !== null;
 
 // text is always sent; html (optional) is the designed version. replyTo: where answers go (MAIL_FROM
 // is often a no-reply address).
-const sendMail = async ({ to, subject, text, html, replyTo }) => {
+const deliver = async ({ to, subject, text, html, replyTo }) => {
   const via = provider();
   if (!via) throw new Error("Email isn't set up (MAIL_PROVIDER)");
 
@@ -27,6 +27,18 @@ const sendMail = async ({ to, subject, text, html, replyTo }) => {
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Resend send failed (${res.status}): ${await res.text()}`);
+};
+
+// Every email is counted (sent / failed, by provider) for the admin dashboard. No addresses kept.
+const sendMail = async (mail) => {
+  const { track } = require("../telemetry/telemetry.service");
+  try {
+    await deliver(mail);
+    track("email.sent", { props: { provider: provider() ?? "off" } });
+  } catch (err) {
+    track("email.failed", { props: { provider: provider() ?? "off", error: String(err.message).slice(0, 200) } });
+    throw err;
+  }
 };
 
 module.exports = { mailAvailable, sendMail };

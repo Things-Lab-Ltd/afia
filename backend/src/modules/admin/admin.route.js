@@ -59,4 +59,30 @@ router.post("/shops/:shopId/kyc", validateRequest(require("../payments/payments.
 
 router.use(require("../trust/trust.route").adminRouter);
 
+// Analytics for the admin dashboard (the afia-admin app). ?days=7..365.
+const analytics = require("./analytics.service");
+const periodSchema = z.object({ days: z.coerce.number().int().min(1).max(365).default(30), name: z.string().max(60).optional() });
+const usersSchema = z.object({
+  q: z.string().trim().max(80).optional(),
+  role: z.enum(["OWNER", "ADMIN"]).optional(),
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+for (const name of ["overview", "series", "breakdowns", "payments", "marketplace", "operations", "usage", "health"]) {
+  router.get(`/analytics/${name}`, validateRequest(periodSchema, "query"), async (req, res) => {
+    res.json(await analytics[name](req.validatedQuery.days));
+  });
+}
+router.get("/analytics/events", validateRequest(periodSchema, "query"), async (req, res) => {
+  res.json(await analytics.events(req.validatedQuery.days, req.validatedQuery.name));
+});
+router.get("/analytics/funnel", async (req, res) => res.json(await analytics.funnel()));
+router.get("/analytics/cohorts", async (req, res) => res.json({ cohorts: await analytics.cohorts(12) }));
+router.get("/users", validateRequest(usersSchema, "query"), async (req, res) => res.json(await analytics.listUsers(req.validatedQuery)));
+router.get("/users/:userId", async (req, res) => {
+  const found = await analytics.getUser(req.params.userId);
+  if (!found) return res.status(404).json({ message: "Not found" });
+  res.json(found);
+});
+
 module.exports = router;

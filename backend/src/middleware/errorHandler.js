@@ -1,6 +1,7 @@
 const multer = require("multer");
 const AppError = require("../utils/AppError");
 const { UPLOADS } = require("../config/constants");
+const { track } = require("../modules/telemetry/telemetry.service");
 
 const UPLOAD_MESSAGES = {
   LIMIT_FILE_SIZE: `Each photo must be smaller than ${UPLOADS.maxFileBytes / (1024 * 1024)} MB.`,
@@ -25,6 +26,7 @@ const errorHandler = (err, req, res, next) => {
   }
 
   console.error(err);
+  track("server.error", { userId: req.user?.id, path: `${req.method} ${req.originalUrl.split("?")[0]}`.slice(0, 300), props: { message: String(err.message || err).slice(0, 300) } });
   return res.status(500).json({ message: "Something went wrong" });
 };
 

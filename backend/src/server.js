@@ -13,6 +13,8 @@ const bus = require("./modules/realtime/bus");
 const notificationWorker = require("./modules/notifications/notification.worker");
 const push = require("./modules/notifications/push.service");
 const stream = require("./modules/realtime/stream");
+const telemetry = require("./modules/telemetry/telemetry.service");
+telemetry.start();
 
 const port = process.env.PORT || 4000;
 const server = app.listen(port, () => console.log(`Afia API listening on http://localhost:${port}`));
@@ -28,6 +30,7 @@ if (!push.enabled()) console.log("Push notifications off: set VAPID_PUBLIC_KEY, 
 // Finish open requests and close connections cleanly when the host stops the process.
 const shutdown = () => {
   notificationWorker.stop();
+  telemetry.stop().catch(() => {});
   stream.closeAll();
   server.close(() => bus.stop().finally(() => process.exit(0)));
   // Open live streams keep the server busy; don't wait on them forever.

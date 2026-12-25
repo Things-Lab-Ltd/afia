@@ -60,6 +60,8 @@ app.use("/api", (req, res, next) => {
   next();
 });
 app.use(cookieParser());
+// API health numbers for the admin dashboard (requests, speed, failures per endpoint per hour).
+app.use("/api", require("./modules/telemetry/telemetry.service").apiTimer);
 app.use("/uploads", express.static(path.join(__dirname, "../public/uploads"), { maxAge: "30d" }));
 
 app.get("/api/health", (req, res) => res.json({ ok: true }));
@@ -70,6 +72,7 @@ app.use("/api/public/products", publicProductRoutes);
 app.use("/api/public/products", require("./modules/questions/question.route").publicRouter);
 app.use("/api/public/documents", publicDocumentRoutes);
 app.use("/api/public/events", require("./modules/stats/stats.route").publicRouter);
+app.use("/api/public/telemetry", require("./modules/telemetry/telemetry.route"));
 app.use("/api/public/posts", require("./modules/posts/post.route").publicRouter);
 app.use("/api/public/payments", require("./modules/payments/payments.route").publicRouter);
 app.use("/api/public", require("./modules/trust/trust.route").publicRouter);

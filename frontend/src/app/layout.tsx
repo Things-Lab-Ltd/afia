@@ -10,6 +10,7 @@ import { BRAND, PARENT, TAGLINE } from "@/lib/brand";
 import { LanguageProvider } from "@/lib/i18n";
 import CartSync from "@/components/CartSync";
 import CartSavePrompt from "@/components/CartSavePrompt";
+import Telemetry from "@/components/Telemetry";
 
 // Geist for everything; Geist Mono for figures that must line up (money in tables and charts).
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 {children}
                 <CartSync />
                 <CartSavePrompt />
+                <Telemetry />
               </ToastProvider>
             </AuthProvider>
           </QueryProvider>

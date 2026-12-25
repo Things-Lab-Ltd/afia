@@ -10,7 +10,7 @@ const provider = () => {
 
 const smsAvailable = () => provider() !== null;
 
-const sendSms = async (to, message) => {
+const deliver = async (to, message) => {
   const via = provider();
   if (!via) throw new Error("SMS is off (set SMS_PROVIDER=termii and TERMII_API_KEY)");
 
@@ -36,6 +36,18 @@ const sendSms = async (to, message) => {
   if (!res.ok) {
     const body = await res.text();
     throw new Error(`Termii send failed (${res.status}): ${body}`);
+  }
+};
+
+// Every text is counted (sent / failed, by provider) for the admin dashboard. No numbers kept.
+const sendSms = async (to, message) => {
+  const { track } = require("../telemetry/telemetry.service");
+  try {
+    await deliver(to, message);
+    track("sms.sent", { props: { provider: provider() ?? "off" } });
+  } catch (err) {
+    track("sms.failed", { props: { provider: provider() ?? "off", error: String(err.message).slice(0, 200) } });
+    throw err;
   }
 };
 

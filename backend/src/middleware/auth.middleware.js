@@ -1,6 +1,22 @@
 const jwt = require("jsonwebtoken");
 const prisma = require("../config/prismaClient");
 const { runWith } = require("../utils/requestContext");
+const { watDate } = require("../utils/time");
+
+// Active-user counts: the first signed-in request of each Enugu day writes one row per person.
+// Remembered in memory so later requests that day cost nothing; never slows or fails a request.
+const seenToday = new Set();
+let seenDay = "";
+const markActive = (userId) => {
+  const day = watDate();
+  if (day !== seenDay) {
+    seenToday.clear();
+    seenDay = day;
+  }
+  if (seenToday.has(userId)) return;
+  seenToday.add(userId);
+  prisma.userActiveDay.createMany({ data: [{ userId, day: new Date(`${day}T00:00:00Z`) }], skipDuplicates: true }).catch(() => seenToday.delete(userId));
+};
 
 // Requires a valid access token: "Authorization: Bearer <token>".
 const requireAuth = async (req, res, next) => {
@@ -35,6 +51,7 @@ const requireAuth = async (req, res, next) => {
 
   req.user = user;
   req.device = device;
+  if (process.env.NODE_ENV !== "test") markActive(user.id);
   // When this token stops working, in seconds since 1970. Long-lived streams close at this time.
   req.tokenExp = payload.exp;
   runWith({ userId: user.id, device }, next);

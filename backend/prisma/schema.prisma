@@ -203,6 +203,8 @@ model User {
   agent              Agent?
   onboardedShops     Shop[]                   @relation("ShopAgent")
   marketRequests     MarketRequest[]
+  // Days this person used Afia while signed in (for active-user counts).
+  activeDays         UserActiveDay[]
 }
 
 enum EmailCodePurpose {
@@ -1824,4 +1826,70 @@ model DocCounter {
   value  Int
 
   @@id([shopId, kind, day])
+}
+
+// One row per person per Enugu day they used Afia while signed in. Written at most once a day per
+// person (see auth.middleware), so daily / weekly / monthly active users can be counted.
+model UserActiveDay {
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    DateTime @db.Date
+
+  @@id([userId, day])
+  @@index([day])
+}
+
+// Everything significant that happens, for the Afia team's analytics: server events (logins,
+// signups, emails, payments, errors) and app events (page views, clicks, errors, installs).
+// Kept 180 days (see telemetry.service).
+model AppEvent {
+  id        String   @id @default(uuid())
+  // e.g. "page_view", "click", "auth.login", "auth.login_failed", "client_error", "email.sent"
+  name      String
+  userId    String?
+  // The browser (signed in or not), and its visit (a new one after 30 minutes away).
+  visitorId String?
+  sessionId String?
+  shopId    String?
+  path      String?
+  props     Json?
+  // "web" or "app" (installed to the home screen); "mobile", "tablet" or "desktop".
+  platform  String?
+  device    String?
+  createdAt DateTime @default(now())
+
+  @@index([name, createdAt])
+  @@index([createdAt])
+  @@index([userId, createdAt])
+}
+
+// Time in the app: per browser per Enugu day, seconds with the page open and in use.
+model UsageDay {
+  day       DateTime @db.Date
+  visitorId String
+  userId    String?
+  seconds   Int      @default(0)
+  pageViews Int      @default(0)
+  sessions  Int      @default(0)
+  platform  String?
+  device    String?
+  firstAt   DateTime @default(now())
+  lastAt    DateTime @default(now())
+
+  @@id([day, visitorId])
+  @@index([userId, day])
+}
+
+// API health, per hour: how many requests each endpoint got, how slow, and how many failed.
+// status is the class: 2, 3, 4 or 5.
+model ApiStat {
+  hour    DateTime
+  route   String
+  status  Int
+  count   Int      @default(0)
+  totalMs BigInt   @default(0)
+  maxMs   Int      @default(0)
+
+  @@id([hour, route, status])
+  @@index([hour])
 }
