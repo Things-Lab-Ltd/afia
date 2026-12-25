@@ -164,16 +164,17 @@ export const mergeLines = (a: CartLine[], b: CartLine[]): CartLine[] => {
 export const cartHref = (shop: { slug: string; subdomain?: string | null }) =>
   typeof window !== "undefined" && shop.subdomain && window.location.host === `${shop.subdomain}.${ROOT_DOMAIN}` ? "/cart" : `/s/${shop.slug}/cart`;
 
-// The buyer's name and phone, remembered on this phone for next time.
+// The buyer's name, phone and (optional) email, remembered on this phone for next time.
 const BUYER = "afia:buyer";
-export const savedBuyer = (): { name: string; phone: string } => {
+export type Buyer = { name: string; phone: string; email: string };
+export const savedBuyer = (): Buyer => {
   try {
-    return { name: "", phone: "", ...JSON.parse(localStorage.getItem(BUYER) || "{}") };
+    return { name: "", phone: "", email: "", ...JSON.parse(localStorage.getItem(BUYER) || "{}") };
   } catch {
-    return { name: "", phone: "" };
+    return { name: "", phone: "", email: "" };
   }
 };
-export const saveBuyer = (b: { name: string; phone: string }) => {
+export const saveBuyer = (b: Buyer) => {
   try {
     localStorage.setItem(BUYER, JSON.stringify(b));
   } catch {}

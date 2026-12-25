@@ -514,6 +514,8 @@ model Invoice {
   // Copied at the time of sale so old documents don't change if the customer is edited.
   customerName          String?
   customerPhone         String?
+  // Given at checkout (optional). Payment receipts go here; without it the provider gets a label.
+  customerEmail         String?
   number                Int
   // The number people see, e.g. IK7QM26121314012: I invoice / O online order, shop code, date and
   // hour issued (Enugu time, YYMMDDHH), then the count for that shop that day. Assigned by the

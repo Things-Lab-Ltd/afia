@@ -24,8 +24,10 @@ const canTakeOnline = (shop) => shop.cardPayments && shop.kycStatus === "VERIFIE
 // Asks the provider how a payment went (by our reference, or its own checkout id).
 const check = (att) => gateway().verify({ reference: att.reference, providerRef: att.providerRef ?? null });
 
-// Providers want an email; buyers give a phone. This address is only a label on the payment.
-const payEmail = (phone) => `${String(phone ?? "buyer").replace(/\D/g, "") || "buyer"}@${process.env.PAY_EMAIL_DOMAIN || "buyers.afia.ng"}`;
+// Providers want an email. The buyer's own when they gave one at checkout (the receipt goes there);
+// otherwise a label made from their phone, which nobody reads.
+const payEmail = (invoice) =>
+  invoice.customerEmail || `${String(invoice.customerPhone ?? "buyer").replace(/\D/g, "") || "buyer"}@${process.env.PAY_EMAIL_DOMAIN || "buyers.afia.ng"}`;
 
 const startPayment = async (invoice, amountKobo, payoutCode) => {
   const g = gateway();
@@ -38,7 +40,7 @@ const startPayment = async (invoice, amountKobo, payoutCode) => {
     const started = await g.initialize({
       reference,
       amountKobo,
-      email: payEmail(invoice.customerPhone),
+      email: payEmail(invoice),
       name: invoice.customerName,
       payoutCode,
       feeKobo: Math.floor((amountKobo * feeBps()) / 10_000),
@@ -359,6 +361,7 @@ const completeTestPayment = async (reference, success) => {
 };
 
 module.exports = {
+  payEmail,
   SYSTEM,
   canTakeOnline,
   startOrderPayment,

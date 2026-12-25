@@ -32,7 +32,14 @@ const placeOrderSchema = z
       .max(30, "Up to 30 different items per order")
       .refine((items) => items.filter((i) => i.offerToken).length <= 1, "One offer per order"),
     discountCode: z.string().trim().toUpperCase().max(20).optional(),
-    buyer: z.object({ name: z.string().trim().min(2, "Enter your name").max(80), phone }).strict(),
+    buyer: z
+      .object({
+        name: z.string().trim().min(2, "Enter your name").max(80),
+        phone,
+        // Optional: where the payment receipt goes.
+        email: z.union([z.literal(""), z.email("That email doesn't look right").max(254)]).optional(),
+      })
+      .strict(),
     fulfillment: z.enum(["PICKUP", "DELIVERY"]),
     zoneId: z.uuid().optional(),
     address: z.string().trim().max(300).optional(),

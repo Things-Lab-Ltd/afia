@@ -187,6 +187,7 @@ const placeOrder = async (slug, body, ip) => {
           customerId: customer.id,
           customerName: body.buyer.name,
           customerPhone: phone,
+          customerEmail: body.buyer.email ? body.buyer.email.toLowerCase() : null,
           number: invoiceCounter,
           ...totals,
           publicToken: crypto.randomBytes(16).toString("hex"),
