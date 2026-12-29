@@ -112,7 +112,7 @@ export default function StoreView({ shop, preview = false }: { shop: PublicShop;
           </section>
         );
       case "collections":
-        return shop.collections.length > 1 && (
+        return shop.collections.length > 0 && (
           <section key={type} aria-label="Categories">
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
               {[{ id: null, name: "All" }, ...shop.collections].map((c) => {

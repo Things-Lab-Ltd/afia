@@ -59,6 +59,7 @@ export const NAV: NavGroup[] = [
       { href: "/dashboard/counts", label: "nav.counts", needs: "stock.count", width: "fill" },
       { href: "/dashboard/suppliers", label: "nav.suppliers", needs: "purchase.manage", also: ["/dashboard/purchases"], width: "fill" },
       { href: "/dashboard/products/prices", label: "nav.prices", needs: "product.edit", width: "fill" },
+      { href: "/dashboard/products/categories", label: "nav.collections" },
     ],
   },
   {

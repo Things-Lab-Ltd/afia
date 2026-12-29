@@ -34,6 +34,7 @@ export const pcm: Record<MessageKey, string> = {
   "nav.logout": "Comot",
   "nav.orders": "Orders",
   "nav.prices": "Price wey need check",
+  "nav.collections": "Categories",
   "nav.marketing": "Marketing",
   "nav.reports": "Reports",
   "nav.report": "Shop report",

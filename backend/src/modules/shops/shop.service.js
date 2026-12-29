@@ -284,10 +284,13 @@ const productPage = async (shopId, { cursor, q, category } = {}) => {
   const after = decodeCursor(cursor);
   const where = activeProducts(shopId, {
     ...(q && { name: { contains: String(q).trim().slice(0, 60), mode: "insensitive" } }),
-    ...(category && UUID.test(String(category)) && { categoryId: String(category) }),
-    ...(after && {
-      OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }],
-    }),
+    AND: [
+      // A store-page button: one of the shop's own categories, or one of Afia's (ids never clash).
+      ...(category && UUID.test(String(category))
+        ? [{ OR: [{ categoryId: String(category) }, { collections: { some: { id: String(category) } } }] }]
+        : []),
+      ...(after ? [{ OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }] }] : []),
+    ],
   });
   const rows = await prisma.product.findMany({
     where,
@@ -301,6 +304,17 @@ const productPage = async (shopId, { cursor, q, category } = {}) => {
     products: await withFlash(shopId, page.map(({ createdAt, ...p }) => serializePublicProduct(p))),
     nextCursor: more ? encodeCursor(page[page.length - 1]) : null,
   };
+};
+
+// The store page's category buttons. The shop's own categories, in the seller's order, when any has a
+// product on sale; otherwise the Afia categories its products are in, biggest first.
+const storeButtons = (own, categories, counts) => {
+  const mine = own.filter((c) => c._count.products > 0).map((c) => ({ id: c.id, name: c.name, slug: null, count: c._count.products }));
+  if (mine.length) return mine.slice(0, 30);
+  return categories
+    .map((c) => ({ ...c, count: counts.get(c.id) }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, 12);
 };
 
 const findPublicShop = async (slug) => {
@@ -321,13 +335,18 @@ const getPublicShop = async (slug) => {
   const online = canTakeOnline({ cardPayments, kycStatus, payout });
   const design = normalizeDesign(stored, shop.type);
   const featuredIds = design.featured.productIds;
-  const [first, productCount, featured, groups, zones] = await Promise.all([
+  const [first, productCount, featured, groups, ownCollections, zones] = await Promise.all([
     productPage(shop.id),
     prisma.product.count({ where: activeProducts(shop.id) }),
     featuredIds.length
       ? prisma.product.findMany({ where: activeProducts(shop.id, { id: { in: featuredIds } }), select: publicProductSelect })
       : [],
     prisma.product.groupBy({ by: ["categoryId"], where: activeProducts(shop.id, { categoryId: { not: null } }), _count: { _all: true } }),
+    prisma.shopCollection.findMany({
+      where: { shopId: shop.id },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: { id: true, name: true, _count: { select: { products: { where: { isActive: true } } } } },
+    }),
     prisma.deliveryZone.findMany({ where: { shopId: shop.id }, orderBy: { position: "asc" }, select: { id: true, name: true, feeKobo: true } }),
   ]);
   const bundles = await publicBundles(shop.id);
@@ -356,10 +375,7 @@ const getPublicShop = async (slug) => {
     products: first.products,
     nextCursor: first.nextCursor,
     featured: design.featured.productIds.map((id) => byId.get(id)),
-    collections: categories
-      .map((c) => ({ ...c, count: counts.get(c.id) }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-      .slice(0, 12),
+    collections: storeButtons(ownCollections, categories, counts),
   });
 };
 

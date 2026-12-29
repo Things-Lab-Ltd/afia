@@ -347,6 +347,7 @@ model Shop {
   retiredSubdomains  RetiredSubdomain[]
   docCounters        DocCounter[]
   deliveryZones      DeliveryZone[]
+  productCollections ShopCollection[]
   discountCodes      DiscountCode[]
   flashSales         FlashSale[]
   bundles            Bundle[]
@@ -389,6 +390,20 @@ model Shop {
   @@index([name(ops: raw("gin_trgm_ops"))], map: "Shop_name_trgm_idx", type: Gin)
 }
 
+// A seller's own category for their products ("Ankara", "New arrivals"). A product can be in several.
+// When a shop has any with products in them, they replace Afia's categories as the store page's buttons.
+model ShopCollection {
+  id        String    @id @default(uuid())
+  shopId    String
+  shop      Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name      String
+  position  Int       @default(0)
+  createdAt DateTime  @default(now())
+  products  Product[]
+
+  @@index([shopId, position])
+}
+
 model Product {
   id             String    @id @default(uuid())
   shopId         String
@@ -422,6 +437,9 @@ model Product {
 
   images         ProductImage[]
   variants       ProductVariant[]
+  // The shop's own categories this product is in (buttons on the store page). Separate from category,
+  // which is Afia's list and is used for marketplace search.
+  collections    ShopCollection[]
   invoiceItems   InvoiceItem[]
   stockMovements StockMovement[]
   approvals      ApprovalRequest[]

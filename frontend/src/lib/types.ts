@@ -42,6 +42,14 @@ export interface Session {
   passwordRemoved?: boolean;
 }
 
+/** A seller's own product category. */
+export interface ShopCollection {
+  id: string;
+  name: string;
+  position: number;
+  productCount: number;
+}
+
 export interface CategoryRef {
   id: string;
   name: string;
@@ -128,6 +136,8 @@ export interface Product {
   shopId: string;
   categoryId: string | null;
   category?: CategoryRef | null;
+  /** The shop's own categories this product is in. */
+  collections?: { id: string; name: string }[];
   name: string;
   description: string | null;
   priceKobo: number | null;
@@ -240,7 +250,8 @@ export interface PublicShop extends Omit<Shop, "categoryId" | "_count" | "myRole
   bundles: PublicBundle[];
   nextCursor: string | null;
   featured: PublicProductSummary[];
-  collections: (CategoryRef & { count: number })[];
+  /** Store-page buttons: the shop's own categories (slug null), or Afia's. */
+  collections: { id: string; name: string; slug: string | null; count: number }[];
 }
 
 export type StoreTheme = "market" | "clean" | "bold" | "soft" | "night";

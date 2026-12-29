@@ -86,6 +86,7 @@ router.use("/:shopId", expenseRoutes);
 router.use("/:shopId", purchaseRoutes);
 router.use("/:shopId/export", exportRoutes);
 router.use("/:shopId/products", productRoutes);
+router.use("/:shopId/collections", require("../products/collection.route"));
 router.use("/:shopId", salesRoutes);
 
 // Public routes, mounted at /api/public/shops.

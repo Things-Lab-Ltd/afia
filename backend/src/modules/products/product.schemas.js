@@ -75,6 +75,8 @@ const variantsSchema = z
 const productFields = {
   name: z.string().trim().min(2, "Product name is too short").max(120),
   categoryId: z.uuid().nullable().optional(),
+  // The shop's own categories (buttons on its store page).
+  collectionIds: z.array(z.uuid()).max(10, "Put a product in up to 10 categories").optional(),
   description: optionalDescription,
   priceMode: z.enum(["SHOWN", "CALL_FOR_PRICE"]).default("SHOWN"),
   priceKobo: price.nullable().optional(),

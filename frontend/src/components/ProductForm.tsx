@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/Display";
 import { Field, Input, MoneyInput, Segmented, Stepper, Textarea, Toggle } from "@/components/ui/Field";
 import { cn } from "@/components/ui/cn";
 import CategorySelect from "./CategorySelect";
+import CollectionPicker from "./seller/CollectionPicker";
 import PriceTiersEditor, { type TierRow } from "./product/PriceTiersEditor";
 import VariantEditor, { variantStateFrom, type VariantState } from "./product/VariantEditor";
 import BarcodeScanner from "./seller/BarcodeScanner";
@@ -32,6 +33,7 @@ export interface VariantPayload {
 export interface ProductPayload {
   name: string;
   categoryId: string | null;
+  collectionIds: string[];
   description: string;
   priceMode: PriceMode;
   priceKobo: number | null;
@@ -73,6 +75,7 @@ export interface PhotoSuggestion {
 export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePhoto, stockSlot, showCost, readPhoto }: Props) {
   const [name, setName] = useState(initial?.name ?? "");
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
+  const [collectionIds, setCollectionIds] = useState<string[]>(initial?.collections?.map((c) => c.id) ?? []);
   const [description, setDescription] = useState(initial?.description ?? "");
   const [priceMode, setPriceMode] = useState<PriceMode>(initial?.priceMode ?? "SHOWN");
   const [price, setPrice] = useState(koboToNaira(initial?.priceKobo ?? null));
@@ -195,6 +198,7 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
         {
           name,
           categoryId: categoryId || null,
+          collectionIds,
           description,
           priceMode,
           priceKobo,
@@ -291,9 +295,10 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
         <Field label="Product name" htmlFor="name">
           <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={120} placeholder="e.g. Executive office chair" />
         </Field>
-        <Field label="Category" htmlFor="categoryId">
+        <Field label="Category" htmlFor="categoryId" hint="Afia's list. Helps buyers find this product when they search Afia.">
           <CategorySelect id="categoryId" value={categoryId} onChange={setCategoryId} />
         </Field>
+        <CollectionPicker value={collectionIds} onChange={setCollectionIds} />
         <Field label="Description" htmlFor="description" optional>
           <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={2000} placeholder="Colour, size, brand, condition…" />
         </Field>

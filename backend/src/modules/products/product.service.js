@@ -14,8 +14,12 @@ const { withLiveStatus } = require("../shops/shop.service");
 const withImages = {
   images: { orderBy: { position: "asc" } },
   category: { select: { id: true, name: true, slug: true } },
+  collections: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, name: true } },
   variants: { orderBy: { position: "asc" } },
 };
+const { assertCollections } = require("./collection.service");
+// Prisma's form for "this product is in exactly these categories".
+const inCollections = (ids, how) => (ids === undefined ? {} : { collections: { [how]: [...new Set(ids)].map((id) => ({ id })) } });
 
 const findProductInShop = async (db, shopId, productId) => {
   const product = await db.product.findUnique({ where: { id: productId }, include: withImages });
@@ -128,11 +132,12 @@ const createProduct = async (shopId, user, data, files = []) => {
   assertCanSetHidden(role, data);
   if (files.length > UPLOADS.maxImagesPerProduct) throw tooManyPhotos(UPLOADS.maxImagesPerProduct);
   await assertCategory(data.categoryId);
-  const { variants = [], ...fields } = data;
+  await assertCollections(shopId, data.collectionIds);
+  const { variants = [], collectionIds, ...fields } = data;
   const id = crypto.randomUUID();
   const photos = await saveImages(files.map((f) => f.buffer), `products/${id}`);
   try {
-    return await saveNewProduct(shopId, user, role, id, fields, variants, photos);
+    return await saveNewProduct(shopId, user, role, id, { ...fields, ...inCollections(collectionIds, "connect") }, variants, photos);
   } catch (err) {
     await deleteImages(photos);
     throw err;
@@ -210,6 +215,10 @@ const describeChanges = (before, data, price) => {
   if (data.isActive !== undefined && data.isActive !== before.isActive) notes.push(data.isActive ? "shown to buyers" : "hidden from buyers");
   if (data.priceTiers !== undefined) notes.push("bulk prices updated");
   if (data.variants !== undefined) notes.push("variants updated");
+  if (data.collectionIds !== undefined) {
+    const was = before.collections.map((c) => c.id).sort().join();
+    if ([...new Set(data.collectionIds)].sort().join() !== was) notes.push("categories changed");
+  }
   return notes;
 };
 
@@ -217,7 +226,8 @@ const updateProduct = async (shopId, productId, user, data) => {
   const { product, role } = await loadProduct(shopId, productId, user.id, "product.edit");
   assertCanSetHidden(role, data);
   await assertCategory(data.categoryId);
-  const { variants, ...fields } = data;
+  await assertCollections(shopId, data.collectionIds);
+  const { variants, collectionIds, ...fields } = data;
 
   const touchesPrice = fields.priceMode !== undefined || fields.priceKobo !== undefined;
   const price = touchesPrice ? resolvePrice(product, fields) : {};
@@ -242,7 +252,7 @@ const updateProduct = async (shopId, productId, user, data) => {
       // A product that loses all its variants keeps the stock they had.
       if (!variants.length && product.variants.length) fields.quantity = activeStock(product.variants);
     }
-    await tx.product.update({ where: { id: productId }, data: { ...fields, ...price } });
+    await tx.product.update({ where: { id: productId }, data: { ...fields, ...price, ...inCollections(collectionIds, "set") } });
     // Every stock change leaves a record, including an owner typing a new quantity.
     if (fields.quantity !== undefined && fields.quantity !== product.quantity && !product.variants.length) {
       await tx.stockMovement.create({

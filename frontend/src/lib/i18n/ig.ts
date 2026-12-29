@@ -35,6 +35,7 @@ export const ig: Record<MessageKey, string> = {
   "nav.logout": "Pụọ",
   "nav.orders": "Ihe a tụrụ",
   "nav.prices": "Ọnụahịa ị ga-elele",
+  "nav.collections": "Ngalaba",
   "nav.marketing": "Mgbasa ozi",
   "nav.reports": "Akụkọ",
   "nav.report": "Akụkọ ụlọ ahịa",

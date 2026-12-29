@@ -32,6 +32,7 @@ export const en = {
   "nav.logout": "Log out",
   "nav.orders": "Orders",
   "nav.prices": "Prices to check",
+  "nav.collections": "Categories",
   "nav.marketing": "Marketing",
   "nav.reports": "Reports",
   "nav.report": "Shop report",
