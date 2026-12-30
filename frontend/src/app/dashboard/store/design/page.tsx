@@ -224,7 +224,7 @@ export default function StoreDesignPage() {
         <div className={cn(view === "preview" && "hidden lg:block")}>{editor}</div>
         <div className={cn("lg:sticky lg:top-6 lg:self-start", view === "edit" && "hidden lg:block")}>{phone}</div>
       </div>
-      <div className="pb-safe-3 fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 px-3 pt-3 backdrop-blur-lg lg:static lg:mt-6 lg:border-0 lg:bg-transparent lg:p-0">
+      <div className="pb-safe-3 fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 px-3 pt-3 backdrop-blur-lg lg:static lg:mt-6 lg:border-0 lg:bg-transparent lg:p-0">
         <div className="mx-auto flex max-w-2xl gap-2 lg:mx-0">
           <Button variant="secondary" size="lg" disabled={!dirty || busy} onClick={() => setDraft(saved)}>
             Undo changes
