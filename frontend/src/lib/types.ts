@@ -886,6 +886,8 @@ export interface Supplier {
 export interface Purchase {
   id: string;
   number: number;
+  // The purchase's document number, e.g. PK7QM26121809001 (same format as invoices).
+  ref: string;
   supplierId: string | null;
   supplierName: string | null;
   supplier?: Pick<Supplier, "id" | "name" | "phone"> | null;

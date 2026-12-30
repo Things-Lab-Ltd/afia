@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { PackagePlus, Truck, UserPlus } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
-import { docNumber, localPhone, money, relativeDay } from "@/lib/format";
+import { localPhone, money, relativeDay } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import type { Purchase, Supplier } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
@@ -113,7 +113,7 @@ export default function SuppliersPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{p.supplier?.name ?? p.supplierName ?? "Open market"}</p>
                   <p className="text-sm text-stone-500">
-                    {docNumber("PUR", p.number)} · {relativeDay(p.purchasedAt)} · {p._count?.items ?? 0} item{p._count?.items === 1 ? "" : "s"}
+                    {p.ref} · {relativeDay(p.purchasedAt)} · {p._count?.items ?? 0} item{p._count?.items === 1 ? "" : "s"}
                   </p>
                 </div>
                 <div className="text-right">

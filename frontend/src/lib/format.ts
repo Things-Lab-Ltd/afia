@@ -48,9 +48,6 @@ const nairaKobo = new Intl.NumberFormat("en-NG", { style: "currency", currency: 
 // Business owners must see what's really there.
 export const money = (kobo: number) => (kobo % 100 === 0 ? nairaWhole : nairaKobo).format(kobo / 100);
 
-
-export const docNumber = (kind: "PUR", n: number | null) => (n == null ? "" : `${kind}-${String(n).padStart(4, "0")}`);
-
 const dateFmt = new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
 const timeFmt = new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" });
 export const formatDate = (iso: string) => dateFmt.format(new Date(iso));

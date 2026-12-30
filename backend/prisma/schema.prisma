@@ -1015,7 +1015,12 @@ model Purchase {
   id           String    @id @default(uuid())
   shopId       String
   shop         Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  // Internal per-shop counter. People see ref.
   number       Int
+  // The number people see, e.g. PK7QM26121809001: P purchase, shop code, date and hour bought
+  // (Enugu time, YYMMDDHH), then the count for that shop that day. Same format as
+  // Invoice.invoiceRef; assigned by the database trigger Purchase_ref ("" means "assign one").
+  ref          String    @unique @default("")
   supplierId   String?
   supplier     Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   // Copied so the record still reads well if the supplier is removed.

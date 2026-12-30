@@ -923,6 +923,7 @@ test("phase 2: suppliers and purchases", async (t) => {
   assert.equal(bought.status, 201);
   const pur = bought.body.purchase;
   assert.equal(pur.number, 1);
+  assert.equal(pur.ref, `P${shop.code}${pur.ref.slice(5, 13)}001`, "purchase number in the invoice format");
   assert.equal(Number(pur.totalKobo), 22_500_000);
   const riceNow = await prisma.product.findUnique({ where: { id: rice.id } });
   assert.equal(riceNow.quantity, 12);

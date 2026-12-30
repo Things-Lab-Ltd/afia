@@ -90,3 +90,32 @@ test("sales search finds a sale by its number, whole or in part, even with 0 typ
   assert.deepEqual(await find(`0${order.invoiceRef.slice(1)}`), [order.id], "0 typed for O");
   assert.deepEqual(await find(order.invoiceRef.slice(-3)), [order.id], "the day's count alone");
 });
+
+test("purchases get document numbers in the same format: P, shop code, Enugu date and hour, daily count", async (t) => {
+  try {
+    await prisma.$queryRaw`SELECT "ref" FROM "Purchase" LIMIT 1`;
+  } catch {
+    return t.skip("database with migrations not available");
+  }
+  const phone = "+2348000099973";
+  const drop = async () => {
+    const u = await prisma.user.findUnique({ where: { phone }, select: { id: true } });
+    if (!u) return;
+    await prisma.purchase.deleteMany({ where: { shop: { ownerId: u.id } } });
+    await prisma.shop.deleteMany({ where: { ownerId: u.id } });
+    await prisma.user.delete({ where: { id: u.id } });
+  };
+  await drop();
+  t.after(drop);
+  const owner = await prisma.user.create({ data: { phone, name: "Chuks" } });
+  const shop = await prisma.shop.create({ data: { ownerId: owner.id, name: "Zz Purchases", slug: `zz-pur-${Date.now()}`, subdomain: `zz-pur-${Date.now()}`, phone, type: "ONLINE" } });
+  const buy = (number, at) => prisma.purchase.create({ data: { shopId: shop.id, number, totalKobo: 5000, purchasedAt: new Date(at) } });
+
+  const a = await buy(1, "2026-12-18T09:20:00Z"); // 10:20 in Enugu
+  assert.equal(a.ref, `P${shop.code}26121810001`);
+  const b = await buy(2, "2026-12-18T15:00:00Z");
+  assert.equal(b.ref, `P${shop.code}26121816002`, "same day: the count goes on");
+  const c = await buy(3, "2026-12-18T23:10:00Z"); // already 19 Dec in Enugu
+  assert.equal(c.ref, `P${shop.code}26121900001`, "a new Enugu day starts again at 001");
+  await assert.rejects(prisma.purchase.update({ where: { id: a.id }, data: { ref: "PAAAA26121800999" } }), /cannot be changed/);
+});

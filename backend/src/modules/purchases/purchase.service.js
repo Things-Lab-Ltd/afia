@@ -13,7 +13,7 @@ const purchaseInclude = {
   supplier: { select: { id: true, name: true, phone: true } },
   createdBy: personSelect,
 };
-const label = (p) => `PUR-${String(p.number).padStart(4, "0")}`;
+const label = (p) => p.ref;
 const MAX_TOTAL_KOBO = BigInt(Number.MAX_SAFE_INTEGER);
 
 // ---- Suppliers ----
