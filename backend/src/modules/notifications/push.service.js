@@ -59,7 +59,7 @@ const claimBatch = () => prisma.$queryRaw`
     LIMIT ${BATCH}
     FOR UPDATE SKIP LOCKED
   )
-  RETURNING id, "userId", type, title, body, url, "pushAttempts"`;
+  RETURNING id, "userId", "shopId", type, title, body, url, "pushAttempts"`;
 
 const sendToDevice = async (sub, payload) => {
   try {
@@ -81,6 +81,9 @@ const sendToDevice = async (sub, payload) => {
   }
 };
 
+// A shop's alert opens in that shop: an owner looking at another branch would otherwise land on the wrong one.
+const withShop = (url, shopId) => (shopId && url.startsWith("/dashboard") ? `${url}${url.includes("?") ? "&" : "?"}shop=${encodeURIComponent(shopId)}` : url);
+
 // Sends one batch. Returns how many notifications it handled, so callers can loop while busy.
 const drainOnce = async () => {
   if (!enabled()) return 0;
@@ -98,7 +101,7 @@ const drainOnce = async () => {
       await prisma.notification.update({ where: { id: n.id }, data: { pushState: "NONE", pushNextAt: null } });
       continue;
     }
-    const payload = JSON.stringify({ id: n.id, type: n.type, title: n.title, body: n.body, url: n.url ?? "/dashboard" });
+    const payload = JSON.stringify({ id: n.id, type: n.type, title: n.title, body: n.body, url: withShop(n.url ?? "/dashboard", n.shopId) });
     const results = await Promise.all(devices.map((d) => sendToDevice(d, payload)));
     if (results.some(Boolean)) {
       await prisma.notification.update({ where: { id: n.id }, data: { pushState: "SENT", pushNextAt: null } });
@@ -114,4 +117,4 @@ const drainOnce = async () => {
   return batch.length;
 };
 
-module.exports = { enabled, publicKey, subscribe, unsubscribe, drainOnce };
+module.exports = { withShop, enabled, publicKey, subscribe, unsubscribe, drainOnce };

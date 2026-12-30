@@ -33,6 +33,14 @@ const readStored = () => {
   }
 };
 
+const linkedShop = () => {
+  try {
+    return new URLSearchParams(window.location.search).get("shop");
+  } catch {
+    return null;
+  }
+};
+
 // Last shop list on this phone, for opening the app offline. Cleared with the remembered user.
 const SHOPS_KEY = "afia:shops";
 const cacheShops = (shops: Shop[]) => {
@@ -59,6 +67,14 @@ export function SellerProvider({ children }: { children: React.ReactNode }) {
   const apply = useCallback((shops: Shop[]) => {
     setShops(shops);
     setActiveId((current) => {
+      // A link to one shop (?shop=<id>, e.g. from a push alert) opens in that shop and stays there.
+      const linked = linkedShop();
+      if (linked && shops.some((s) => s.id === linked)) {
+        try {
+          localStorage.setItem(STORAGE_KEY, linked);
+        } catch {}
+        return linked;
+      }
       const wanted = current ?? readStored();
       return shops.some((s) => s.id === wanted) ? wanted : (shops[0]?.id ?? null);
     });

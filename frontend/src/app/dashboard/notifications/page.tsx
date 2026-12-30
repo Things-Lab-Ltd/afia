@@ -6,6 +6,7 @@ import { Bell, CheckCheck } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useRealtime, useRealtimeEvent } from "@/lib/realtime";
+import { useSeller } from "@/lib/seller";
 import type { AppNotification } from "@/lib/types";
 import PageHeader from "@/components/seller/PageHeader";
 import AlertSettings from "@/components/seller/AlertSettings";
@@ -24,6 +25,7 @@ export default function NotificationsPage() {
   const router = useRouter();
   const toast = useToast();
   const { setUnread, unread } = useRealtime();
+  const { shop, shops, setActiveShop } = useSeller();
   const [rows, setRows] = useState<AppNotification[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -52,6 +54,8 @@ export default function NotificationsPage() {
   const open = async (n: AppNotification) => {
     if (!n.readAt) await markRead({ ids: [n.id] }).catch(() => {});
     const path = safePath(n.url);
+    // An alert from another branch opens in that branch.
+    if (path && n.shopId && n.shopId !== shop?.id && shops.some((s) => s.id === n.shopId)) setActiveShop(n.shopId);
     if (path) router.push(path);
   };
 
