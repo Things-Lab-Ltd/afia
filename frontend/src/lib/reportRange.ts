@@ -3,7 +3,7 @@ import { watToday } from "./expenses";
 // Date ranges for the report pages, in Enugu days (YYYY-MM-DD), and how to group a range's days
 // into chart points: days for a month or less, weeks up to about four months, months beyond.
 
-export type RangeKey = "7d" | "30d" | "90d" | "month" | "lastMonth" | "year" | "custom";
+export type RangeKey = "7d" | "30d" | "90d" | "month" | "lastMonth" | "year" | "lastYear" | "custom";
 export const RANGES: { value: Exclude<RangeKey, "custom">; label: string }[] = [
   { value: "7d", label: "7 days" },
   { value: "30d", label: "30 days" },
@@ -11,6 +11,7 @@ export const RANGES: { value: Exclude<RangeKey, "custom">; label: string }[] = [
   { value: "month", label: "This month" },
   { value: "lastMonth", label: "Last month" },
   { value: "year", label: "This year" },
+  { value: "lastYear", label: "Last year" },
 ];
 
 const DAY = 86_400_000;
@@ -38,6 +39,8 @@ export function rangeDates(key: RangeKey, custom?: { from: string; to: string })
     }
     case "year":
       return { from: `${y}-01-01`, to: today };
+    case "lastYear":
+      return { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` };
     default:
       return custom ?? { from: addDays(today, -29), to: today };
   }
