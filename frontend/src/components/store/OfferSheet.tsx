@@ -45,7 +45,7 @@ export default function OfferSheet({
     try {
       const { offer } = await api<{ offer: PublicOffer }>(`/api/public/products/${productId}/offers`, {
         method: "POST",
-        body: { ...(variantId && { variantId }), quantity: qty, amountKobo: kobo, buyer, ...(message.trim() && { message: message.trim() }) },
+        body: { ...(variantId && { variantId }), quantity: qty, amountKobo: kobo, buyer: { name: buyer.name, phone: buyer.phone }, ...(message.trim() && { message: message.trim() }) },
       });
       saveBuyer(buyer);
       router.push(`/o/${offer.token}`);
