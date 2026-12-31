@@ -31,7 +31,7 @@ function RequestView() {
   }, [load]);
   const sent = params.get("sent");
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-4 pb-16">
+    <main className="mx-auto max-w-2xl space-y-4 p-4 pb-16">
       <header className="flex items-center gap-3">
         <Link href="/account?tab=requests" className="flex size-10 items-center justify-center rounded-full bg-white shadow-soft" aria-label="Back">
           <ArrowLeft className="size-5" />

@@ -85,7 +85,7 @@ function PostView() {
         <Field label="Caption" htmlFor="caption">
           <Textarea id="caption" rows={4} maxLength={1000} value={caption} onChange={(e) => setCaption(e.target.value)} />
         </Field>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid gap-2 sm:grid-cols-2">
           <Button variant="secondary" icon={<Shuffle className="size-4" />} loading={busy === "shuffle"} onClick={() => run("shuffle", () => api(shopPath(`/posts/${post.id}/product`), { method: "POST", auth: true, body: {} }))}>
             Another product
           </Button>
