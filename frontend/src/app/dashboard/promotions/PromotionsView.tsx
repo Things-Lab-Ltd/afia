@@ -73,14 +73,13 @@ function Offers() {
   if (!items) return <Loading error={error} />;
   return (
     <div className="space-y-3">
-      <Segmented
+      <Pills
         value={filter}
         onChange={setFilter}
         options={[
           { value: "PENDING", label: "Waiting" },
           { value: "ALL", label: "All" },
         ]}
-        className="max-w-xs"
       />
       {items.length === 0 ? (
         <EmptyState icon={<HandCoins className="size-7" />} title={filter === "PENDING" ? "No offers waiting" : "No offers yet"} body='Turn on "Take offers" on a product and buyers can send you a price.' />

@@ -1,6 +1,7 @@
 import { cn } from "./cn";
 
-// Filters and ranges as pills: they wrap on a narrow phone instead of squeezing, and sit in a row on desktop.
+// Filters and ranges as pills. Phones: one row that scrolls sideways, like the section tabs above
+// them, so a page never grows a ragged second line. Wider screens: they wrap if they must.
 export function Pills<T extends string>({
   value,
   onChange,
@@ -15,7 +16,7 @@ export function Pills<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap gap-2", className)} role="radiogroup" aria-label={label}>
+    <div className={cn("no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0", className)} role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -24,7 +25,7 @@ export function Pills<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition",
+            "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition",
             value === o.value ? "bg-ink text-white" : "bg-white text-stone-600 ring-1 ring-stone-900/10 hover:ring-stone-900/25"
           )}
         >
