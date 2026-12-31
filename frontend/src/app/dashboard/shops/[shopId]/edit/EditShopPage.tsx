@@ -37,7 +37,7 @@ export default function EditShopPage() {
   }
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl xl:max-w-none">
       <PageHeader title="Shop details" subtitle={shop.name} back="/dashboard/store" />
       <ShopPhotos shop={shop} onChange={(updated) => setShop(updated)} />
       {shop.type === "PHYSICAL" && shop.status === "VERIFIED" && (

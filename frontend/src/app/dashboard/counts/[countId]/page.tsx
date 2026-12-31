@@ -52,13 +52,17 @@ export default function CountDetail() {
     return db - da;
   });
 
+  const off = lines.filter((l) => l.expectedQty != null && l.countedQty !== l.expectedQty).length;
+
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl xl:max-w-none">
       <PageHeader title={`Count by ${count.countedByName}`} subtitle={formatDateTime(count.createdAt)} back="/dashboard/counts" />
       <div className="mb-4 flex items-center gap-2">
         <Badge tone={COUNT_STATUS[count.status].tone}>{COUNT_STATUS[count.status].label}</Badge>
         {count.note && <p className="text-sm italic text-stone-600">“{count.note}”</p>}
       </div>
+      {/* Big screens: the items on the left, the summary and the decision beside them. */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
       <Card className="divide-y divide-dashed divide-stone-200">
         <div className={cn("grid gap-2 px-4 py-2 text-xs font-semibold text-stone-500", reviewer ? "grid-cols-[1fr_4rem_4rem_4rem]" : "grid-cols-[1fr_4rem]")}>
           <span>Item</span>
@@ -82,8 +86,18 @@ export default function CountDetail() {
           );
         })}
       </Card>
+      <div className="min-w-0 xl:sticky xl:top-6">
+      {reviewer && (
+        <Card className="mb-4 hidden p-4 xl:block">
+          <p className="text-sm text-stone-500">Items counted</p>
+          <p className="font-display text-3xl font-semibold tabular">{lines.length}</p>
+          <p className={cn("mt-1 text-sm font-semibold", off ? "text-red-700" : "text-brand-700")}>
+            {off ? `${off} don't match what Afia expected` : "Everything matches"}
+          </p>
+        </Card>
+      )}
       {reviewer && count.status === "SUBMITTED" && (
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex gap-2 xl:mt-0">
           <Button variant="secondary" className="flex-1" loading={busy === "discard"} onClick={() => decide("discard")}>
             Discard
           </Button>
@@ -95,6 +109,8 @@ export default function CountDetail() {
       {reviewer && count.status === "SUBMITTED" && (
         <p className="mt-2 text-sm text-stone-500">Applying moves each item by its difference. Sales made since the count stay counted.</p>
       )}
+      </div>
+      </div>
     </div>
   );
 }

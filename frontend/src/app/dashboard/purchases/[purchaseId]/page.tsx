@@ -56,9 +56,11 @@ export default function PurchaseDetail() {
   };
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl xl:max-w-none">
       <PageHeader title={purchase.ref} subtitle={formatDateTime(purchase.purchasedAt)} back="/dashboard/suppliers" />
-      <Card className="mb-4 p-5">
+      {/* Phones: the summary, then the items. Big screens: the items on the left, the summary beside them. */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
+      <Card className="p-5 xl:sticky xl:top-6 xl:order-2">
         <p className="text-sm font-semibold text-stone-500">Bought from</p>
         <p className="text-lg font-bold">{purchase.supplier?.name ?? purchase.supplierName ?? "Open market"}</p>
         {purchase.supplier?.phone && <p className="text-sm text-stone-500">{localPhone(purchase.supplier.phone)}</p>}
@@ -77,7 +79,8 @@ export default function PurchaseDetail() {
           </Button>
         )}
       </Card>
-      <Card className="mb-4 divide-y divide-dashed divide-stone-200">
+      <div className="min-w-0 space-y-4 xl:order-1">
+      <Card className="divide-y divide-dashed divide-stone-200">
         {purchase.items?.map((i) => (
           <div key={i.id} className="flex items-center justify-between gap-3 p-4 text-sm tabular">
             <span className="min-w-0 truncate">
@@ -106,7 +109,9 @@ export default function PurchaseDetail() {
           </ul>
         </Card>
       )}
-      {purchase.note && <p className="mt-3 px-1 text-sm italic text-stone-600">“{purchase.note}”</p>}
+      {purchase.note && <p className="px-1 text-sm italic text-stone-600">“{purchase.note}”</p>}
+      </div>
+      </div>
 
       <Sheet
         open={payOpen}

@@ -66,8 +66,10 @@ function PostView() {
   const shown = { ...post, imageUrl: version ? `${post.imageUrl}?v=${version}` : post.imageUrl };
 
   return (
-    <div className="max-w-2xl space-y-4 pb-24">
+    <div className="max-w-2xl space-y-4 pb-24 xl:max-w-none">
       <PageHeader title="Status post" subtitle={formatDate(post.day)} back="/dashboard/post" />
+      {/* Big screens: the picture and sharing beside the caption. */}
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
       <Card className="space-y-4 p-4">
         <div className="flex justify-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -92,6 +94,7 @@ function PostView() {
           </Button>
         </div>
       </Card>
+      </div>
     </div>
   );
 }

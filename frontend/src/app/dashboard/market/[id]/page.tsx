@@ -64,8 +64,10 @@ function RequestView() {
   };
   const mine = req.responses[0];
   return (
-    <div className="max-w-2xl space-y-4 pb-24">
+    <div className="max-w-2xl space-y-4 pb-24 xl:max-w-none">
       <PageHeader title="Buyer request" back="/dashboard/market" />
+      {/* Big screens: the request beside your answer. */}
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
       <Card className="space-y-2 p-4">
         <div className="flex items-start gap-2">
           <p className="flex-1 text-lg font-semibold">“{req.text}”</p>
@@ -99,6 +101,7 @@ function RequestView() {
       ) : (
         <p className="text-sm text-stone-500">The buyer closed this request.</p>
       )}
+      </div>
     </div>
   );
 }

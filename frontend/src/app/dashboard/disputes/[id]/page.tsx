@@ -24,9 +24,9 @@ export default function DisputePage() {
   if (!shop) return null;
   if (!can("order.manage")) return <NoAccess />;
   return (
-    <div className="max-w-2xl space-y-4 pb-24">
+    <div className="max-w-2xl space-y-4 pb-24 xl:max-w-none">
       <PageHeader title={dispute ? `Problem with ${dispute.order.number}` : "Problem"} back="/dashboard/disputes" />
-      {error ? <p className="text-sm text-red-700">{error}</p> : !dispute ? <Skeleton className="h-80" /> : <DisputeThread dispute={dispute} side="SELLER" path={shopPath(`/disputes/${dispute.id}`)} onChange={setDispute} />}
+      {error ? <p className="text-sm text-red-700">{error}</p> : !dispute ? <Skeleton className="h-80" /> : <DisputeThread dispute={dispute} side="SELLER" path={shopPath(`/disputes/${dispute.id}`)} onChange={setDispute} wide />}
     </div>
   );
 }

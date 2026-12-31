@@ -35,7 +35,8 @@ const WHO = { BUYER: "Buyer", SELLER: "Shop", ADMIN: "Afia" } as const;
 export const statusTone = (s: Dispute["status"]) => (s === "RESOLVED" ? "stone" : s === "ESCALATED" ? "amber" : s === "OPEN" ? "red" : "blue");
 
 // One problem, as a conversation, for whichever side is looking. `path` is that side's API address.
-export default function DisputeThread({ dispute, side, path, onChange }: { dispute: Dispute; side: "BUYER" | "SELLER" | "ADMIN"; path: string; onChange: (d: Dispute) => void }) {
+// wide: on a big screen the order summary sits beside the conversation (dashboard pages).
+export default function DisputeThread({ dispute, side, path, onChange, wide = false }: { dispute: Dispute; side: "BUYER" | "SELLER" | "ADMIN"; path: string; onChange: (d: Dispute) => void; wide?: boolean }) {
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,8 +59,8 @@ export default function DisputeThread({ dispute, side, path, onChange }: { dispu
   };
 
   return (
-    <div className="space-y-4">
-      <section className="space-y-2 rounded-[24px] bg-white p-4 shadow-sm">
+    <div className={wide ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start" : "space-y-4"}>
+      <section className={`space-y-2 rounded-[24px] bg-white p-4 shadow-sm ${wide ? "xl:sticky xl:top-6 xl:order-2" : ""}`}>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={statusTone(dispute.status)}>{STATUS_LABEL[dispute.status]}</Badge>
           <span className="text-sm font-semibold">{REASON_LABEL[dispute.reason]}</span>
@@ -89,6 +90,7 @@ export default function DisputeThread({ dispute, side, path, onChange }: { dispu
         ))}
       </section>
 
+      <div className={wide ? "min-w-0 space-y-4 xl:order-1" : "contents"}>
       <ol className="space-y-2">
         {dispute.messages.map((m) => {
           const own = m.role === side;
@@ -129,6 +131,7 @@ export default function DisputeThread({ dispute, side, path, onChange }: { dispu
           </div>
         </div>
       )}
+      </div>
       {side !== "BUYER" && (
         <ResolveSheet open={resolving} onClose={() => setResolving(false)} dispute={dispute} admin={side === "ADMIN"} busy={busy === "res"} onResolve={async (p) => (await run("res", "resolve", p)) && setResolving(false)} />
       )}

@@ -38,9 +38,11 @@ export default function DebtorDetail() {
   };
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl xl:max-w-none">
       <PageHeader title={customer.name} subtitle={customer.phone ? localPhone(customer.phone) : "No phone number"} back="/dashboard/debtors" />
-      <Card className="mb-4 p-5">
+      {/* Phones: what they owe, then the sales. Big screens: the sales on the left, what they owe beside them. */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
+      <Card className="p-5 xl:sticky xl:top-6 xl:order-2">
         <p className="text-sm font-semibold text-stone-500">Owes you</p>
         <p className="font-display text-3xl font-semibold tabular text-red-700">{money(owedKobo)}</p>
         {lastReminded && <p className="mt-1 text-sm text-stone-500">Last reminded {relativeDay(lastReminded).toLowerCase()}</p>}
@@ -57,8 +59,9 @@ export default function DebtorDetail() {
           <p className="mt-3 text-sm text-stone-500">Add their phone number on their next sale to send reminders.</p>
         )}
       </Card>
+      <div className="min-w-0 xl:order-1">
       {invoices.length === 0 ? (
-        <EmptyState className="mt-6" icon={<CheckCircle2 className="size-7" />} title="All paid up" body={`${customer.name} doesn't owe anything now.`} />
+        <EmptyState className="mt-2 xl:mt-0" icon={<CheckCircle2 className="size-7" />} title="All paid up" body={`${customer.name} doesn't owe anything now.`} />
       ) : (
         <Card className="divide-y divide-dashed divide-stone-200">
           {invoices.map((i) => {
@@ -81,6 +84,8 @@ export default function DebtorDetail() {
         </Card>
       )}
       {invoices.length > 0 && <p className="mt-2 px-1 text-sm text-stone-500">Open a sale to record money they’ve paid.</p>}
+      </div>
+      </div>
     </div>
   );
 }

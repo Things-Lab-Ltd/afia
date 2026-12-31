@@ -345,8 +345,10 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
         </div>
       )}
 
+      {/* Editing on a big screen: the sections flow into two columns instead of one long narrow one. */}
+      <div className={stepped ? "space-y-5" : "space-y-5 xl:columns-2 xl:gap-5 xl:space-y-0"}>
       {(stepped ? [current] : sections).map((s) => (
-        <Card key={s} className="p-4 sm:p-6">
+        <Card key={s} className={cn("p-4 sm:p-6", !stepped && "xl:mb-5 xl:break-inside-avoid")}>
           {!stepped && (
             <div className="mb-4">
               <h2 className="text-lg font-bold">{SECTIONS[s].heading}</h2>
@@ -356,6 +358,7 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
           {content[s]}
         </Card>
       ))}
+      </div>
 
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
 
