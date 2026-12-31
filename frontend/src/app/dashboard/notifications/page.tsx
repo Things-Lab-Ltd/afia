@@ -72,7 +72,7 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader
         title="Notifications"
         action={
@@ -84,7 +84,7 @@ export default function NotificationsPage() {
         }
       />
       {/* Phones: the settings summary, then the list. Wide screens: the list, settings beside it. */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
       <aside className="space-y-4 lg:sticky lg:top-6 lg:order-2">
         <PushToggle />
         <AlertSettings />

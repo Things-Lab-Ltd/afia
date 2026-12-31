@@ -28,7 +28,7 @@ const PHONE_LEFT = ["home", "products"];
 const PHONE_RIGHT = "sales";
 
 // Screens that aren't menu pages but still want the whole width on desktop (the till).
-const WIDE = new Set(["/dashboard/sales/new"]);
+const WIDE = new Set(["/dashboard/sales/new", "/dashboard/notifications"]);
 
 // Seller app frame: sidebar on desktop, top bar + bottom tabs with a centre "Sell" button on phones.
 export default function SellerShell({ children }: { children: React.ReactNode }) {
