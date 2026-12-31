@@ -14,6 +14,7 @@ const EMAILED = new Set([
   "shop.suspended",
   "shop.unsuspended",
   "shop.kyc",
+  "shop.account",
   // Orders and money.
   "order.placed",
   "order.payment",

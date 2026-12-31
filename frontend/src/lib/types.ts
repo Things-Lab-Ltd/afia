@@ -514,6 +514,8 @@ export interface PaymentSettings {
   dedicatedAccount: { accountNumber: string | null; accountName: string | null; bankName: string | null; active: boolean } | null;
   // The shop's own account number can be set up (not offered by every payment provider).
   accountNumbers: boolean;
+  // The owner's BVN is asked for (passed to the payment partner, never kept by Afia).
+  accountNeedsBvn?: boolean;
   feeBps: number;
 }
 

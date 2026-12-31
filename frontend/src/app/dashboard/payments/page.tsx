@@ -3,7 +3,7 @@
 import { cn } from "@/components/ui/cn";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowDownLeft, BadgeCheck, Banknote, Building2, Copy, CreditCard, Landmark, ShieldAlert, ShieldCheck } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { api, ApiError, errorMessage } from "@/lib/api";
 import { formatDateTime, money } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import { useAuth } from "@/lib/auth";
@@ -286,18 +286,31 @@ function ShopAccount({ settings, onDone }: { settings: PaymentSettings; onDone: 
   const { shopPath } = useSeller();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [bvn, setBvn] = useState("");
+  const [bvnError, setBvnError] = useState<string | null>(null);
   const acct = settings.dedicatedAccount;
+  const needsBvn = Boolean(settings.accountNeedsBvn) && !acct;
   const create = async () => {
+    const digits = bvn.replace(/\D/g, "");
+    if (needsBvn && digits.length !== 11) return setBvnError("A BVN is 11 digits");
     setBusy(true);
     try {
-      await api(shopPath("/payments/account"), { method: "POST", auth: true });
+      const { account } = await api<{ account: { accountNumber: string | null } }>(shopPath("/payments/account"), {
+        method: "POST",
+        auth: true,
+        body: needsBvn ? { bvn: digits } : {},
+      });
+      if (acct && !account.accountNumber) toast("Still being checked. We'll tell you when it's ready.");
+      setBvn("");
       onDone();
     } catch (err) {
-      toast(errorMessage(err), "error");
+      if (err instanceof ApiError && (err.code === "BVN_REFUSED" || err.code === "BVN_REQUIRED")) setBvnError(err.message);
+      else toast(errorMessage(err), "error");
     } finally {
       setBusy(false);
     }
   };
+  const ready = settings.kycStatus === "VERIFIED" && Boolean(settings.payout) && !settings.payout?.needsUpdate;
   return (
     <Card className="space-y-3 p-4">
       <div className="flex items-center gap-3">
@@ -313,14 +326,51 @@ function ShopAccount({ settings, onDone }: { settings: PaymentSettings; onDone: 
             </div>
             <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={() => navigator.clipboard?.writeText(acct.accountNumber!).then(() => toast("Copied"))}>Copy</Button>
           </div>
-          <p className="text-sm text-stone-600">Give this to customers who pay by transfer. When money arrives, Afia ticks the matching transfer sale as received for you.</p>
+          <p className="text-sm text-stone-600">
+            Give this to customers who pay by transfer. When the money lands, the sale it&apos;s for confirms by itself.
+            {settings.accountNeedsBvn && " The money is paid out to your bank every evening with your other sales."}
+          </p>
         </>
       ) : acct ? (
-        <p className="text-sm text-stone-600">Your account number is being created. Check back in a few minutes.</p>
+        <>
+          <p className="text-sm text-stone-600">
+            {settings.accountNeedsBvn
+              ? "Our payment partner is checking the BVN with the bank. This is usually quick, and we'll notify you the moment your number is ready."
+              : "Your account number is being created. Check back in a few minutes."}
+          </p>
+          <Button variant="secondary" loading={busy} onClick={create}>Check again</Button>
+        </>
       ) : (
         <>
-          <p className="text-sm text-stone-600">Get an account number just for this shop. Transfers into it are confirmed automatically, so nobody has to check your bank app.</p>
-          <Button loading={busy} disabled={settings.kycStatus !== "VERIFIED" || !settings.payout} icon={<Banknote className="size-4.5" />} onClick={create}>Get an account number</Button>
+          <p className="text-sm text-stone-600">
+            Get an account number just for this shop. Transfers into it confirm the sale by themselves, so nobody has to check your bank app.
+            {settings.accountNeedsBvn && " The money is paid out to your bank every evening with your other sales."}
+          </p>
+          {!ready && <p className="text-sm text-stone-500">First verify your identity and save the bank account to pay you into (above).</p>}
+          {needsBvn && (
+            <Field
+              label="Shop owner's BVN"
+              htmlFor="owner-bvn"
+              hint="The bank needs the account holder's BVN to open the number. Afia sends it straight to our payment partner and doesn't keep it."
+              error={bvnError}
+            >
+              <Input
+                id="owner-bvn"
+                value={bvn}
+                onChange={(e) => {
+                  setBvn(e.target.value);
+                  setBvnError(null);
+                }}
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={14}
+                placeholder="11 digits"
+                disabled={!ready}
+                className="tabular tracking-wider"
+              />
+            </Field>
+          )}
+          <Button loading={busy} disabled={!ready} icon={<Banknote className="size-4.5" />} onClick={create}>Get an account number</Button>
         </>
       )}
     </Card>

@@ -49,8 +49,9 @@ const paymentSettings = async (shopId, userId) => {
     lastCheck: shop.kycChecks[0] ?? null,
     payout: payoutView(shop.payout),
     dedicatedAccount: shop.dedicatedAccount,
-    // Shop account numbers: only where the provider offers them (not on Bachs yet).
+    // Shop account numbers: only where the provider offers them. Bachs needs the owner's BVN.
     accountNumbers: Boolean(gateway()?.createDedicatedAccount),
+    accountNeedsBvn: gateway()?.name === "bachs",
     feeBps: feeBps(),
   };
 };

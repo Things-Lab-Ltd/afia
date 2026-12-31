@@ -23,8 +23,8 @@ shopRouter.post("/:shopId/payments/verify", requirePersonalDevice, validateReque
 shopRouter.patch("/:shopId/payments/options", requirePersonalDevice, validateRequest(s.optionsSchema), async (req, res) => {
   res.json(await setup.setPaymentOptions(req.params.shopId, req.user, req.body));
 });
-shopRouter.post("/:shopId/payments/account", requirePersonalDevice, async (req, res) => {
-  res.status(201).json({ account: await transfers.createAccount(req.params.shopId, req.user) });
+shopRouter.post("/:shopId/payments/account", requirePersonalDevice, validateRequest(s.accountNumberSchema), async (req, res) => {
+  res.status(201).json({ account: await transfers.createAccount(req.params.shopId, req.user, req.body) });
 });
 shopRouter.get("/:shopId/transfers", async (req, res) => {
   res.json(await transfers.listUnmatched(req.params.shopId, req.user.id));

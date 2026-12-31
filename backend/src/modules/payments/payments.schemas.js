@@ -34,6 +34,15 @@ const optionsSchema = z
 const payOrderSchema = z.object({ amountKobo: z.number().int().min(100).max(1_000_000_000_00).optional() });
 const testResultSchema = z.object({ success: z.boolean() });
 const matchSchema = z.object({ invoiceId: z.uuid() });
+// The owner's BVN for the shop's account number (passed to the payment partner, never stored).
+const accountNumberSchema = z.preprocess((v) => v ?? {}, z.object({
+  bvn: z
+    .string()
+    .trim()
+    .overwrite((v) => v.replace(/[\s-]/g, ""))
+    .regex(/^\d{11}$/, "A BVN is 11 digits")
+    .optional(),
+}));
 const adminKycSchema = z.object({ status: z.enum(["VERIFIED", "FAILED"]), reason: z.string().trim().max(300).optional() });
 
-module.exports = { COMPANY_TYPES, payoutSchema, kycSchema, optionsSchema, payOrderSchema, testResultSchema, adminKycSchema, matchSchema };
+module.exports = { COMPANY_TYPES, payoutSchema, kycSchema, optionsSchema, payOrderSchema, testResultSchema, adminKycSchema, matchSchema, accountNumberSchema };

@@ -14,9 +14,11 @@ const SYSTEM = { id: null, name: "Bank transfer" };
 const MATCH_WINDOW_MS = 7 * 86_400_000;
 const rct = (invoice) => invoice.receiptRef;
 
-const createAccount = async (shopId, user) => {
+// bvn: the owner's, for Bachs (it checks it with the bank; Afia never stores it). Asking again while
+// a number is still on its way only checks whether it's ready.
+const createAccount = async (shopId, user, { bvn } = {}) => {
   await getShopAccess(shopId, user.id, "shop.edit");
-  await limit(`dva:${shopId}`, 5, 86_400_000, "Too many tries today. Try again tomorrow.");
+  await limit(`dva:${shopId}`, 10, 86_400_000, "Too many tries today. Try again tomorrow.");
   const g = gateway();
   if (!g) throw new AppError(503, "Online payments aren't switched on yet");
   if (!g.createDedicatedAccount) throw new AppError(400, "Shop account numbers aren't available yet. They're coming soon.");
@@ -27,6 +29,8 @@ const createAccount = async (shopId, user) => {
   if (shop.kycStatus !== "VERIFIED") throw new AppError(400, "Verify your identity first");
   if (!payoutReady(shop.payout)) throw new AppError(400, "Add the bank account to pay you into first");
   if (shop.dedicatedAccount?.accountNumber) throw new AppError(409, "This shop already has an account number");
+  const resume = Boolean(shop.dedicatedAccount);
+  if (g.name === "bachs" && !resume && !bvn) throw new AppError(400, "Enter the shop owner's BVN", { bvn: "Required" }, "BVN_REQUIRED");
   const [firstName, ...rest] = (shop.owner.name || "Afia Seller").split(/\s+/);
   const created = await g.createDedicatedAccount({
     email: `shop-${shopId}@${process.env.PAY_EMAIL_DOMAIN || "buyers.afia.ng"}`,
@@ -34,12 +38,41 @@ const createAccount = async (shopId, user) => {
     lastName: rest.join(" ") || firstName,
     phone: shop.phone,
     subaccount: shop.payout.subaccountCode,
+    bvn,
+    resume,
   });
-  // Paystack may assign the number a moment later (dedicatedaccount.assign.success).
+  // The number may come a moment later (Paystack: dedicatedaccount.assign.success; Bachs: once it
+  // has checked the BVN, capability.updated).
   const data = { customerCode: created.customerCode, accountNumber: created.accountNumber, accountName: created.accountName, bankName: created.bankName, active: created.active };
   const row = await prisma.dedicatedAccount.upsert({ where: { shopId }, create: { shopId, ...data }, update: data });
-  await logActivity(null, { shopId, actor: user, action: "payments.account", entityType: "shop", entityId: shopId, summary: row.accountNumber ? `Shop account number created: ${row.bankName} ${row.accountNumber}` : "Shop account number requested" });
+  if (!resume || row.accountNumber) {
+    await logActivity(null, { shopId, actor: user, action: "payments.account", entityType: "shop", entityId: shopId, summary: row.accountNumber ? `Shop account number created: ${row.bankName} ${row.accountNumber}` : "Shop account number requested" });
+  }
   return { accountNumber: row.accountNumber, accountName: row.accountName, bankName: row.bankName, active: row.active };
+};
+
+// Bachs webhook: the shop's account-number capability changed (it checked the owner's BVN).
+const accountCapability = async ({ account, status }) => {
+  if (!account) return null;
+  const row = await prisma.dedicatedAccount.findUnique({ where: { customerCode: account }, select: { shopId: true, accountNumber: true, shop: { select: { ownerId: true } } } });
+  if (!row || row.accountNumber) return null;
+  if (status === "active") {
+    const va = await gateway().readVirtualAccount(account);
+    if (!va.accountNumber) return null;
+    await prisma.dedicatedAccount.update({ where: { shopId: row.shopId }, data: { accountNumber: va.accountNumber, accountName: va.accountName, bankName: va.bankName, active: va.active } });
+    await prisma.$transaction(async (tx) => {
+      await logActivity(tx, { shopId: row.shopId, actor: SYSTEM, action: "payments.account", entityType: "shop", entityId: row.shopId, summary: `Shop account number created: ${va.bankName} ${va.accountNumber}` });
+      await notify(tx, { userIds: [row.shop.ownerId], shopId: row.shopId, type: "shop.account", title: "Your shop account number is ready", body: `${va.bankName} ${va.accountNumber}. Give it to customers who pay by transfer. Sales paid into it confirm by themselves.`, url: "/dashboard/payments" });
+    });
+  } else if (status === "rejected" || status === "restricted") {
+    // Start again: the owner can send a BVN that matches.
+    await prisma.dedicatedAccount.delete({ where: { shopId: row.shopId } });
+    await prisma.$transaction(async (tx) => {
+      await logActivity(tx, { shopId: row.shopId, actor: SYSTEM, action: "payments.account", entityType: "shop", entityId: row.shopId, summary: "Shop account number refused: the BVN couldn't be confirmed" });
+      await notify(tx, { userIds: [row.shop.ownerId], shopId: row.shopId, type: "shop.account", title: "We couldn't make your shop account number", body: "Our payment partner couldn't confirm the BVN against the owner's name. Try again with the owner's own BVN.", url: "/dashboard/payments" });
+    });
+  }
+  return null;
 };
 
 // Webhook: the number was assigned after the request.
@@ -66,28 +99,43 @@ const matchInTx = async (tx, transfer, invoiceId) => {
   return true;
 };
 
-// Webhook: money arrived in a shop's account number.
-const recordIncoming = async (data) => {
+// What arrived, from the provider itself (signed webhooks are still only a hint), and whose it is.
+const readDeposit = async (data) => {
+  if (data?.provider === "bachs") {
+    const account = await prisma.dedicatedAccount.findUnique({ where: { accountNumber: data.accountNumber }, select: { shopId: true, customerCode: true } });
+    if (!account) return null;
+    const d = await gateway().readDeposit({ chargeId: data.chargeId, account: account.customerCode, accountNumber: data.accountNumber });
+    if (!d) return null;
+    return { shopId: account.shopId, providerRef: `bachs:${data.chargeId}`, amountKobo: d.amountKobo, senderName: d.senderName, senderBank: d.senderBank, narration: d.narration, receivedAt: d.paidAt };
+  }
+  // Paystack (and the test gateway): a charge on the shop's dedicated account.
   const code = data?.customer?.customer_code;
   const account = code ? await prisma.dedicatedAccount.findUnique({ where: { customerCode: String(code) }, select: { shopId: true } }) : null;
   if (!account) return null;
-  // Signed webhook, but money is only recorded after asking Paystack directly.
   const verified = await gateway().verify({ reference: String(data.reference) });
   if (verified.status !== "SUCCESS") return null;
-  const amount = BigInt(verified.amountKobo);
   const auth = data.authorization ?? {};
+  return { shopId: account.shopId, providerRef: String(data.reference), amountKobo: verified.amountKobo, senderName: auth.sender_name, senderBank: auth.sender_bank, narration: auth.narration, receivedAt: verified.paidAt };
+};
+
+// Webhook: money arrived in a shop's account number.
+const recordIncoming = async (data) => {
+  const d = await readDeposit(data);
+  if (!d || !(d.amountKobo > 0)) return null;
+  const account = { shopId: d.shopId };
+  const amount = BigInt(d.amountKobo);
   await prisma.$transaction(async (tx) => {
-    const existing = await tx.incomingTransfer.findUnique({ where: { providerRef: String(data.reference) } });
+    const existing = await tx.incomingTransfer.findUnique({ where: { providerRef: d.providerRef } });
     if (existing) return;
     const transfer = await tx.incomingTransfer.create({
       data: {
         shopId: account.shopId,
-        providerRef: String(data.reference),
+        providerRef: d.providerRef,
         amountKobo: amount,
-        senderName: auth.sender_name ? String(auth.sender_name).slice(0, 120) : null,
-        senderBank: auth.sender_bank ? String(auth.sender_bank).slice(0, 120) : null,
-        narration: auth.narration ? String(auth.narration).slice(0, 200) : null,
-        receivedAt: verified.paidAt ?? new Date(),
+        senderName: d.senderName ? String(d.senderName).slice(0, 120) : null,
+        senderBank: d.senderBank ? String(d.senderBank).slice(0, 120) : null,
+        narration: d.narration ? String(d.narration).slice(0, 200) : null,
+        receivedAt: d.receivedAt ?? new Date(),
       },
     });
     // Exactly one waiting transfer sale of this amount (recent): that's it. Lock them so two
@@ -158,4 +206,4 @@ const matchTransfer = async (shopId, transferId, invoiceId, user) => {
   });
 };
 
-module.exports = { createAccount, accountAssigned, recordIncoming, listUnmatched, matchTransfer };
+module.exports = { createAccount, accountAssigned, accountCapability, recordIncoming, listUnmatched, matchTransfer };

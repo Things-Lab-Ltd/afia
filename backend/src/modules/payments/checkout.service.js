@@ -269,7 +269,9 @@ const handleWebhook = async (rawBody, header) => {
     if (e.deposit) return require("./transfers.service").recordIncoming(e.deposit);
     return null;
   }
+  if (e.kind === "deposit") return require("./transfers.service").recordIncoming(e.deposit);
   if (e.kind === "accountAssigned") return require("./transfers.service").accountAssigned(e.data);
+  if (e.kind === "accountCapability") return require("./transfers.service").accountCapability(e);
   if (e.kind === "refund") await prisma.refund.updateMany({ where: { providerRef: e.providerRef }, data: { status: e.status } });
   return null;
 };

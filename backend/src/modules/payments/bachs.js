@@ -25,7 +25,8 @@ const feeReserveKobo = (amountKobo) => Math.min(Math.ceil((amountKobo * RESERVE_
 // The shop's share of a payment: the amount less Afia's own fee and the reserve for Bachs's fee.
 const sellerShareKobo = (amountKobo, afiaFeeKobo = 0) => Math.max(0, amountKobo - afiaFeeKobo - feeReserveKobo(amountKobo));
 
-const call = async (method, path, { body, account, idempotencyKey } = {}) => {
+// allow: statuses handed back as { status, json } instead of thrown (e.g. 403 "not switched on yet").
+const call = async (method, path, { body, account, idempotencyKey, allow = [] } = {}) => {
   let res;
   try {
     res = await fetch(`${base()}${path}`, {
@@ -46,6 +47,7 @@ const call = async (method, path, { body, account, idempotencyKey } = {}) => {
     throw new AppError(502, "Couldn't reach the payment service. Try again.");
   }
   const json = await res.json().catch(() => ({}));
+  if (allow.includes(res.status)) return { status: res.status, json };
   if (!res.ok) {
     console.error(`bachs ${method} ${path} ${res.status}:`, json.error_code, json.detail);
     if (res.status >= 500 || res.status === 401 || res.status === 403 || res.status === 409 || res.status === 429) {
@@ -63,12 +65,32 @@ const CHANNELS = { CARD: "card", NGN_CARD: "card", NGN_BANK_TRANSFER: "bank_tran
 // How the buyer paid. Bachs names it on the charge (NGN_CARD, NGN_BANK_TRANSFER, ...).
 const channelOf = (m) => (m ? (CHANNELS[m] ?? String(m).toLowerCase()) : null);
 
+// The shop's own account number (a Bachs virtual account on the shop's connected account). Money
+// sent to it lands in the shop's balance and goes out with the evening payout like any other sale.
+const readVirtualAccount = async (account) => {
+  const r = await call("POST", "/v1/virtual-accounts", { account, idempotencyKey: `afia-va-${account}`, body: { currency: "NGN" }, allow: [403] });
+  // 403: the capability isn't active yet (Bachs is still checking the BVN). capability.updated says when.
+  if (r.status === 403) return { customerCode: account, accountNumber: null, accountName: null, bankName: null, active: false };
+  return { customerCode: account, accountNumber: r.account_number ?? null, accountName: r.account_name ?? null, bankName: r.bank_name ?? null, active: r.status === "active" };
+};
+
+// Bachs's verdict on the BVN, when it gives one straight away.
+const BVN_REFUSED = {
+  verification_failed_id_number_match: "Our payment partner couldn't find that BVN. Check the 11 digits and try again.",
+  verification_failed_name_match: "The name on that BVN doesn't match the shop owner's name. Use the owner's own BVN.",
+  identity_check_failed: "Our payment partner couldn't confirm that BVN. Check it and try again.",
+};
+const bvnRefusal = (account) => {
+  for (const e of account?.requirements?.errors ?? []) if (String(e.field ?? e.requirement ?? "").includes("bvn") || BVN_REFUSED[e.code]) return BVN_REFUSED[e.code] ?? "Our payment partner couldn't confirm that BVN. Check it and try again.";
+  return null;
+};
+
 module.exports = {
   name: "bachs",
   sellerShareKobo,
   feeReserveKobo,
 
-  listBanks: async () => ((await call("GET", "/v1/reference/banks?country=NG")).banks ?? []).map((b) => ({ code: String(b.code), name: b.name })),
+  listBanks: async () => ((await call("GET", "/v1/reference/banks?country=NG")).banks ?? []).map((b) => ({ code: String(b.code), name: String(b.name).replace(/&amp;/g, "&") })),
 
   // The holder's name as the bank gives it, or null when the bank doesn't know the number.
   resolveAccount: async (accountNumber, bankCode) => {
@@ -111,6 +133,42 @@ module.exports = {
     });
     await call("PATCH", `/v1/payouts/destinations/${encodeURIComponent(dest.id)}`, { account, body: { is_default: true } });
     return account;
+  },
+
+  // Asks for the shop's account number: the owner's BVN goes to Bachs (Afia doesn't keep it) with
+  // the request for the capability, then the number is made at once or once Bachs has checked it.
+  // resume: the BVN was sent before; only ask for the number again.
+  createDedicatedAccount: async ({ subaccount, firstName, lastName, bvn, resume }) => {
+    if (!resume) {
+      const updated = await call("POST", `/v1/accounts/${encodeURIComponent(subaccount)}`, {
+        body: {
+          capabilities: { ngn_virtual_accounts: { requested: true } },
+          fields: { persons: [{ first_name: firstName, last_name: lastName, bvn, relationship: { representative: true } }] },
+        },
+      });
+      const refused = bvnRefusal(updated);
+      if (refused) throw new AppError(400, refused, { bvn: refused }, "BVN_REFUSED");
+    }
+    return readVirtualAccount(subaccount);
+  },
+  readVirtualAccount,
+
+  // A deposit into a shop's number, read back from Bachs (the webhook is only a hint). Null when it
+  // isn't a settled naira deposit into that number.
+  readDeposit: async ({ chargeId, account, accountNumber }) => {
+    let r = await call("GET", `/v1/payments/${encodeURIComponent(chargeId)}`, { account, allow: [404] });
+    if (r.status === 404) r = await call("GET", `/v1/payments/${encodeURIComponent(chargeId)}`, { allow: [404] });
+    if (r.status === 404) return null;
+    const bt = r.payment_method_details?.bank_transfer ?? {};
+    if (String(r.status).toLowerCase() !== "succeeded" || r.currency !== "NGN") return null;
+    if (accountNumber && bt.virtual_account?.account_number && String(bt.virtual_account.account_number) !== String(accountNumber)) return null;
+    return {
+      amountKobo: koboFromNaira(r.amount),
+      paidAt: r.completed_at ? new Date(r.completed_at) : null,
+      senderName: bt.sender_name ?? null,
+      senderBank: bt.sender_bank ?? null,
+      narration: bt.narration ?? r.narration ?? null,
+    };
   },
 
   // Starts a payment on Bachs's hosted checkout. The shop's account gets its share when it settles.
@@ -206,7 +264,10 @@ module.exports = {
   // What a delivery means for Afia, in the shape checkout.handleWebhook understands.
   parseEvent: (event) => {
     const data = event?.data ?? {};
-    switch (event?.type) {
+    // Money into a shop's account number: a collection with no checkout, into a permanent number.
+    const va = data.payment_method_details?.bank_transfer?.virtual_account;
+    const deposit = event?.type === "collection.succeeded" && !data.checkout_id && data.charge_id && va?.account_number && va.type !== "one_time";
+    switch (deposit ? "collection.succeeded:deposit" : event?.type) {
       case "checkout.completed":
       case "checkout.expired":
       case "collection.succeeded":
@@ -214,6 +275,22 @@ module.exports = {
       case "collection.underpaid":
         if (!data.reference && !data.checkout_id) return null;
         return { kind: "payment", reference: data.reference ? String(data.reference) : null, providerRef: data.checkout_id ? String(data.checkout_id) : null };
+      case "collection.succeeded:deposit": {
+        const bt = data.payment_method_details?.bank_transfer ?? {};
+        return {
+          kind: "deposit",
+          deposit: {
+            provider: "bachs",
+            chargeId: String(data.charge_id),
+            account: String(event.account ?? event.organization_id ?? ""),
+            accountNumber: String(bt.virtual_account.account_number),
+          },
+        };
+      }
+      case "capability.updated":
+        // Still the old name in this event ("virtual_accounts"); the new one too, for when it's fixed.
+        if (!["virtual_accounts", "ngn_virtual_accounts"].includes(data.capability)) return null;
+        return { kind: "accountCapability", account: String(data.account ?? event.account ?? event.organization_id ?? ""), status: String(data.status ?? "") };
       case "refund.paid":
       case "refund.failed":
         return data.refund_id ? { kind: "refund", providerRef: String(data.refund_id), status: event.type === "refund.paid" ? "PROCESSED" : "FAILED" } : null;
