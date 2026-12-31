@@ -39,7 +39,7 @@ type Line = {
 };
 
 
-type CustomerChoice = { id?: string; name: string; phone?: string } | null;
+type CustomerChoice = { id?: string; name: string; phone?: string; email?: string } | null;
 
 const METHODS: { value: PaymentMethod; label: MessageKey; icon: React.ReactNode }[] = [
   { value: "CASH", label: "sale.cash", icon: <Banknote className="size-5" /> },
@@ -164,7 +164,7 @@ export default function NewSale() {
   };
 
   const saleBody = (force: boolean) => ({
-    customer: customer ? { id: customer.id, name: customer.name || undefined, phone: customer.phone || undefined } : null,
+    customer: customer ? { id: customer.id, name: customer.name || undefined, phone: customer.phone || undefined, email: customer.email || undefined } : null,
     items: lines.map((l) => ({
       productId: l.productId,
       variantId: l.variantId,
@@ -304,8 +304,10 @@ export default function NewSale() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-stone-400">{t("sale.customer")}</span>
-                <span className="block truncate font-semibold">{customer ? customer.name || localPhone(customer.phone) : t("sale.walkIn")}</span>
-                {customer?.phone && customer.name && <span className="block text-sm text-stone-500">{localPhone(customer.phone)}</span>}
+                <span className="block truncate font-semibold">{customer ? customer.name || localPhone(customer.phone) || customer.email : t("sale.walkIn")}</span>
+                {customer && customer.name && (customer.phone || customer.email) && (
+                  <span className="block truncate text-sm text-stone-500">{[localPhone(customer.phone), customer.email].filter(Boolean).join(" · ")}</span>
+                )}
               </span>
               {customer ? (
                 <span
@@ -674,6 +676,8 @@ function CustomerSheet({ open, onClose, onPick }: { open: boolean; onClose: () =
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const emailOk = !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   useEffect(() => {
     if (!open) return;
@@ -692,7 +696,11 @@ function CustomerSheet({ open, onClose, onPick }: { open: boolean; onClose: () =
           <p className="text-sm font-semibold">New customer</p>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" maxLength={80} />
           <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone (to send them the receipt)" type="tel" inputMode="tel" />
-          <Button className="w-full" disabled={!name.trim() && !phone.trim()} onClick={() => onPick({ name: name.trim(), phone: phone.trim() || undefined })}>
+          <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" type="email" inputMode="email" autoCapitalize="none" maxLength={254} aria-invalid={!emailOk || undefined} />
+          <p className={cn("text-xs", emailOk ? "text-stone-500" : "font-medium text-red-700")}>
+            {emailOk ? "With their email, this receipt shows in their Afia account." : "That email doesn't look right, like ada@gmail.com."}
+          </p>
+          <Button className="w-full" disabled={(!name.trim() && !phone.trim() && !email.trim()) || !emailOk} onClick={() => onPick({ name: name.trim(), phone: phone.trim() || undefined, email: email.trim().toLowerCase() || undefined })}>
             Use this customer
           </Button>
         </div>
@@ -707,12 +715,12 @@ function CustomerSheet({ open, onClose, onPick }: { open: boolean; onClose: () =
             <ul className="-mx-2">
               {customers.map((c) => (
                 <li key={c.id}>
-                  <button type="button" onClick={() => onPick({ id: c.id, name: c.name, phone: c.phone ?? undefined })} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left hover:bg-stone-50">
+                  <button type="button" onClick={() => onPick({ id: c.id, name: c.name, phone: c.phone ?? undefined, email: c.email ?? undefined })} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left hover:bg-stone-50">
                     <span className="flex size-10 items-center justify-center rounded-2xl bg-brand-50 font-display font-semibold text-brand-700">{c.name.charAt(0).toUpperCase()}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{c.name}</span>
                       <span className="block text-sm text-stone-500">
-                        {[localPhone(c.phone), `${c._count.invoices} ${c._count.invoices === 1 ? "sale" : "sales"}`].filter(Boolean).join(" · ")}
+                        {[localPhone(c.phone), c.email, `${c._count.invoices} ${c._count.invoices === 1 ? "sale" : "sales"}`].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                   </button>

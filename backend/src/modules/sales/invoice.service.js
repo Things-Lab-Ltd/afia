@@ -15,7 +15,7 @@ const personSelect = { select: { id: true, name: true, phone: true } };
 
 const documentInclude = {
   items: { orderBy: { position: "asc" } },
-  customer: { select: { id: true, name: true, phone: true } },
+  customer: { select: { id: true, name: true, phone: true, email: true } },
   createdBy: personSelect,
   paidBy: personSelect,
   cancelledBy: personSelect,
@@ -298,23 +298,29 @@ const buildLines = async (shopId, items) => {
   });
 };
 
-// Finds or creates the customer. A phone number identifies a customer within a shop.
+// Finds or creates the customer. A phone number identifies a customer within a shop; with no
+// phone, an email does. An email given on the sale is saved on the customer for next time.
 const resolveCustomer = async (tx, shopId, customer) => {
   if (!customer) return null;
+  const { email } = customer;
   if (customer.id) {
     const found = await tx.customer.findFirst({ where: { id: customer.id, shopId } });
     if (!found) throw new AppError(400, "Customer not found");
-    return found;
+    return email && email !== found.email ? tx.customer.update({ where: { id: found.id }, data: { email } }) : found;
   }
-  if (!customer.name && !customer.phone) return null;
+  if (!customer.name && !customer.phone && !email) return null;
   if (customer.phone) {
     return tx.customer.upsert({
       where: { shopId_phone: { shopId, phone: customer.phone } },
-      update: customer.name ? { name: customer.name } : {},
-      create: { shopId, name: customer.name || customer.phone, phone: customer.phone },
+      update: { ...(customer.name && { name: customer.name }), ...(email && { email }) },
+      create: { shopId, name: customer.name || customer.phone, phone: customer.phone, email: email ?? null },
     });
   }
-  return tx.customer.create({ data: { shopId, name: customer.name } });
+  if (email) {
+    const known = await tx.customer.findFirst({ where: { shopId, email, phone: null }, orderBy: { updatedAt: "desc" } });
+    if (known) return customer.name && customer.name !== known.name ? tx.customer.update({ where: { id: known.id }, data: { name: customer.name } }) : known;
+  }
+  return tx.customer.create({ data: { shopId, name: customer.name || email, email: email ?? null } });
 };
 
 // Removes cost prices from a document for roles that may not see them.
@@ -392,6 +398,7 @@ const recordSale = async (tx, { shopId, lines, totals, data, seller: user, appro
       customerId: customer?.id ?? null,
       customerName: customer?.name ?? null,
       customerPhone: customer?.phone ?? null,
+      customerEmail: customer?.email ?? null,
       number: counter.invoiceCounter,
       ...totals,
       note: data.note || null,
@@ -644,11 +651,11 @@ const listCustomers = async (shopId, userId, q) => {
   return prisma.customer.findMany({
     where: {
       shopId,
-      ...(q && { OR: [{ name: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/^0/, "") } }] }),
+      ...(q && { OR: [{ name: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/^0/, "") } }, { email: { contains: q.toLowerCase() } }] }),
     },
     orderBy: { updatedAt: "desc" },
     take: 20,
-    select: { id: true, name: true, phone: true, _count: { select: { invoices: true } } },
+    select: { id: true, name: true, phone: true, email: true, _count: { select: { invoices: true } } },
   });
 };
 

@@ -514,6 +514,8 @@ model Customer {
   shop               Shop                @relation(fields: [shopId], references: [id], onDelete: Cascade)
   name               String
   phone              String?
+  // Stored trimmed and lower-case. Copied onto each sale so the buyer sees it under My orders.
+  email              String?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   // Birthday without the year (people rarely want to give it).
@@ -525,6 +527,7 @@ model Customer {
 
   @@unique([shopId, phone])
   @@index([shopId, name])
+  @@index([shopId, email])
 }
 
 // An invoice becomes a receipt when it is paid: receiptNumber and paidAt are set, stock goes down.

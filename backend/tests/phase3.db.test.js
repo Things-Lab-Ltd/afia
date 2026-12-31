@@ -442,6 +442,18 @@ test("phase 3: buyer accounts — saved shops, wishlist, history, follower alert
   await prisma.user.update({ where: { id: other.id }, data: { emailVerifiedAt: new Date() } });
   const mineByEmail = (await apiC("GET", "/me/orders")).body.orders;
   assert.deepEqual(mineByEmail.map((o) => o.publicToken), [byEmail.body.order.publicToken]);
+  // A sale the seller records with the customer's email shows up for them too, and the shop remembers it.
+  const inShop = await apiA("POST", `/shops/${shop.id}/invoices`, {
+    customer: { name: "Chidi", email: " P3-Chidi@Afia.test " },
+    items: [{ description: "Gele", unitPriceKobo: 150_000, quantity: 1 }],
+    paid: { method: "CASH" },
+  });
+  assert.equal(inShop.status, 201, JSON.stringify(inShop.body));
+  assert.equal(inShop.body.invoice.customerEmail, "p3-chidi@afia.test");
+  assert.equal((await apiC("GET", "/me/orders")).body.orders[0].publicToken, inShop.body.invoice.publicToken);
+  const known = (await apiA("GET", `/shops/${shop.id}/customers?q=p3-chidi`)).body.customers;
+  assert.deepEqual(known.map((c) => c.email), ["p3-chidi@afia.test"]);
+  assert.equal((await apiA("POST", `/shops/${shop.id}/invoices`, { customer: { name: "X", email: "not-an-email" }, items: [{ description: "Gele", unitPriceKobo: 1000, quantity: 1 }] })).status, 400);
   assert.equal((await apiC("PATCH", "/auth/me", { contactPhone: "" })).body.user.contactPhone, null, "empty clears it");
 
   // A flash sale reaches followers only, once a day.

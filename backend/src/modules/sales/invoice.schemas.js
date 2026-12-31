@@ -41,6 +41,11 @@ const createInvoiceSchema = z
       id: z.uuid().optional(),
       name: z.string().trim().min(1).max(80).optional(),
       phone: optionalPhone,
+      // So the receipt shows under My orders for a buyer with this (confirmed) email on Afia.
+      email: z.preprocess(
+        (v) => (typeof v === "string" && !v.trim() ? undefined : v),
+        z.string().trim().toLowerCase().max(254).pipe(z.email({ error: "That email doesn't look right, like ada@gmail.com" })).optional()
+      ),
     })
     .optional()
     .nullable(),
