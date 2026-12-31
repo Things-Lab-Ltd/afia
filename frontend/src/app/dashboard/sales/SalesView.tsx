@@ -9,12 +9,10 @@ import { useSeller } from "@/lib/seller";
 import type { InvoiceListItem, InvoiceStatus } from "@/lib/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState, Skeleton } from "@/components/ui/Display";
-import { cn } from "@/components/ui/cn";
 import { RollLine } from "@/components/seller/InvoiceRow";
-import FitAmount from "@/components/ui/FitAmount";
 import { money } from "@/lib/format";
 import ExportButton from "@/components/seller/ExportButton";
-import { SplitView, useOpenSale } from "@/components/seller/SplitView";
+import { Pills } from "@/components/ui/Pills";
 
 type Tab = InvoiceStatus | "ALL" | "UNCONFIRMED" | "OWING";
 const TABS: { key: Tab; label: string }[] = [
@@ -55,7 +53,6 @@ export default function SalesView() {
   };
 
   const days = groupByDay(invoices ?? []);
-  const { openId, onOpen } = useOpenSale(invoices?.[0]?.id);
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -91,32 +88,11 @@ export default function SalesView() {
             className="h-12 w-full rounded-2xl bg-white pl-12 pr-4 text-[15px] shadow-soft ring-1 ring-stone-900/5 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
-        {/* Filters as pills: they wrap on a narrow phone instead of squeezing. */}
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Show">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              role="radio"
-              aria-checked={status === t.key}
-              onClick={() => setStatus(t.key)}
-              className={cn(
-                "h-9 rounded-full px-4 text-sm font-semibold transition",
-                status === t.key ? "bg-ink text-white" : "bg-white text-stone-600 ring-1 ring-stone-900/10 hover:ring-stone-900/25"
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <Pills value={status} onChange={setStatus} options={tabs.map((t) => ({ value: t.key, label: t.label }))} />
       </div>
 
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-      <SplitView
-        openId={invoices?.length ? openId : null}
-        list={
-          <>
       {!invoices ? (
         <div className="space-y-2 rounded-3xl bg-white p-4 shadow-soft">
           {Array.from({ length: 5 }, (_, i) => (
@@ -139,20 +115,18 @@ export default function SalesView() {
             const partial = i === days.length - 1 && hasMore;
             return (
               <section key={d.key} aria-label={d.label} className="rounded-3xl bg-white px-5 pb-2 pt-4 shadow-soft">
-                <div className="flex items-end justify-between gap-4 border-b-2 border-dashed border-stone-200 pb-3">
+                <div className="flex items-baseline justify-between gap-4 border-b-2 border-dashed border-stone-200 pb-3">
                   <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-stone-500">{d.label}</h2>
                   {!partial && (
-                    <div className="w-[45%] max-w-56 shrink-0 text-right">
-                      <FitAmount className="ml-auto leading-none tracking-tight text-brand-950" max="1.75rem">
-                        {money(d.totalKobo)}
-                      </FitAmount>
-                      <p className="mt-1 text-[11px] font-semibold text-stone-400">{d.count === 1 ? "1 sale" : `${d.count} sales`}</p>
-                    </div>
+                    <p className="shrink-0 text-right text-xs font-semibold text-stone-400">
+                      <span className="hidden sm:inline">{d.count === 1 ? "1 sale" : `${d.count} sales`}</span>
+                      <span className="sm:ml-2 font-display text-xl font-semibold tracking-tight text-brand-950 tabular">{money(d.totalKobo)}</span>
+                    </p>
                   )}
                 </div>
                 <div className="pt-1">
                   {d.items.map((inv) => (
-                    <RollLine key={inv.id} invoice={inv} viewerId={user?.id} clock detail active={inv.id === openId} onClick={onOpen(inv.id)} />
+                    <RollLine key={inv.id} invoice={inv} viewerId={user?.id} clock detail />
                   ))}
                 </div>
               </section>
@@ -165,9 +139,6 @@ export default function SalesView() {
           )}
         </div>
       )}
-          </>
-        }
-      />
     </div>
   );
 }

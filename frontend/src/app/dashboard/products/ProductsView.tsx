@@ -10,7 +10,8 @@ import { formatPrice } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import type { Product } from "@/lib/types";
 import { ButtonLink } from "@/components/ui/Button";
-import { Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
+import { COL, Card, EmptyState, LIST, LIST_LINK, ProductThumb, Skeleton } from "@/components/ui/Display";
+import { Pills } from "@/components/ui/Pills";
 import { cn } from "@/components/ui/cn";
 import ExportButton from "@/components/seller/ExportButton";
 
@@ -100,34 +101,29 @@ export default function ProductsView() {
             className="h-12 w-full rounded-2xl bg-white pl-12 pr-4 text-[15px] shadow-soft ring-1 ring-stone-900/5 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Show">
-          {/* "No photo" only shows while some product lacks one. */}
-          {FILTERS.filter((f) => f.key !== "nophoto" || counts.nophoto > 0 || filter === "nophoto").map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              role="radio"
-              aria-checked={filter === f.key}
-              onClick={() => setFilter(f.key)}
-              className={cn(
-                "flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition",
-                filter === f.key ? "bg-ink text-white" : "bg-white text-stone-600 ring-1 ring-stone-900/10 hover:ring-stone-900/25"
-              )}
-            >
-              {(f.key === "low" || f.key === "out" || f.key === "nophoto") && products && counts[f.key] > 0 && <span className="size-2 rounded-full bg-marigold-400" aria-hidden />}
-              {f.label}
-              {products && <span className={cn("tabular", filter === f.key ? "text-white/60" : "text-stone-400")}>{counts[f.key]}</span>}
-            </button>
-          ))}
-        </div>
+        {/* "No photo" only shows while some product lacks one. A dot marks the ones that need a look. */}
+        <Pills
+          value={filter}
+          onChange={setFilter}
+          options={FILTERS.filter((f) => f.key !== "nophoto" || counts.nophoto > 0 || filter === "nophoto").map((f) => ({
+            value: f.key,
+            label: (
+              <>
+                {(f.key === "low" || f.key === "out" || f.key === "nophoto") && products && counts[f.key] > 0 && <span className="size-2 rounded-full bg-marigold-400" aria-hidden />}
+                {f.label}
+              </>
+            ),
+            count: products ? counts[f.key] : undefined,
+          }))}
+        />
       </div>
 
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       {!products ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[100rem]:grid-cols-4 min-[131rem]:grid-cols-5">
+        <div className="space-y-2 rounded-3xl bg-white p-4 shadow-soft">
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-24" />
+            <Skeleton key={i} className="h-14" />
           ))}
         </div>
       ) : products.length === 0 ? (
@@ -142,32 +138,45 @@ export default function ProductsView() {
       ) : shown.length === 0 ? (
         <p className="py-10 text-center text-stone-500">No products match.</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[100rem]:grid-cols-4 min-[131rem]:grid-cols-5">
+        // One list: phones show price and notes under the name; laptop and PC give each its own column.
+        <ul className={LIST}>
           {shown.map((p) => {
             const options = p.variants.filter((v) => v.isActive !== false).length;
+            const group = p.collections?.map((c) => c.name).join(", ") || p.category?.name;
+            const noPhoto = p.images.length === 0 && canEdit;
             return (
               <li key={p.id}>
-                <Link href={`/dashboard/products/${p.id}`} className="flex items-center gap-3 rounded-3xl bg-white p-3 pr-4 shadow-soft ring-1 ring-stone-900/5 transition hover:shadow-lift">
-                  <ProductThumb src={p.images[0]?.url} name={p.name} className={cn("size-16 shrink-0 rounded-2xl", !p.isActive && "opacity-50")} />
+                <Link href={`/dashboard/products/${p.id}`} className={cn(LIST_LINK, "md:gap-5")}>
+                  <ProductThumb src={p.images[0]?.url} name={p.name} className={cn("size-14 shrink-0 rounded-2xl", !p.isActive && "opacity-50")} />
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 font-semibold leading-snug">{p.name}</p>
-                    <p className={cn("text-sm tabular", p.priceMode === "CALL_FOR_PRICE" ? "text-stone-400" : "text-stone-600")}>{formatPrice(p.priceKobo, p.priceMode)}</p>
-                    {(options > 0 || !p.isActive || (p.images.length === 0 && canEdit)) && (
+                    <p className={cn("text-sm tabular md:hidden", p.priceMode === "CALL_FOR_PRICE" ? "text-stone-400" : "text-stone-600")}>{formatPrice(p.priceKobo, p.priceMode)}</p>
+                    {(options > 0 || !p.isActive || noPhoto) && (
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs font-semibold text-stone-500">
-                        {p.images.length === 0 && canEdit && (
+                        {noPhoto && (
                           <span className="flex items-center gap-1 text-marigold-700">
                             <Camera className="size-3.5" /> Add photo
                           </span>
                         )}
-                        {options > 0 && <span>{options} options</span>}
+                        {options > 0 && <span className="xl:hidden">{options} options</span>}
                         {!p.isActive && (
-                          <span className="flex items-center gap-1">
+                          <span className="flex items-center gap-1 xl:hidden">
                             <EyeOff className="size-3.5" /> Hidden
                           </span>
                         )}
                       </p>
                     )}
                   </div>
+                  <span className={cn("hidden w-44 truncate min-[100rem]:block", "shrink-0 text-sm text-stone-600", !group && "text-stone-300")}>{group || "No category"}</span>
+                  <span className={cn("hidden w-24 xl:block", "shrink-0 text-sm text-stone-600", !options && "text-stone-300")}>{options ? `${options} options` : "One kind"}</span>
+                  <span className="hidden w-20 xl:block shrink-0 text-sm text-stone-600">
+                    {p.isActive ? "On sale" : (
+                      <span className="flex items-center gap-1 text-stone-400">
+                        <EyeOff className="size-3.5" /> Hidden
+                      </span>
+                    )}
+                  </span>
+                  <span className={cn(COL, "w-28 text-right font-semibold tabular text-ink", p.priceMode === "CALL_FOR_PRICE" && "font-normal text-stone-400")}>{formatPrice(p.priceKobo, p.priceMode)}</span>
                   <StockCount quantity={p.quantity} />
                 </Link>
               </li>

@@ -128,7 +128,7 @@ export function RollLine({
       href={`/dashboard/sales/${invoice.id}`}
       onClick={onClick}
       aria-current={active ? "true" : undefined}
-      className={cn("-mx-2 flex items-baseline gap-3 rounded-lg border-b border-dashed border-stone-200 px-2 py-3 last:border-0", active ? "bg-brand-50 ring-1 ring-brand-200" : "hover:bg-stone-50/80")}
+      className={cn("-mx-2 flex items-baseline gap-3 rounded-lg md:gap-6 border-b border-dashed border-stone-200 px-2 py-3 last:border-0", active ? "bg-brand-50 ring-1 ring-brand-200" : "hover:bg-stone-50/80")}
     >
       <span className="w-11 shrink-0 font-mono text-[11px] text-stone-400 tabular">{clock ? lagosTime.format(new Date(when)) : rollTime(when)}</span>
       <span className="min-w-0 flex-1">
@@ -137,16 +137,24 @@ export function RollLine({
           {!detail && invoice.source === "STOREFRONT" && <span className="text-sm font-semibold text-brand-700"> · {invoice.fulfillment === "DELIVERY" ? "Delivery" : "Pickup"}</span>}
           {by && <span className="text-sm text-stone-500"> · by {by}</span>}
         </span>
-        {/* Second line: what and how, then the number people search for (not on phones: the sale shows it). */}
+        {/* Second line on phones: what and how. Laptop and PC: these sit in their own columns. */}
         {detail && (
-          <span className="block truncate text-xs text-stone-500">
+          <span className="block truncate text-xs text-stone-500 md:hidden">
             {items != null && (items === 1 ? "1 item" : `${items} items`)}
             {invoice.source === "STOREFRONT" && <span className="font-semibold text-brand-700"> · {invoice.fulfillment === "DELIVERY" ? "Delivery" : "Pickup"}</span>}
-            <span className="hidden font-mono text-[11px] text-stone-400 sm:inline"> · {ref}</span>
           </span>
         )}
       </span>
-      <span className="shrink-0 text-right">
+      {detail && (
+        <>
+          <span className="hidden w-24 shrink-0 text-sm text-stone-600 md:block">
+            {invoice.source === "STOREFRONT" ? <span className="font-semibold text-brand-700">{invoice.fulfillment === "DELIVERY" ? "Delivery" : "Pickup"}</span> : "In shop"}
+          </span>
+          <span className="hidden w-20 shrink-0 text-sm text-stone-600 md:block">{items != null && (items === 1 ? "1 item" : `${items} items`)}</span>
+          <span className="hidden w-52 shrink-0 truncate font-mono text-xs text-stone-400 xl:block">{ref}</span>
+        </>
+      )}
+      <span className={cn("shrink-0 text-right", detail && "md:w-36")}>
         <span className={cn("font-bold tabular", state.tone === "off" && "text-stone-400 line-through")}>{money(invoice.totalKobo)}</span>
         <span className={cn("ml-1.5 text-[10px] font-extrabold uppercase tracking-wide", state.tone === "paid" ? "text-brand-700" : state.tone === "due" ? "text-marigold-700" : "text-stone-400")}>
           {state.word}
