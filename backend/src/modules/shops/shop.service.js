@@ -351,7 +351,7 @@ const getPublicShop = async (slug) => {
   const online = canTakeOnline({ cardPayments, kycStatus, payout });
   const design = normalizeDesign(stored, shop.type);
   const featuredIds = design.featured.productIds;
-  const [first, productCount, featured, groups, ownCollections, zones] = await Promise.all([
+  const [first, productCount, featured, groups, ownCollections, zones, followers] = await Promise.all([
     productPage(shop.id),
     prisma.product.count({ where: activeProducts(shop.id) }),
     featuredIds.length
@@ -364,6 +364,7 @@ const getPublicShop = async (slug) => {
       select: { id: true, name: true, _count: { select: { products: { where: { isActive: true } } } } },
     }),
     prisma.deliveryZone.findMany({ where: { shopId: shop.id }, orderBy: { position: "asc" }, select: { id: true, name: true, feeKobo: true } }),
+    require("../buyers/followers.service").publicFollowers(shop.id),
   ]);
   const bundles = await publicBundles(shop.id);
   const categories = groups.length
@@ -386,6 +387,8 @@ const getPublicShop = async (slug) => {
     },
     verifiedSeller: kycStatus === "VERIFIED",
     rating: ratingCount ? { average: Math.round((ratingSum / ratingCount) * 10) / 10, count: ratingCount } : null,
+    // Only once there are enough to be worth showing (null before).
+    followers,
     productCount,
     bundles,
     products: first.products,

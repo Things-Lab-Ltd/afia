@@ -8,7 +8,7 @@ const { getShopAccess } = require("../access/access.service");
 const { logActivity } = require("../activity/activity.service");
 const { notify, shopRecipients } = require("../notifications/notification.service");
 const { buildLines } = require("../sales/invoice.service");
-const { queueForFollowers } = require("../buyers/fanout");
+const { queueForFollowers, runFanoutOnce } = require("../buyers/fanout");
 
 const OFFER_VALID_MS = 2 * DAY_MS;
 const pct = (bps) => `${bps / 100}%`;
@@ -110,7 +110,7 @@ const createFlashSale = async (shopId, user, { productIds, ...data }) => {
   const ids = [...new Set(productIds)];
   const owned = await prisma.product.count({ where: { shopId, id: { in: ids } } });
   if (owned !== ids.length) throw new AppError(400, "One of the products isn't in this shop");
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const sale = await tx.flashSale.create({ data: { shopId, ...data, items: { create: ids.map((productId) => ({ productId })) } } });
     // Followers hear about sales that are on now (a scheduled sale is announced when queued too,
     // with its start time, so nobody misses it).
@@ -133,6 +133,9 @@ const createFlashSale = async (shopId, user, { productIds, ...data }) => {
     });
     return sale;
   });
+  // The first batch goes out now, so followers hear at once; the worker sends any that are left.
+  await runFanoutOnce().catch((err) => console.error("follower messages:", err.message));
+  return created;
 };
 
 // Not started: removed. Running: ends now. Past sales stay, as orders were priced by them.

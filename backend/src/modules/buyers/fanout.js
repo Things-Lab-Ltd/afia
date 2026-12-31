@@ -8,9 +8,14 @@ const BATCH = 500;
 // Followers hear from a shop at most once a day, however many sales it starts.
 const QUIET_MS = 24 * 60 * 60 * 1000;
 
+// When the shop's followers can next be told something, or null when that's now.
+const nextFollowerMessageAt = async (db, shopId) => {
+  const recent = await db.fanout.findFirst({ where: { shopId, createdAt: { gt: new Date(Date.now() - QUIET_MS) } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  return recent ? new Date(recent.createdAt.getTime() + QUIET_MS) : null;
+};
+
 const queueForFollowers = async (tx, { shopId, type, title, body, url = null }) => {
-  const recent = await tx.fanout.findFirst({ where: { shopId, createdAt: { gt: new Date(Date.now() - QUIET_MS) } }, select: { id: true } });
-  if (recent) return null;
+  if (await nextFollowerMessageAt(tx, shopId)) return null;
   return tx.fanout.create({ data: { shopId, type, title: title.slice(0, 120), body: body.slice(0, 300), url } });
 };
 
@@ -42,4 +47,4 @@ const runFanoutOnce = () =>
     return Math.max(userIds.length, 1);
   }, { timeout: 30_000 });
 
-module.exports = { queueForFollowers, runFanoutOnce, BATCH };
+module.exports = { queueForFollowers, nextFollowerMessageAt, runFanoutOnce, BATCH };

@@ -8,6 +8,7 @@ import { formatDate, formatPrice } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import type { DailyPost, PostPlan, Product } from "@/lib/types";
 import PageHeader from "@/components/seller/PageHeader";
+import { FollowerLine } from "@/components/seller/Followers";
 import SharePost from "@/components/seller/SharePost";
 import { Button } from "@/components/ui/Button";
 import { Badge, Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
@@ -92,6 +93,7 @@ export default function DailyPostPage() {
   return (
     <div className="space-y-5 pb-24">
       <PageHeader title="Daily Post" subtitle="A WhatsApp Status post ready every day, and what it brought you" />
+      <FollowerLine href="/dashboard/promotions?tab=flash" />
       {/* Desktop: today's post and the schedule side by side, results under them. */}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start [&>*]:min-w-0">
 

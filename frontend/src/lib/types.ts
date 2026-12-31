@@ -248,6 +248,8 @@ export interface PublicShop extends Omit<Shop, "categoryId" | "_count" | "myRole
   ordering: ShopOrdering;
   verifiedSeller?: boolean;
   rating?: { average: number; count: number } | null;
+  // Null until there are enough to show (10).
+  followers?: number | null;
   // First page only; more from /api/public/shops/:slug/products?cursor=
   products: PublicProductSummary[];
   productCount: number;

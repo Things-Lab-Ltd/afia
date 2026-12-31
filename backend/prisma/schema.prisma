@@ -192,6 +192,7 @@ model User {
   pushSubscriptions  PushSubscription[]
   notificationPrefs  NotificationPreference[]
   savedShops         SavedShop[]
+  followLog          ShopFollowLog[]
   wishlist           WishlistItem[]
   savedCarts         SavedCart[]
   stockAlerts        StockAlert[]
@@ -356,6 +357,7 @@ model Shop {
   bundles            Bundle[]
   offers             Offer[]
   savers             SavedShop[]
+  followLog          ShopFollowLog[]
   savedCarts         SavedCart[]
   fanouts            Fanout[]
   questions          ProductQuestion[]
@@ -1255,6 +1257,21 @@ model SavedShop {
   @@id([userId, shopId])
   @@index([shopId, follow, userId])
   @@index([userId, createdAt])
+}
+
+// One row per person who ever followed a shop, kept when they stop, so nobody counts as new twice.
+// toldAt: when the shop heard about them.
+model ShopFollowLog {
+  shopId  String
+  shop    Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstAt DateTime  @default(now())
+  toldAt  DateTime?
+
+  @@id([shopId, userId])
+  @@index([userId])
+  @@index([toldAt])
 }
 
 // A signed-in buyer's cart at one shop, so it follows them to any phone and any store link.

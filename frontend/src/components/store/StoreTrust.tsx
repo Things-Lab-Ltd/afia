@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Flag, ShieldCheck, Star } from "lucide-react";
+import { Flag, ShieldCheck, Star, Users } from "lucide-react";
 import { api, errorMessage, getAccessToken } from "@/lib/api";
 import { signInToSave } from "@/lib/buyer";
 import { formatDate } from "@/lib/format";
@@ -28,6 +28,11 @@ export function TrustBadges({ shop, preview }: { shop: PublicShop; preview?: boo
           <Star className="size-4 fill-amber-400 text-amber-400" /> {shop.rating.average.toFixed(1)} <span className="font-normal opacity-70">({shop.rating.count})</span>
         </button>
       )}
+      {shop.followers ? (
+        <span className={chip}>
+          <Users className="size-4 text-[var(--st-accent)]" /> {shop.followers.toLocaleString("en-NG")} followers
+        </span>
+      ) : null}
       {open && <ReviewsSheet slug={shop.slug} name={shop.name} onClose={() => setOpen(false)} />}
     </>
   );

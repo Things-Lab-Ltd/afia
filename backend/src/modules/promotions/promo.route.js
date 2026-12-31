@@ -17,6 +17,10 @@ shopRouter.patch("/:shopId/discount-codes/:codeId", validateRequest(s.codeUpdate
 shopRouter.delete("/:shopId/discount-codes/:codeId", async (req, res) => {
   res.json({ code: await service.removeCode(req.params.shopId, req.params.codeId, req.user) });
 });
+// How many follow the shop (numbers only), and when they can next be told about a sale.
+shopRouter.get("/:shopId/followers", async (req, res) => {
+  res.json(await require("../buyers/followers.service").shopFollowers(req.params.shopId, req.user.id));
+});
 shopRouter.get("/:shopId/flash-sales", async (req, res) => {
   res.json({ sales: await service.listFlashSales(req.params.shopId, req.user.id) });
 });

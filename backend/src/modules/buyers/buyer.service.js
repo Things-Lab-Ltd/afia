@@ -2,6 +2,7 @@ const prisma = require("../../config/prismaClient");
 const AppError = require("../../utils/AppError");
 const { publicProductSelect, serializePublicProduct } = require("../products/product.serialize");
 const { withFlash } = require("../promotions/flash");
+const { logFollow, tellShop } = require("./followers.service");
 
 const MAX_SAVED = 500;
 const HISTORY_PAGE = 20;
@@ -28,12 +29,19 @@ const saveShop = async (userId, shopId, follow) => {
   await liveShop(shopId);
   const existing = await prisma.savedShop.findUnique({ where: { userId_shopId: { userId, shopId } } });
   if (!existing && (await prisma.savedShop.count({ where: { userId } })) >= MAX_SAVED) throw new AppError(400, `You can save up to ${MAX_SAVED} shops`);
-  return prisma.savedShop.upsert({
-    where: { userId_shopId: { userId, shopId } },
-    create: { userId, shopId, follow: Boolean(follow) },
-    update: follow == null ? {} : { follow },
-    select: { shopId: true, follow: true },
+  const saved = await prisma.$transaction(async (tx) => {
+    const row = await tx.savedShop.upsert({
+      where: { userId_shopId: { userId, shopId } },
+      create: { userId, shopId, follow: Boolean(follow) },
+      update: follow == null ? {} : { follow },
+      select: { shopId: true, follow: true },
+    });
+    if (follow) await logFollow(tx, shopId, userId);
+    return row;
   });
+  // Told now rather than left to the worker; if it fails, the worker does it. The follow stands.
+  if (follow && !existing?.follow) await tellShop(shopId).catch((err) => console.error("follower news:", err.message));
+  return saved;
 };
 
 const unsaveShop = (userId, shopId) => prisma.savedShop.deleteMany({ where: { userId, shopId: String(shopId) } });

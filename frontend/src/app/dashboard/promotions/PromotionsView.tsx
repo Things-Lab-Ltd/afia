@@ -8,6 +8,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatDateTime, localPhone, money, nairaToKobo, telUrl, whatsappUrl } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import type { Bundle, DiscountCode, FlashSale, Product, ProductVariant, SellerOffer } from "@/lib/types";
+import { FlashReach, FollowerLine } from "@/components/seller/Followers";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import ProductPicker from "@/components/seller/ProductPicker";
@@ -43,6 +44,7 @@ export default function PromotionsView() {
   return (
     <div className="space-y-5 pb-24">
       <PageHeader title="Promotions" subtitle="Offers, discount codes, flash sales and bundles" back="/dashboard/store" />
+      <FollowerLine />
       <Pills value={tab} onChange={(t) => router.replace(`${pathname}?tab=${t}`)} options={TABS} />
       {tab === "offers" && <Offers />}
       {tab === "codes" && <Codes />}
@@ -465,6 +467,7 @@ function NewFlashSale({ open, onClose, onSaved }: { open: boolean; onClose: () =
               Add products
             </Button>
           </div>
+          <FlashReach />
           {error && <p className="text-sm font-medium text-red-700">{error}</p>}
         </div>
       </Sheet>

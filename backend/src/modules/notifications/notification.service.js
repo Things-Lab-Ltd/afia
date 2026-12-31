@@ -20,7 +20,8 @@ const shopRecipients = async (db, shopId, permission, { exclude = [] } = {}) => 
 // Creates one notification per person inside the caller's transaction, and tells their open apps
 // once it commits. Phone pushes are sent afterwards by the push worker; important types are also
 // emailed (email.outbox.js), before the reply to this request goes out.
-const notify = async (tx, { userIds, shopId = null, type, title, body, url = null, data = null }) => {
+// push: false keeps it in the app (no phone push).
+const notify = async (tx, { userIds, shopId = null, type, title, body, url = null, data = null, push: pushIt = true }) => {
   const to = [...new Set(userIds)].filter(Boolean);
   if (!to.length) return [];
   const email = emailOutbox.wantsEmail(type);
@@ -33,7 +34,7 @@ const notify = async (tx, { userIds, shopId = null, type, title, body, url = nul
       body: body.slice(0, 300),
       url,
       data,
-      pushState: push.enabled() ? "PENDING" : "NONE",
+      pushState: pushIt && push.enabled() ? "PENDING" : "NONE",
       emailState: email ? "PENDING" : "NONE",
     })),
     select: { ...PUBLIC_FIELDS, userId: true },

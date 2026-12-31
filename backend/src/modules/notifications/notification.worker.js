@@ -69,6 +69,7 @@ const minutely = async () => {
       ["daily posts", () => require("../posts/post.service").runPosts()],
       ["owner reports", () => require("../reports/ownerReport.service").runReports()],
       ["birthdays", () => require("../loyalty/loyalty.service").runBirthdays()],
+      ["follower news", () => require("../buyers/followers.service").runFollowerNews()],
       // Referral rewards and agent commissions: every 15 minutes is plenty.
       ["growth", () => (new Date().getUTCMinutes() % 15 === 0 ? Promise.all([require("../growth/referral.service").runReferrals(), require("../growth/agent.service").runCommissions()]) : Promise.resolve())],
     ];

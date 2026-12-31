@@ -10,6 +10,7 @@ import { money } from "@/lib/format";
 import FitAmount from "@/components/ui/FitAmount";
 import ShiftCard from "@/components/seller/ShiftCard";
 import PinCard from "@/components/seller/PinCard";
+import { FollowerLine } from "@/components/seller/Followers";
 import { useSeller } from "@/lib/seller";
 import type { Summary } from "@/lib/types";
 import { EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
@@ -233,6 +234,7 @@ export default function SellerHome() {
                 <ArrowUpRight className="size-4" /> {t("home.open")}
               </a>
             </div>
+            <FollowerLine href="/dashboard/promotions?tab=flash" flat />
           </section>
         </div>
       </div>

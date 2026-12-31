@@ -481,6 +481,80 @@ test("phase 3: buyer accounts — saved shops, wishlist, history, follower alert
   assert.deepEqual((await apiB("GET", "/me/saved")).body, { shops: [], products: [] });
 });
 
+test("phase 3: a shop sees how many follow it, and is told at most once a day", async (t) => {
+  try {
+    await prisma.$queryRaw`SELECT 1 FROM "ShopFollowLog" LIMIT 1`;
+  } catch {
+    t.skip("database with migrations not available");
+    return;
+  }
+  await cleanup();
+  await prisma.rateLimitBucket.deleteMany({});
+  const server = await startServer();
+  const extras = [];
+  t.after(async () => {
+    await server.close();
+    await cleanup();
+    await prisma.user.deleteMany({ where: { id: { in: extras } } });
+  });
+  const { runFollowerNews } = require("../src/modules/buyers/followers.service");
+  const owner = await prisma.user.create({ data: { phone: PHONES.a, name: "Ada" } });
+  const bayo = await prisma.user.create({ data: { phone: PHONES.b, name: "Bayo" } });
+  const chidi = await prisma.user.create({ data: { phone: PHONES.c, name: "Chidi" } });
+  const [apiA, apiB, apiC] = [owner, bayo, chidi].map((u) => client(server, u));
+  const pub = client(server, null);
+  const shop = (await apiA("POST", "/shops", { name: "Zz Followed Shop", phone: "08000099926", type: "ONLINE" })).body.shop;
+  const seen = async () => (await apiA("GET", `/shops/${shop.id}/followers`)).body;
+  const news = () => prisma.notification.findMany({ where: { shopId: shop.id, type: "shop.followers" }, orderBy: { createdAt: "asc" } });
+  const follow = (api, on = true) => api("PUT", `/me/saved-shops/${shop.id}`, { follow: on });
+
+  assert.deepEqual(await seen(), { total: 0, newThisWeek: 0, nextMessageAt: null });
+  assert.equal((await apiB("GET", `/shops/${shop.id}/followers`)).status, 404, "only the shop's own people");
+  // The owner following their own shop isn't a follower; saving without following isn't either.
+  await follow(apiA);
+  await apiC("PUT", `/me/saved-shops/${shop.id}`, {});
+  assert.equal((await seen()).total, 0);
+  assert.equal((await news()).length, 0);
+
+  // The first is told at once, in the app only, without a name.
+  await follow(apiB);
+  let sent = await news();
+  assert.deepEqual(sent.map((n) => [n.userId, n.title, n.pushState, n.emailState]), [[owner.id, "Your shop has its first follower", "NONE", "NONE"]]);
+  assert.ok(!sent[0].body.includes("Bayo"));
+  // Stopping (or removing the shop) and following again: same person, no second notice.
+  await follow(apiB, false);
+  assert.equal((await seen()).total, 0);
+  await apiB("DELETE", `/me/saved-shops/${shop.id}`);
+  await follow(apiB);
+  // Someone new the same day waits.
+  await follow(apiC);
+  await runFollowerNews();
+  assert.deepEqual([(await news()).length, (await seen()).total, (await seen()).newThisWeek], [1, 2, 2]);
+  // A day later: one notice, only for the new one, even if two servers look at once.
+  await prisma.shopFollowLog.updateMany({ where: { shopId: shop.id, userId: bayo.id }, data: { toldAt: new Date(Date.now() - 25 * 3_600_000), firstAt: new Date(Date.now() - 8 * 86_400_000) } });
+  await Promise.all([runFollowerNews(), runFollowerNews()]);
+  sent = await news();
+  assert.deepEqual([sent.length, sent[1].title], [2, "1 new follower"]);
+  assert.match(sent[1].body, /You have 2 followers now/);
+  assert.equal((await seen()).newThisWeek, 1);
+
+  // A flash sale reaches them straight away, and the shop sees when it can tell them again.
+  const p = await prisma.product.create({ data: { shopId: shop.id, name: "Wrapper", priceKobo: 300_000, quantity: 5 } });
+  await prisma.fanout.updateMany({ where: { doneAt: null }, data: { doneAt: new Date() } });
+  assert.equal((await apiA("POST", `/shops/${shop.id}/flash-sales`, { name: "Now", percentBps: 1000, startsAt: new Date(), endsAt: new Date(Date.now() + 3_600_000), productIds: [p.id] })).status, 201);
+  assert.equal(await prisma.notification.count({ where: { type: "follow.flash", userId: { in: [bayo.id, chidi.id] } } }), 2);
+  assert.ok(new Date((await seen()).nextMessageAt) > new Date());
+
+  // The store page shows the count from 10.
+  assert.equal((await pub("GET", `/public/shops/${shop.slug}`)).body.shop.followers, null);
+  for (let i = 0; i < 8; i++) {
+    const u = await prisma.user.create({ data: { name: `Fan ${i}`, email: `p3-fan${i}-${crypto.randomUUID()}@afia.test` } });
+    extras.push(u.id);
+    await follow(client(server, u));
+  }
+  assert.equal((await pub("GET", `/public/shops/${shop.slug}`)).body.shop.followers, 10);
+});
+
 test("phase 3: back-in-stock alerts and product questions", async (t) => {
   try {
     await prisma.$queryRaw`SELECT 1 FROM "StockAlert" LIMIT 1`;
