@@ -209,6 +209,16 @@ test("phase 1 flow: store types, variants, bulk prices, staff, activity, admin",
   // Lifting a suspension gives back the badge the shop had
   assert.equal((await adminApi("POST", `/admin/shops/${shop.id}/unsuspend`)).body.shop.status, "VERIFIED");
 
+  // The owner hears each decision; by email only once their email is confirmed.
+  const told = await prisma.notification.findMany({ where: { userId: owner.id, type: { startsWith: "shop." } }, orderBy: { createdAt: "asc" } });
+  assert.deepEqual(told.map((n) => n.type), ["shop.verified", "shop.suspended", "shop.unsuspended"]);
+  assert.ok(told.every((n) => n.emailState === "NONE"), "no confirmed email: nothing sent, nothing failed");
+  await prisma.user.update({ where: { id: owner.id }, data: { email: "p1-owner@afia.test", emailVerifiedAt: new Date() } });
+  await adminApi("POST", `/admin/shops/${shop.id}/suspend`, { reason: "Checking emails" });
+  const mailed = await prisma.notification.findFirst({ where: { userId: owner.id, type: "shop.suspended" }, orderBy: { createdAt: "desc" } });
+  assert.equal(mailed.emailState, "SENT", "emailed before the reply");
+  assert.equal((await adminApi("POST", `/admin/shops/${shop.id}/unsuspend`)).body.shop.status, "VERIFIED");
+
   // Moving a verified pin resets verification
   const moved = await ownerApi("PATCH", `/shops/${shop.id}`, { latitude: 6.45, longitude: 7.51 });
   assert.equal(moved.body.shop.status, "UNVERIFIED");

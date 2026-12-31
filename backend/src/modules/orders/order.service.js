@@ -246,7 +246,10 @@ const placeOrder = async (slug, body, ip) => {
     shopId: shop.id,
     props: { payment: body.payment, fulfillment: body.fulfillment, items: body.items.length, totalKobo: Number(placed.invoice.totalKobo), discount: Boolean(body.discountCode) },
   });
-  if (!placed.invoice.payOnline) return { order: placed.order, payment: null };
+  if (!placed.invoice.payOnline) {
+    await require("./order.email").emailBuyer(placed.invoice.id, "placed");
+    return { order: placed.order, payment: null };
+  }
   return { order: placed.order, payment: await checkout.startOrderPayment(placed.invoice, firstPayKobo, shop) };
 };
 
@@ -257,7 +260,7 @@ const setOrderStatus = async (shopId, invoiceId, user, { status }) => {
   if (status === "ON_THE_WAY" && invoice.fulfillment !== "DELIVERY") throw new AppError(400, "This order is for pickup");
   if (status === "READY_FOR_PICKUP" && invoice.fulfillment !== "PICKUP") throw new AppError(400, "This order is for delivery");
   if (RANK[status] <= RANK[invoice.orderStatus]) throw new AppError(409, `This order is already ${STATUS_TEXT[invoice.orderStatus] ?? "new"}`);
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     // Only from the status we read, so two people tapping at once can't skip or repeat a step.
     const moved = await tx.invoice.updateMany({ where: { id: invoice.id, orderStatus: invoice.orderStatus, status: { not: "CANCELLED" } }, data: { orderStatus: status, orderStatusAt: new Date() } });
     if (!moved.count) throw new AppError(409, "Someone just updated this order. Refresh and try again.");
@@ -273,6 +276,8 @@ const setOrderStatus = async (shopId, invoiceId, user, { status }) => {
     const updated = await tx.invoice.findUnique({ where: { id: invoice.id }, include: documentInclude });
     return forRole(updated, role);
   });
+  await require("./order.email").emailBuyer(invoice.id, status);
+  return result;
 };
 
 const getOrdering = async (shopId, userId) => {

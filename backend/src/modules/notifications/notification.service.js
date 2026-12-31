@@ -2,6 +2,7 @@ const prisma = require("../../config/prismaClient");
 const { can } = require("../access/permissions");
 const bus = require("../realtime/bus");
 const push = require("./push.service");
+const emailOutbox = require("./email.outbox");
 
 const PUBLIC_FIELDS = { id: true, shopId: true, type: true, title: true, body: true, url: true, data: true, readAt: true, createdAt: true };
 
@@ -17,10 +18,12 @@ const shopRecipients = async (db, shopId, permission, { exclude = [] } = {}) => 
 };
 
 // Creates one notification per person inside the caller's transaction, and tells their open apps
-// once it commits. Phone pushes are sent afterwards by the push worker.
+// once it commits. Phone pushes are sent afterwards by the push worker; important types are also
+// emailed (email.outbox.js), before the reply to this request goes out.
 const notify = async (tx, { userIds, shopId = null, type, title, body, url = null, data = null }) => {
   const to = [...new Set(userIds)].filter(Boolean);
   if (!to.length) return [];
+  const email = emailOutbox.wantsEmail(type);
   const rows = await tx.notification.createManyAndReturn({
     data: to.map((userId) => ({
       userId,
@@ -31,9 +34,11 @@ const notify = async (tx, { userIds, shopId = null, type, title, body, url = nul
       url,
       data,
       pushState: push.enabled() ? "PENDING" : "NONE",
+      emailState: email ? "PENDING" : "NONE",
     })),
     select: { ...PUBLIC_FIELDS, userId: true },
   });
+  if (email) emailOutbox.markPending();
   for (const { userId, ...notification } of rows) {
     await bus.publish(tx, [userId], { type: "notification", notification: { ...notification, data: undefined } });
   }

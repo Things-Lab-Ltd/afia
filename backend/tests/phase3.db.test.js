@@ -429,6 +429,10 @@ test("phase 3: buyer accounts — saved shops, wishlist, history, follower alert
   assert.equal(typed.body.user.contactPhone, PHONES.b);
   assert.equal((await apiC("GET", "/me/orders")).body.orders.length, 0, "a typed phone shows nothing");
   assert.equal((await apiC("PATCH", "/auth/me", { contactPhone: "123" })).status, 400);
+  // The buyer gets an email when they order, and when the shop moves the order on.
+  const sent = [];
+  const log = console.log;
+  console.log = (...a) => (String(a[0]).startsWith("[email]") ? sent.push(String(a[0])) : log(...a));
   const byEmail = await pub("POST", `/public/shops/${shop.slug}/orders`, {
     items: [{ productId: p.id, quantity: 1 }],
     buyer: { name: "Chidi", phone: "08000099924", email: "P3-Chidi@afia.test" },
@@ -437,6 +441,11 @@ test("phase 3: buyer accounts — saved shops, wishlist, history, follower alert
     clientRef: crypto.randomUUID(),
   });
   assert.equal(byEmail.status, 201, JSON.stringify(byEmail.body));
+  const byEmailId = (await prisma.invoice.findFirst({ where: { publicToken: byEmail.body.order.publicToken } })).id;
+  await apiA("POST", `/shops/${shop.id}/orders/${byEmailId}/status`, { status: "CONFIRMED" });
+  console.log = log;
+  assert.ok(sent.some((m) => m.startsWith("[email] to p3-chidi@afia.test: Your order from")), sent.join("\n"));
+  assert.ok(sent.some((m) => m.startsWith("[email] to p3-chidi@afia.test:") && m.includes("confirmed your order")), sent.join("\n"));
   await prisma.user.update({ where: { id: other.id }, data: { email: "p3-chidi@afia.test" } });
   assert.equal((await apiC("GET", "/me/orders")).body.orders.length, 0, "an unconfirmed email shows nothing");
   await prisma.user.update({ where: { id: other.id }, data: { emailVerifiedAt: new Date() } });

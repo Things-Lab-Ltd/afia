@@ -49,7 +49,7 @@ app.use(
   })
 );
 // Payment provider callbacks are signed over the exact bytes sent, so they skip the JSON parser.
-app.post("/api/payments/webhook", express.raw({ type: "*/*", limit: "200kb" }), require("./modules/payments/payments.route").webhook);
+app.post("/api/payments/webhook", require("./modules/notifications/email.outbox").flushBeforeReply, express.raw({ type: "*/*", limit: "200kb" }), require("./modules/payments/payments.route").webhook);
 // Product import sends a whole CSV file; only those two routes take a bigger body.
 app.use(/^\/api\/shops\/[^/]+\/products\/import(\/preview)?$/, express.json({ limit: "1200kb" }));
 app.use(express.json({ limit: "100kb" }));
@@ -60,6 +60,8 @@ app.use("/api", (req, res, next) => {
   next();
 });
 app.use(cookieParser());
+// Important notifications are emailed before the reply that created them goes out.
+app.use("/api", require("./modules/notifications/email.outbox").flushBeforeReply);
 // API health numbers for the admin dashboard (requests, speed, failures per endpoint per hour).
 app.use("/api", require("./modules/telemetry/telemetry.service").apiTimer);
 app.use("/uploads", express.static(path.join(__dirname, "../public/uploads"), { maxAge: "30d" }));

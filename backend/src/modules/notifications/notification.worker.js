@@ -1,6 +1,7 @@
 const prisma = require("../../config/prismaClient");
 const bus = require("../realtime/bus");
 const push = require("./push.service");
+const emailOutbox = require("./email.outbox");
 const { runDigests } = require("./digest");
 const { runFanoutOnce } = require("../buyers/fanout");
 const { runStockAlertsOnce } = require("../buyers/stockAlert.service");
@@ -31,6 +32,7 @@ const drain = async () => {
     do {
       again = false;
       while ((await push.drainOnce()) > 0);
+      while ((await emailOutbox.drainOnce()) > 0);
     } while (again);
   } catch (err) {
     console.error("push worker:", err.message);
@@ -82,6 +84,9 @@ const housekeeping = async () => {
       UPDATE "Notification" SET "pushState" = 'FAILED', "pushNextAt" = NULL
       WHERE "pushState" = 'PENDING' AND "createdAt" <= now() - interval '1 day'`;
     await prisma.$executeRaw`
+      UPDATE "Notification" SET "emailState" = 'FAILED', "emailNextAt" = NULL
+      WHERE "emailState" = 'PENDING' AND "createdAt" <= now() - interval '1 day'`;
+    await prisma.$executeRaw`
       DELETE FROM "Notification"
       WHERE "readAt" IS NOT NULL AND "createdAt" < now() - make_interval(days => ${KEEP_READ_DAYS})`;
     await prisma.$executeRaw`DELETE FROM "DigestRun" WHERE "createdAt" < now() - interval '30 days'`;
@@ -98,7 +103,7 @@ const start = () => {
   if (timers.length) return;
   let pending = null;
   unsubscribe = bus.subscribe(({ event }) => {
-    if (event?.type !== "notification" || !push.enabled()) return;
+    if (event?.type !== "notification") return;
     // Many notifications in one commit wake the worker once.
     clearTimeout(pending);
     pending = setTimeout(drain, 200);

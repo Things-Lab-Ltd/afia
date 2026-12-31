@@ -2,6 +2,7 @@ const prisma = require("../../config/prismaClient");
 const AppError = require("../../utils/AppError");
 const { periodStarts } = require("../../utils/time");
 const { logActivity, listActivity } = require("../activity/activity.service");
+const { notify } = require("../notifications/notification.service");
 
 // Physical shops waiting for the Afia team to confirm their location.
 const QUEUE_WHERE = { type: "PHYSICAL", status: "UNVERIFIED", rejectionReason: null };
@@ -134,12 +135,22 @@ const ACTIONS = {
   },
 };
 
+// What the owner is told (in the app, and by email when their email is confirmed).
+const TELL_OWNER = {
+  verify: (shop) => ({ type: "verified", title: `${shop.name} is verified`, body: "Afia confirmed your shop's location. Buyers now see the \"Visit in store\" badge on your shop.", url: "/dashboard" }),
+  reject: (shop, reason) => ({ type: "rejected", title: `We couldn't verify ${shop.name} yet`, body: `Reason: ${reason}. Fix this and Afia will check again.`, url: "/dashboard/store" }),
+  suspend: (shop, reason) => ({ type: "suspended", title: `${shop.name} has been suspended`, body: `Reason: ${reason}. Buyers can't see your shop for now. Contact Afia to sort it out.`, url: "/dashboard" }),
+  unsuspend: (shop) => ({ type: "unsuspended", title: `${shop.name} is back on Afia`, body: "The suspension has been lifted. Buyers can find your shop and order again.", url: "/dashboard" }),
+};
+
 const applyAction = async (shopId, admin, action, reason) => {
   const shop = await prisma.shop.findUnique({ where: { id: shopId } });
   if (!shop) throw new AppError(404, "Shop not found");
   const { data, summary } = ACTIONS[action](shop, reason);
   return prisma.$transaction(async (tx) => {
     const updated = await tx.shop.update({ where: { id: shopId }, data, select: shopRowSelect });
+    const told = TELL_OWNER[action](shop, reason);
+    await notify(tx, { userIds: [shop.ownerId], shopId, type: `shop.${told.type}`, title: told.title, body: told.body, url: told.url });
     await logActivity(tx, {
       shopId,
       actor: { ...admin, name: `Afia team (${admin.name || admin.phone})` },

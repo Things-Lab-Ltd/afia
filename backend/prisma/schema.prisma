@@ -777,11 +777,16 @@ model Notification {
   pushAttempts Int       @default(0)
   // Not before this time: a retry delay, or a lease while one server is sending it.
   pushNextAt   DateTime?
+  // Important types are emailed too, to a confirmed email only (see email.outbox.js).
+  emailState    PushState @default(NONE)
+  emailAttempts Int       @default(0)
+  emailNextAt   DateTime?
   createdAt    DateTime  @default(now())
 
   @@index([userId, createdAt])
   @@index([userId, readAt])
   @@index([pushState, createdAt])
+  @@index([emailState, createdAt])
 }
 
 // A browser or phone that agreed to receive push messages (Web Push, VAPID).

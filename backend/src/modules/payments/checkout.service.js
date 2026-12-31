@@ -122,6 +122,8 @@ const settle = async (reference, verified) => {
   const refunds = [];
   // What happened, for the admin dashboard; recorded once the transaction has committed.
   let outcome = null;
+  // The buyer's "payment received" email, sent once the payment is saved.
+  let buyerMail = null;
   await prisma.$transaction(
     async (tx) => {
       const [att] = await tx.$queryRaw`
@@ -154,6 +156,7 @@ const settle = async (reference, verified) => {
         return;
       }
       const first = row.paidKobo === 0n;
+      if (first) buyerMail = invoice.id;
       const left = row.totalKobo - row.paidKobo;
       let completed;
       let short = [];
@@ -198,6 +201,7 @@ const settle = async (reference, verified) => {
     require("../telemetry/telemetry.service").track(outcome.name, { shopId: shopId ?? undefined, props: outcome.props });
   }
   for (const r of refunds) await sendRefund(r.id);
+  if (buyerMail) await require("../orders/order.email").emailBuyer(buyerMail, "paid");
 };
 
 // Asks the provider to refund, and records what it said. Safe to call again for a pending refund.
