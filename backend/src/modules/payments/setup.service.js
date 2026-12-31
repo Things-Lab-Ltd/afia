@@ -5,7 +5,7 @@ const { limit } = require("../../utils/rateLimit");
 const { getShopAccess } = require("../access/access.service");
 const { logActivity } = require("../activity/activity.service");
 const { gateway, enabled, feeBps, payoutReady } = require("./gateway");
-const { kycProvider } = require("./kycProvider");
+const { kycProvider, sandboxKey } = require("./kycProvider");
 const { notify } = require("../notifications/notification.service");
 
 // ---------- Banks and payout account ----------
@@ -108,7 +108,7 @@ const idHash = (kind, number) => {
   return crypto.createHmac("sha256", key).update(`${kind}:${number.toUpperCase()}`).digest("hex");
 };
 
-// The first and last words of the profile name, as Dojah's BVN check compares names itself.
+// The first and last words of the profile name (a full name is needed to compare with the ID).
 const splitName = (name) => {
   const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
   return { firstName: parts[0] ?? "", lastName: parts.length > 1 ? parts[parts.length - 1] : "" };
@@ -138,10 +138,15 @@ const verifyIdentity = async (shopId, user, { kind, number: typed, companyType }
   if (!record.found) [status, reason] = ["FAILED", `That ${kind} wasn't found`];
   else if (kind === "CAC") {
     if (!record.businessName) [status, reason] = ["FAILED", "That business wasn't found"];
-  } else if (!(record.nameMatched ?? namesMatch(record, owner.name))) [status, reason] = ["FAILED", `The name on the ${kind} doesn't match your profile name`];
+  } else if (!record.firstName && !record.lastName) {
+    // Found, but the record came back without names to compare: Afia looks at it.
+    [status, reason] = ["PENDING", "Afia will check this one by hand"];
+  } else if (!(sandboxKey() || namesMatch(record, owner.name))) {
+    // (Prembly's sandbox answers with one sample person, so on staging the names aren't compared.)
+    [status, reason] = ["FAILED", `The name on the ${kind} doesn't match your profile name`];
+  }
   if (status === "VERIFIED" && reused) [status, reason] = ["PENDING", "Afia will check this one by hand"];
 
-  // BVN checks only say match or no match, so there's no name to keep for them.
   const nameOnRecord = kind === "CAC" ? record.businessName ?? null : [record.firstName, record.lastName].filter(Boolean).join(" ") || null;
   return prisma.$transaction(async (tx) => {
     const check = await tx.shopKyc.create({
@@ -157,7 +162,7 @@ const verifyIdentity = async (shopId, user, { kind, number: typed, companyType }
   });
 };
 
-// No ID-check partner yet (Dojah not live): the submission waits for Afia to check it by hand. Only the
+// No ID-check partner yet (no Prembly key): the submission waits for Afia to check it by hand. Only the
 // last 4 digits and a fingerprint are kept, as with automatic checks; Afia contacts the owner to confirm.
 const requestManualCheck = async ({ shopId, shop, user, owner, shopName, kind, companyType, number, hash }) => {
   if (shop.kycStatus === "VERIFIED") throw new AppError(400, "You're already verified");

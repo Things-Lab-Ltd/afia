@@ -396,13 +396,13 @@ test("phase 4: disputes, refunds and delivery tracking", async (t) => {
   assert.equal((await me("POST", `/me/disputes/${id}/messages`, { body: "thanks" })).status, 400, "closed");
 });
 
-test("ID checks: CAC by registration type, BVN by Dojah's name match", async (t) => {
+test("ID checks: CAC by registration type, BVN returns names to compare", async (t) => {
   const { kycProvider } = require("../src/modules/payments/kycProvider");
   const provider = kycProvider();
   if (!provider || provider.name !== "test") return t.skip("test provider only");
-  // Dojah's sandbox numbers: CAC 1261103 is a business; others aren't found.
+  // Test numbers: CAC 1261103 is a business; others aren't found.
   assert.deepEqual(await provider.lookup({ kind: "CAC", number: "1261103", companyType: "COMPANY", shopName: "Zz Ltd" }), { found: true, businessName: "Zz Ltd", providerRef: "test_1103" });
   assert.deepEqual(await provider.lookup({ kind: "CAC", number: "999999", companyType: "BUSINESS_NAME" }), { found: false });
-  assert.equal((await provider.lookup({ kind: "BVN", number: "22222222222", firstName: "Ada", lastName: "Obi" })).nameMatched, true);
+  assert.equal((await provider.lookup({ kind: "BVN", number: "22222222222", firstName: "Ada", lastName: "Obi" })).firstName, "Ada");
   assert.equal((await provider.lookup({ kind: "NIN", number: "70123456789", firstName: "Ada", lastName: "Obi" })).lastName, "Obi");
 });

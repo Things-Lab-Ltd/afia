@@ -1,8 +1,6 @@
 const app = require("./app");
 
 const REQUIRED = ["DATABASE_URL", "JWT_SECRET", "JWT_REFRESH_SECRET", "OTP_SECRET"];
-// ID checks in production need their own fingerprint secret.
-if (process.env.NODE_ENV === "production" && process.env.KYC_PROVIDER === "dojah") REQUIRED.push("KYC_HASH_SECRET");
 const missing = REQUIRED.filter((key) => !process.env[key]);
 if (missing.length) {
   console.error(`Missing environment variables: ${missing.join(", ")}`);
