@@ -24,6 +24,7 @@
     "@anthropic-ai/sdk": "^1.20.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@vercel/functions": "^4.0.10",
     "cloudinary": "^2.11.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",

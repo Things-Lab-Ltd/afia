@@ -21,6 +21,9 @@ BigInt.prototype.toJSON = function toJSON() {
   return Number(this);
 };
 
+const { afterReply, keepsAwake } = require("./utils/afterReply");
+const push = require("./modules/notifications/push.service");
+
 const app = express();
 
 // How many proxies sit in front of the API, so req.ip (used by rate limits) is the visitor's address.
@@ -48,6 +51,8 @@ app.use(
     credentials: true,
   })
 );
+// Phone alerts a request creates are sent as soon as its reply is out.
+app.use("/api", afterReply);
 // Payment provider callbacks are signed over the exact bytes sent, so they skip the JSON parser.
 app.post("/api/payments/webhook", require("./modules/notifications/email.outbox").flushBeforeReply, express.raw({ type: "*/*", limit: "200kb" }), require("./modules/payments/payments.route").webhook);
 // Product import sends a whole CSV file; only those two routes take a bigger body.
@@ -66,7 +71,8 @@ app.use("/api", require("./modules/notifications/email.outbox").flushBeforeReply
 app.use("/api", require("./modules/telemetry/telemetry.service").apiTimer);
 app.use("/uploads", express.static(path.join(__dirname, "../public/uploads"), { maxAge: "30d" }));
 
-app.get("/api/health", (req, res) => res.json({ ok: true }));
+// phoneAlerts: push keys are set. staysAwake: the host lets us finish work after replying.
+app.get("/api/health", (req, res) => res.json({ ok: true, phoneAlerts: push.enabled(), staysAwake: keepsAwake() }));
 app.use("/api/auth", authRoutes);
 app.use("/api/shops", shopRoutes);
 app.use("/api/public/shops", publicShopRoutes);

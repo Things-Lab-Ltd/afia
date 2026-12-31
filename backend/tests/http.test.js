@@ -19,7 +19,7 @@ const call = (path, options = {}) =>
 test("health check responds", async () => {
   const res = await call("/api/health");
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true });
+  assert.deepEqual(await res.json(), { ok: true, phoneAlerts: false, staysAwake: false });
 });
 
 test("unknown routes return JSON 404", async () => {

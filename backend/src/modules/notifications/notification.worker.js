@@ -4,41 +4,50 @@ const push = require("./push.service");
 const emailOutbox = require("./email.outbox");
 const { runDigests } = require("./digest");
 const { runFanoutOnce } = require("../buyers/fanout");
+const { setRunner } = require("../../utils/afterReply");
 const { runStockAlertsOnce } = require("../buyers/stockAlert.service");
 
 // Background jobs for notifications, run by every API server:
-// - sends phone pushes soon after a notification is created (woken by the bus), and every few
-//   seconds as a safety net;
+// - sends phone pushes right after the reply that created them (afterReply.js), when the bus says
+//   there's a new one, and every few seconds as a safety net;
+// - our host pauses a server with nothing to answer, and its timers with it, so a reply also runs
+//   the once-a-minute jobs when they're due;
 // - gives up on pushes older than a day, and clears old read notifications;
 // - sends shops' messages to their followers, and back-in-stock alerts, a batch at a time.
 
 const POLL_MS = 10_000;
-const DIGEST_MS = 60_000;
+const TICK_MS = 60_000;
 const HOUSEKEEPING_MS = 60 * 60 * 1000;
 const KEEP_READ_DAYS = 90;
 
-let running = false;
+let draining = null;
 let again = false;
 let timers = [];
 let unsubscribe = null;
 
-const drain = async () => {
-  if (running) {
+// Already sending: goes round again for what just arrived. Everyone who asks waits for the end, so
+// a server isn't paused while alerts it was asked to send are still going out.
+const drain = () => {
+  if (draining) {
     again = true;
-    return;
+    return draining;
   }
-  running = true;
-  try {
-    do {
-      again = false;
-      while ((await push.drainOnce()) > 0);
-      while ((await emailOutbox.drainOnce()) > 0);
-    } while (again);
-  } catch (err) {
-    console.error("push worker:", err.message);
-  } finally {
-    running = false;
-  }
+  draining = (async () => {
+    try {
+      do {
+        again = false;
+        await Promise.all([
+          (async () => { while ((await push.drainOnce()) > 0); })(),
+          (async () => { while ((await emailOutbox.drainOnce()) > 0); })(),
+        ]);
+      } while (again);
+    } catch (err) {
+      console.error("push worker:", err.message);
+    } finally {
+      draining = null;
+    }
+  })();
+  return draining;
 };
 
 let fanning = false;
@@ -100,8 +109,23 @@ const housekeeping = async () => {
   }
 };
 
+// The once-a-minute jobs, then whatever alerts they made.
+let lastTick = 0;
+const tick = async () => {
+  lastTick = Date.now();
+  await Promise.all([fanouts(), runDigests().catch((err) => console.error("sales summaries:", err.message)), minutely()]);
+  await drain();
+};
+
+// After a reply: this request's alerts first, then the minute's jobs if no timer has run them.
+const afterReply = async ({ alerts }) => {
+  if (alerts) await drain();
+  if (Date.now() - lastTick >= TICK_MS) await tick();
+};
+
 const start = () => {
   if (timers.length) return;
+  setRunner(afterReply);
   let pending = null;
   unsubscribe = bus.subscribe(({ event }) => {
     if (event?.type !== "notification") return;
@@ -109,8 +133,7 @@ const start = () => {
     clearTimeout(pending);
     pending = setTimeout(drain, 200);
   });
-  const digests = () => runDigests().catch((err) => console.error("sales summaries:", err.message));
-  timers = [setInterval(drain, POLL_MS), setInterval(housekeeping, HOUSEKEEPING_MS), setInterval(digests, DIGEST_MS), setInterval(fanouts, POLL_MS), setInterval(minutely, 60_000)];
+  timers = [setInterval(drain, POLL_MS), setInterval(housekeeping, HOUSEKEEPING_MS), setInterval(fanouts, POLL_MS), setInterval(tick, TICK_MS)];
   timers.forEach((t) => t.unref());
   housekeeping();
 };
@@ -118,6 +141,7 @@ const start = () => {
 const stop = () => {
   timers.forEach(clearInterval);
   timers = [];
+  setRunner(null);
   unsubscribe?.();
 };
 

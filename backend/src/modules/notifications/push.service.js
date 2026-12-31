@@ -12,6 +12,8 @@ const MAX_DEVICES_PER_USER = 10;
 const MAX_ATTEMPTS = 3;
 const MAX_DEVICE_FAILURES = 5;
 const BATCH = 50;
+// People sent to at the same time, so one slow phone doesn't hold up everyone after it.
+const AT_ONCE = 8;
 
 let configured = null;
 const enabled = () => {
@@ -64,7 +66,8 @@ const claimBatch = () => prisma.$queryRaw`
 const sendToDevice = async (sub, payload) => {
   try {
     await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, {
-      TTL: 60 * 60,
+      // A phone that's off or out of data gets it when it's back, up to a day later.
+      TTL: 24 * 60 * 60,
       urgency: "high",
       timeout: 10_000,
     });
@@ -95,11 +98,11 @@ const drainOnce = async () => {
   const byUser = new Map();
   for (const s of subs) byUser.set(s.userId, [...(byUser.get(s.userId) ?? []), s]);
 
-  for (const n of batch) {
+  const send = async (n) => {
     const devices = byUser.get(n.userId) ?? [];
     if (!devices.length) {
       await prisma.notification.update({ where: { id: n.id }, data: { pushState: "NONE", pushNextAt: null } });
-      continue;
+      return;
     }
     const payload = JSON.stringify({ id: n.id, type: n.type, title: n.title, body: n.body, url: withShop(n.url ?? "/dashboard", n.shopId) });
     const results = await Promise.all(devices.map((d) => sendToDevice(d, payload)));
@@ -113,7 +116,13 @@ const drainOnce = async () => {
         data: { pushNextAt: new Date(Date.now() + 30_000 * n.pushAttempts) },
       });
     }
-  }
+  };
+  const queue = [...batch];
+  const line = async () => {
+    // One that fails (say, deleted meanwhile) mustn't stop the rest; its lease lapses and it's tried again.
+    for (let n = queue.shift(); n; n = queue.shift()) await send(n).catch((err) => console.error(`push ${n.id}:`, err.message));
+  };
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, batch.length) }, line));
   return batch.length;
 };
 
