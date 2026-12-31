@@ -10,7 +10,7 @@ import type { ActivityEntry } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { EmptyState, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
+import { EmptyState, Skeleton, ROW_CARD } from "@/components/ui/Display";
 import { cn } from "@/components/ui/cn";
 
 const FILTERS = [
@@ -136,24 +136,28 @@ export default function ActivityPage() {
           {groups.map((g) => (
             <section key={g.day}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-stone-500">{g.day}</h2>
-              <div className={CARD_GRID}>
+              {/* A log reads top to bottom: one list per day, newest first. Wide screens show who and
+                  when in their own columns so the eye can run down them. */}
+              <ul className={cn(ROW_CARD, "divide-y divide-dashed divide-stone-200 overflow-hidden")}>
                 {g.items.map((row) => {
                   const { icon: Icon, className } = styleFor(row.action);
                   return (
-                    <div key={row.id} className={cn(ROW_CARD, "flex gap-3 p-4")} title={formatDateTime(row.createdAt)}>
+                    <li key={row.id} className="flex items-center gap-3 px-4 py-3" title={formatDateTime(row.createdAt)}>
                       <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-2xl", className)}>
                         <Icon className="size-4.5" />
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[15px] leading-snug">{row.summary}</p>
-                        <p className="mt-0.5 text-sm text-stone-500">
+                      <div className="min-w-0 flex-1 md:flex md:items-center md:gap-6">
+                        <p className="text-[15px] leading-snug md:flex-1">{row.summary}</p>
+                        <p className="mt-0.5 text-sm text-stone-500 md:hidden">
                           {row.actorName ?? "System"} · {timeOf(row.createdAt)}
                         </p>
+                        <p className="hidden w-48 shrink-0 truncate text-sm text-stone-600 md:block">{row.actorName ?? "System"}</p>
+                        <p className="hidden w-14 shrink-0 text-right text-sm text-stone-500 tabular md:block">{timeOf(row.createdAt)}</p>
                       </div>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </section>
           ))}
           {cursor && (
