@@ -112,7 +112,7 @@ export default function SellerHome() {
         <MiniFigure label={t("home.today")} value={summary && money(summary.today.salesKobo)} />
         <MiniFigure label={t("home.thisMonth")} value={summary && money(summary.month.salesKobo)} />
         <MiniFigure
-          label={t("home.owed")}
+          label={t("home.unpaid")}
           value={summary && money(summary.unpaid.salesKobo)}
           href={summary?.unpaid.count ? "/dashboard/sales?status=UNPAID" : undefined}
           accent

@@ -23,14 +23,14 @@ export default function LandingAuthLinks() {
   }
   return (
     <>
-      <Link href="/login?as=seller" className="order-first mr-2 hidden items-center gap-1 font-medium text-stone-600 hover:text-brand-800 lg:flex">
+      <Link href="/login?as=seller&new=1" className="order-first mr-2 hidden items-center gap-1 font-medium text-stone-600 hover:text-brand-800 lg:flex">
         Have something to sell? <span className="font-semibold text-brand-700">Get a space</span> <ArrowRight className="size-3.5 text-brand-700" />
       </Link>
       <Link href="/login" className="rounded-full px-4 py-2 font-semibold text-stone-600 hover:bg-stone-100">
         Sign in
       </Link>
       {/* Phones and tablets: the one seller button, where the longer line above doesn't fit. */}
-      <Link href="/login?as=seller" className="rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-stone-800 lg:hidden">
+      <Link href="/login?as=seller&new=1" className="rounded-full bg-ink px-4 py-2 font-semibold text-white hover:bg-stone-800 lg:hidden">
         Start selling
       </Link>
     </>

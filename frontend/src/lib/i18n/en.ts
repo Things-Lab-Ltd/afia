@@ -88,7 +88,7 @@ export const en = {
   "home.shopToday": "{shop} today",
   "home.thisMonth": "This month",
   "home.today": "Today",
-  "home.owed": "Owed",
+  "home.unpaid": "Unpaid",
   "home.bestDay": "Best day: {day}, {amount}",
   "home.seeWho": "See who",
   "home.colTime": "Time",

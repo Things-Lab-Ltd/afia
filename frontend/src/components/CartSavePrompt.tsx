@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Bell, ShoppingBag, Smartphone, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { signInToSave } from "@/lib/buyer";
@@ -24,15 +25,24 @@ export default function CartSavePrompt() {
   const { user, loading, onShopPhone } = useAuth();
   const [open, setOpen] = useState(false);
   const signedOut = !loading && !user && !onShopPhone;
+  // It belongs to the page where the item was added: moving on closes it, and it never covers the
+  // cart's Place order button.
+  const pathname = usePathname();
+  const [shownOn, setShownOn] = useState<string | null>(null);
+  const onCart = pathname.endsWith("/cart");
 
   useEffect(() => {
     if (!signedOut) return;
-    const onAdded = () => !quiet() && setOpen(true);
+    const onAdded = () => {
+      if (quiet()) return;
+      setShownOn(pathname);
+      setOpen(true);
+    };
     window.addEventListener(CART_ADDED, onAdded);
     return () => window.removeEventListener(CART_ADDED, onAdded);
-  }, [signedOut]);
+  }, [signedOut, pathname]);
 
-  if (!open || !signedOut) return null;
+  if (!open || !signedOut || onCart || (shownOn && shownOn !== pathname)) return null;
 
   const dismiss = () => {
     try {

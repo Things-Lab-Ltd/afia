@@ -34,6 +34,7 @@ export default function StaffBoard() {
             { value: "week", label: "This week" },
             { value: "month", label: "This month" },
           ]}
+          tight
         />
       </div>
       {rows === null ? (

@@ -380,17 +380,17 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
           </div>
 
           <div className={`${card} space-y-3`}>
-            <Field label="Your name" error={fieldErrors.name}>
-              <Input value={buyer.name} maxLength={80} autoComplete="name" aria-invalid={Boolean(fieldErrors.name)} onChange={(e) => { setBuyer({ ...buyer, name: e.target.value }); clearField("name"); }} />
+            <Field htmlFor="buyer-name" label="Your name" error={fieldErrors.name}>
+              <Input id="buyer-name" value={buyer.name} maxLength={80} autoComplete="name" aria-invalid={Boolean(fieldErrors.name)} onChange={(e) => { setBuyer({ ...buyer, name: e.target.value }); clearField("name"); }} />
             </Field>
-            <Field label="Your phone number" hint="The shop uses this to reach you about the order." error={fieldErrors.phone}>
-              <Input value={phone} inputMode="tel" autoComplete="tel" aria-invalid={Boolean(fieldErrors.phone)} onChange={(e) => { setPhoneTouched(true); setBuyer({ ...buyer, phone: e.target.value }); clearField("phone"); }} placeholder="0803 123 4567" />
+            <Field htmlFor="buyer-phone" label="Your phone number" hint="The shop uses this to reach you about the order." error={fieldErrors.phone}>
+              <Input id="buyer-phone" value={phone} inputMode="tel" autoComplete="tel" aria-invalid={Boolean(fieldErrors.phone)} onChange={(e) => { setPhoneTouched(true); setBuyer({ ...buyer, phone: e.target.value }); clearField("phone"); }} placeholder="0803 123 4567" />
             </Field>
-            <Field label="Your email" optional hint={payment === "ON_DELIVERY" ? "For your receipt." : "Your payment receipt is sent here."} error={fieldErrors.email}>
-              <Input value={email} type="email" inputMode="email" autoComplete="email" maxLength={254} aria-invalid={Boolean(fieldErrors.email)} onChange={(e) => { setEmailTouched(true); setBuyer({ ...buyer, email: e.target.value }); clearField("email"); }} placeholder="you@gmail.com" />
+            <Field htmlFor="buyer-email" label="Your email" optional hint={payment === "ON_DELIVERY" ? "For your receipt." : "Your payment receipt is sent here."} error={fieldErrors.email}>
+              <Input id="buyer-email" value={email} type="email" inputMode="email" autoComplete="email" maxLength={254} aria-invalid={Boolean(fieldErrors.email)} onChange={(e) => { setEmailTouched(true); setBuyer({ ...buyer, email: e.target.value }); clearField("email"); }} placeholder="you@gmail.com" />
             </Field>
-            <Field label="Note for the shop" optional>
-              <Input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+            <Field htmlFor="buyer-note" label="Note for the shop" optional>
+              <Input id="buyer-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
             </Field>
           </div>
 
@@ -444,7 +444,7 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
               </div>
             ) : (
               <div className="flex gap-2 py-1">
-                <Input value={codeInput} maxLength={20} autoCapitalize="characters" placeholder="Discount code" onChange={(e) => setCodeInput(e.target.value)} />
+                <Input aria-label="Discount code" value={codeInput} maxLength={20} autoCapitalize="characters" placeholder="Discount code" onChange={(e) => setCodeInput(e.target.value)} />
                 <button type="button" onClick={applyCode} disabled={codeBusy || !codeInput.trim()} className="shrink-0 rounded-2xl px-4 text-sm font-semibold ring-1 ring-inset ring-[var(--st-line)] disabled:opacity-50">
                   {codeBusy ? <Loader2 className="size-4 animate-spin" /> : "Apply"}
                 </button>

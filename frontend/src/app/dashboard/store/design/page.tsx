@@ -152,7 +152,7 @@ export default function StoreDesignPage() {
           </div>
         </Field>
         <Field label="Product layout" hint={LAYOUTS[draft.layout].hint}>
-          <Segmented value={draft.layout} onChange={(v) => set("layout", v)} options={(Object.keys(LAYOUTS) as (keyof typeof LAYOUTS)[]).map((k) => ({ value: k, label: LAYOUTS[k].label }))} />
+          <Segmented value={draft.layout} onChange={(v) => set("layout", v)} options={(Object.keys(LAYOUTS) as (keyof typeof LAYOUTS)[]).map((k) => ({ value: k, label: LAYOUTS[k].label }))} tight />
         </Field>
       </Card>
 

@@ -44,7 +44,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <ToastProvider>
                 {children}
                 <CartSync />
-                <CartSavePrompt />
+                {/* Reads the page address too (it closes when the buyer moves on). */}
+                <Suspense fallback={null}>
+                  <CartSavePrompt />
+                </Suspense>
                 {/* Reads the page address, so it streams in after the page instead of holding it up. */}
                 <Suspense fallback={null}>
                   <Telemetry />

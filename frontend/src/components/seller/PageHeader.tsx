@@ -12,7 +12,8 @@ export default function PageHeader({ title, subtitle, action, back }: { title: s
   const pathname = usePathname();
   const showBack = !MENU_PAGES.has(pathname);
   return (
-    <div className="mb-5 flex items-start gap-3">
+    // On a narrow phone the action drops under the title instead of squeezing it mid-word.
+    <div className="mb-5 flex flex-wrap items-start gap-x-3 gap-y-2">
       {showBack && (
         <button
           type="button"
@@ -23,11 +24,11 @@ export default function PageHeader({ title, subtitle, action, back }: { title: s
           <ArrowLeft className="size-5" />
         </button>
       )}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-48">
         <h1 className="break-words font-display text-[clamp(1.9rem,6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight text-ink">{title}</h1>
         {subtitle && <p className="mt-1.5 text-sm text-stone-500">{subtitle}</p>}
       </div>
-      {action}
+      {action && <div className="ml-auto shrink-0">{action}</div>}
     </div>
   );
 }

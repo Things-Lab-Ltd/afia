@@ -1,3 +1,6 @@
+"use client";
+
+import { cloneElement, isValidElement, useId } from "react";
 import { cn } from "./cn";
 
 export const inputClass =
@@ -20,13 +23,19 @@ export function Field({
   className?: string;
   optional?: boolean;
 }) {
+  // Without an htmlFor, the single control inside gets an id so its label still names it (screen
+  // readers, tapping the label, phone autofill). A control that already has an id keeps it.
+  const auto = useId();
+  const child = isValidElement<{ id?: string }>(children) ? children : null;
+  const id = htmlFor ?? child?.props.id ?? (child ? auto : undefined);
+  const control = child && !htmlFor && !child.props.id ? cloneElement(child, { id }) : children;
   return (
     <div className={className}>
-      <label htmlFor={htmlFor} className="mb-1.5 flex items-baseline justify-between text-sm font-semibold text-stone-800">
+      <label htmlFor={id} className="mb-1.5 flex items-baseline justify-between text-sm font-semibold text-stone-800">
         {label}
         {optional && <span className="text-xs font-normal text-stone-400">Optional</span>}
       </label>
-      {children}
+      {control}
       {error ? (
         <p className="mt-1.5 text-sm text-red-700">{error}</p>
       ) : hint ? (

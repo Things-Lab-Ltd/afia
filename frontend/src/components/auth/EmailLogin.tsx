@@ -11,16 +11,16 @@ import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 
-type Mode = "login" | "signup" | "confirm" | "forgot" | "reset" | "code" | "codeEnter";
+export type Mode = "login" | "signup" | "confirm" | "forgot" | "reset" | "code" | "codeEnter";
 
 const RESEND_AFTER = 30;
 
 // Email on the login page: log in with a password, make an account (opened only once the code we
 // email is entered), reset a forgotten password, or get a code by email instead.
-export default function EmailLogin({ emailCodes, finish, initialEmail = "" }: { emailCodes: boolean; finish: (pending: Promise<Session>) => Promise<void>; initialEmail?: string }) {
+export default function EmailLogin({ emailCodes, finish, initialEmail = "", initialMode = "login", onModeChange }: { emailCodes: boolean; finish: (pending: Promise<Session>) => Promise<void>; initialEmail?: string; initialMode?: Mode; onModeChange?: (mode: Mode) => void }) {
   const { signIn } = useAuth();
   const toast = useToast();
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(initialMode);
   // Staff invite emails link here with ?email= so the address they were added with is filled in.
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
@@ -40,6 +40,7 @@ export default function EmailLogin({ emailCodes, finish, initialEmail = "" }: { 
 
   const go = (next: Mode) => {
     setMode(next);
+    onModeChange?.(next);
     setError(null);
     setFields({});
     setCode("");

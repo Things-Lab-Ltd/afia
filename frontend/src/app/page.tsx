@@ -226,7 +226,7 @@ export default async function Home() {
                       </li>
                     ))}
                   </ul>
-                  <Link href="/login?as=seller" className="mt-10 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-brand-900 hover:bg-brand-50">
+                  <Link href="/login?as=seller&new=1" className="mt-10 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-brand-900 hover:bg-brand-50">
                     List your shop free <ArrowRight className="size-4" />
                   </Link>
                 </div>
@@ -248,7 +248,7 @@ export default async function Home() {
               {BRAND} is a <span className="font-semibold text-stone-700">{PARENT}</span> product
             </span>
             <Link href="/explore" className="hover:text-ink">Explore shops</Link>
-            <Link href="/login?as=seller" className="hover:text-ink">Sell on Afia</Link>
+            <Link href="/login?as=seller&new=1" className="hover:text-ink">Sell on Afia</Link>
           </div>
         </div>
       </footer>

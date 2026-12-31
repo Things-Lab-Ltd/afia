@@ -18,7 +18,7 @@ import { localPhone } from "@/lib/format";
 import { useAuthOptions } from "@/lib/authOptions";
 import type { Session } from "@/lib/types";
 import GoogleButton from "@/components/GoogleButton";
-import EmailLogin from "@/components/auth/EmailLogin";
+import EmailLogin, { type Mode } from "@/components/auth/EmailLogin";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import Logo from "@/components/brand/Logo";
@@ -39,6 +39,10 @@ function Login() {
   const next = safeNext(params.get("next"));
   // "Start selling" and "List your shop" links add ?as=seller: the page talks about running a shop.
   const asSeller = params.get("as") === "seller";
+  // "Start selling" and "List your shop free" open the sign-up form straight away (?new=1).
+  const [mode, setMode] = useState<Mode>(params.get("new") === "1" ? "signup" : "login");
+  const joining = mode === "signup" || mode === "confirm";
+  const resetting = mode === "forgot" || mode === "reset";
   // Set once a login here succeeds, so the "already signed in" card doesn't flash on the way out.
   const [leaving, setLeaving] = useState(false);
   const done = useCallback(async () => {
@@ -183,17 +187,28 @@ function Login() {
             // Email and password only. Phone sign-in stays off until SMS codes can be sent.
             <>
               <h1 className="text-3xl font-bold">
-                {asSeller
-                  ? "Sign in to your shop"
-                  : next
-                    ? "Welcome to Afia"
-                    : "Sign in to Afia"}
+                {resetting
+                  ? "Reset your password"
+                  : joining
+                    ? asSeller
+                      ? "Open your shop on Afia"
+                      : "Create your Afia account"
+                    : asSeller
+                      ? "Sign in to your shop"
+                      : next
+                        ? "Welcome to Afia"
+                        : "Sign in to Afia"}
               </h1>
-              <p className="mt-2 text-stone-600">
-                {asSeller
-                  ? "New or returning, it's the same few steps."
-                  : "New or returning, it's the same few steps. Keep your cart on any phone, follow shops and see your orders."}
-              </p>
+              {/* Resetting: the form below already says what happens. */}
+              {!resetting && <p className="mt-2 text-stone-600">
+                {joining
+                    ? asSeller
+                      ? "Free for shops across Nigeria. It takes about 3 minutes."
+                      : "Keep your cart on any phone, follow shops and see your orders."
+                    : asSeller
+                      ? "Welcome back. New here? Create an account below."
+                      : "Keep your cart on any phone, follow shops and see your orders."}
+              </p>}
 
               {options?.google && (
                 <div className="mt-8 space-y-5">
@@ -214,6 +229,8 @@ function Login() {
                 emailCodes={Boolean(options?.emailCodes)}
                 finish={finish}
                 initialEmail={(params.get("email") ?? "").trim().slice(0, 254)}
+                initialMode={mode}
+                onModeChange={setMode}
               />
             </>
           )}

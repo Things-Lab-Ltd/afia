@@ -91,7 +91,7 @@ export const ig: Record<MessageKey, string> = {
   "home.shopToday": "{shop} taa",
   "home.thisMonth": "Ọnwa a",
   "home.today": "Taa",
-  "home.owed": "Ụgwọ",
+  "home.unpaid": "Akwụbeghị",
   "home.bestDay": "Ụbọchị kacha mma: {day}, {amount}",
   "home.seeWho": "Lee ndị ahụ",
   "home.colTime": "Oge",
