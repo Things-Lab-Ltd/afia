@@ -12,7 +12,7 @@ import type { Purchase, Supplier } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Badge, Card, EmptyState, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
+import { Badge, Card, EmptyState, Skeleton, LIST, LIST_ROW, LIST_LINK, COL } from "@/components/ui/Display";
 import { Field, Input } from "@/components/ui/Field";
 import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
@@ -79,13 +79,14 @@ export default function SuppliersPage() {
                 }
               />
             ) : (
-              <div className={CARD_GRID}>
+              <div className={LIST}>
                 {suppliers.suppliers.map((s) => (
-                  <div key={s.id} className={cn(ROW_CARD, "flex items-center gap-3 p-4")}>
+                  <div key={s.id} className={LIST_ROW}>
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold">{s.name}</p>
-                      <p className="text-sm text-stone-500">{s.phone ? localPhone(s.phone) : "No phone"}</p>
+                      <p className="text-sm text-stone-500 md:hidden">{s.phone ? localPhone(s.phone) : "No phone"}</p>
                     </div>
+                    <p className={cn(COL, "w-40")}>{s.phone ? localPhone(s.phone) : "No phone"}</p>
                     {(s.owedKobo ?? 0) > 0 ? <p className="font-bold text-red-700 tabular">{money(s.owedKobo!)}</p> : <p className="text-sm text-stone-400">Nothing owed</p>}
                   </div>
                 ))}
@@ -105,17 +106,20 @@ export default function SuppliersPage() {
       ) : purchases.length === 0 ? (
         <EmptyState className="mt-6" icon={<PackagePlus className="size-7" />} title="No purchases yet" body="Record stock you buy so it adds to your stock and your cost prices stay right." />
       ) : (
-        <div className={CARD_GRID}>
+        <div className={LIST}>
           {purchases.map((p) => {
             const left = p.totalKobo - p.paidKobo;
             return (
-              <Link key={p.id} href={`/dashboard/purchases/${p.id}`} className={cn(ROW_CARD, "flex items-center gap-3 p-4 transition hover:ring-stone-900/15")}>
+              <Link key={p.id} href={`/dashboard/purchases/${p.id}`} className={LIST_LINK}>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{p.supplier?.name ?? p.supplierName ?? "Open market"}</p>
-                  <p className="text-sm text-stone-500">
+                  <p className="text-sm text-stone-500 md:hidden">
                     {p.ref} · {relativeDay(p.purchasedAt)} · {p._count?.items ?? 0} item{p._count?.items === 1 ? "" : "s"}
                   </p>
                 </div>
+                <p className={cn(COL, "w-48 tabular")}>{p.ref}</p>
+                <p className={cn(COL, "w-20 text-right")}>{p._count?.items ?? 0} item{p._count?.items === 1 ? "" : "s"}</p>
+                <p className={cn(COL, "w-28 text-right")}>{relativeDay(p.purchasedAt)}</p>
                 <div className="text-right">
                   <p className="font-bold tabular">{money(p.totalKobo)}</p>
                   {left > 0 ? <Badge tone="amber">Owe {money(left)}</Badge> : <Badge tone="green">Paid</Badge>}

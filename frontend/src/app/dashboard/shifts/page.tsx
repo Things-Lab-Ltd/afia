@@ -8,7 +8,7 @@ import { useSeller } from "@/lib/seller";
 import type { Shift } from "@/lib/types";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
-import { Avatar, EmptyState, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
+import { Avatar, EmptyState, Skeleton, LIST, LIST_ROW, COL } from "@/components/ui/Display";
 import { Select } from "@/components/ui/Field";
 
 const fmtTime = (iso: string) => new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" }).format(new Date(iso));
@@ -63,17 +63,17 @@ export default function ShiftsPage() {
       ) : data.shifts.length === 0 ? (
         <EmptyState className="mt-10" icon={<Clock3 className="size-7" />} title="No shifts" body="Staff clock in from their home screen." />
       ) : (
-        <div className={CARD_GRID}>
+        <div className={LIST}>
           {data.shifts.map((s) => {
             const name = s.user?.name || s.user?.phone || "Staff";
             const far = s.clockInDistanceM != null && s.clockInDistanceM > data.farMetres;
             const noFix = physical && s.clockInLat == null;
             return (
-              <div key={s.id} className={cn(ROW_CARD, "flex items-start gap-3 p-4")}>
+              <div key={s.id} className={cn(LIST_ROW, "items-start md:items-center")}>
                 <Avatar name={name} className="size-10" />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{name}</p>
-                  <p className="text-sm text-stone-600 tabular">
+                  <p className="text-sm text-stone-600 tabular md:hidden">
                     {fmtTime(s.clockInAt)} – {s.clockOutAt ? fmtTime(s.clockOutAt) : <span className="font-semibold text-brand-700">still in</span>} ·{" "}
                     {hours(s.clockInAt, s.clockOutAt)}
                   </p>
@@ -89,6 +89,10 @@ export default function ShiftsPage() {
                   )}
                   {s.closedReason && <p className="mt-1 text-sm text-stone-500">Ended by Afia: {s.closedReason}</p>}
                 </div>
+                <p className={cn(COL, "w-40 tabular")}>
+                  {fmtTime(s.clockInAt)} – {s.clockOutAt ? fmtTime(s.clockOutAt) : <span className="font-semibold text-brand-700">still in</span>}
+                </p>
+                <p className={cn(COL, "w-24 text-right font-semibold tabular text-stone-800")}>{hours(s.clockInAt, s.clockOutAt)}</p>
               </div>
             );
           })}

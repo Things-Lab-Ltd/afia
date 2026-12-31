@@ -9,11 +9,18 @@ export function Card({ className, children, ...props }: React.HTMLAttributes<HTM
   );
 }
 
-// Lists of items on wide dashboard pages: one column on phones and laptops, then two, then three on
-// big screens, so cards never stretch into long strips. Every list page uses this same grid.
-export const CARD_GRID = "grid items-start gap-3 xl:grid-cols-2 min-[106rem]:grid-cols-3 [&>*]:min-w-0";
-// One item in a CARD_GRID when it's a plain row (a link or a line), styled as its own card.
+// A plain row styled as its own card.
 export const ROW_CARD = "rounded-3xl bg-white shadow-soft ring-1 ring-stone-900/5";
+
+// Lists you read top to bottom (sales-like records: expenses, shifts, purchases, counts…): one card
+// with a row per item. Phones stack each row's details under its title; laptops and PCs give each
+// detail its own column (COL), so the eye can run down a column. Every record list uses this.
+export const LIST = "divide-y divide-dashed divide-stone-200 overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-stone-900/5";
+export const LIST_ROW = "flex items-center gap-3 px-4 py-3.5";
+// A row that opens something.
+export const LIST_LINK = "flex items-center gap-3 px-4 py-3.5 transition hover:bg-stone-50";
+// A detail column shown from laptop width up (its phone copy sits in the row's second line, md:hidden).
+export const COL = "hidden shrink-0 text-sm text-stone-600 md:block";
 
 type Tone = "green" | "amber" | "red" | "stone" | "blue" | "dark";
 const TONES: Record<Tone, string> = {

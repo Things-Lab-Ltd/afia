@@ -11,7 +11,8 @@ import type { Dispute } from "@/lib/types";
 import { REASON_LABEL, STATUS_LABEL, statusTone } from "@/components/trust/DisputeThread";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
-import { Badge, Card, EmptyState, Skeleton, CARD_GRID } from "@/components/ui/Display";
+import { Badge, EmptyState, Skeleton, LIST, LIST_LINK, COL } from "@/components/ui/Display";
+import { cn } from "@/components/ui/cn";
 import { Pills } from "@/components/ui/Pills";
 
 // Problems buyers raised about orders. Reply within 3 days, or the buyer can ask Afia to decide.
@@ -33,16 +34,17 @@ export default function DisputesPage() {
       ) : !rows.length ? (
         <EmptyState icon={<Flag className="size-7" />} title={open === "open" ? "No open problems" : "No problems yet"} body="When a buyer reports a problem with an order, it shows here." />
       ) : (
-        <div className={CARD_GRID}>
+        <div className={LIST}>
           {rows.map((d) => (
-            <Link key={d.id} href={`/dashboard/disputes/${d.id}`} className="block">
-            <Card className="space-y-1 p-4">
-              <div className="flex items-center justify-between gap-2">
+            <Link key={d.id} href={`/dashboard/disputes/${d.id}`} className={LIST_LINK}>
+              <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{d.order.customerName ?? "Buyer"} · {d.order.number}</p>
-                <Badge tone={statusTone(d.status)}>{STATUS_LABEL[d.status]}</Badge>
+                <p className="text-sm text-stone-500 md:hidden">{REASON_LABEL[d.reason]} · {money(d.order.paidKobo)} paid · {formatDate(d.createdAt)}</p>
               </div>
-              <p className="text-sm text-stone-500">{REASON_LABEL[d.reason]} · {money(d.order.paidKobo)} paid · {formatDate(d.createdAt)}</p>
-            </Card>
+              <p className={cn(COL, "w-48 truncate")}>{REASON_LABEL[d.reason]}</p>
+              <p className={cn(COL, "w-28 text-right font-semibold tabular text-stone-800")}>{money(d.order.paidKobo)}</p>
+              <p className={cn(COL, "w-32 text-right")}>{formatDate(d.createdAt)}</p>
+              <span className="flex w-28 shrink-0 justify-end"><Badge tone={statusTone(d.status)}>{STATUS_LABEL[d.status]}</Badge></span>
             </Link>
           ))}
         </div>

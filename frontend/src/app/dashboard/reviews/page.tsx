@@ -8,7 +8,7 @@ import { useSeller } from "@/lib/seller";
 import type { Review } from "@/lib/types";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Badge, Card, EmptyState, Skeleton, CARD_GRID } from "@/components/ui/Display";
+import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
 import { Textarea } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 
@@ -56,7 +56,7 @@ export default function ReviewsPage() {
               </div>
             </Card>
           )}
-          <div className={CARD_GRID}>
+          <div className="space-y-3">
             {rows.map((r) => (
               <ReviewCard key={r.id} review={r} onSaved={(u) => setRows((all) => all!.map((x) => (x.id === u.id ? { ...x, ...u } : x)))} />
             ))}
@@ -88,13 +88,17 @@ function ReviewCard({ review, onSaved }: { review: Review; onSaved: (r: Review) 
     }
   };
   return (
-    <Card className="space-y-2 p-4">
+    // Phones: stacked. Laptop and up: the review on the left, your reply beside it.
+    <Card className="space-y-2 p-4 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-start md:gap-6 md:space-y-0 md:p-5">
+      <div className="min-w-0 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <StarRow n={review.rating} />
         <span className="text-xs text-stone-400">{review.author} · {formatDate(review.createdAt)}</span>
       </div>
       {review.hidden && <Badge tone="stone">Hidden by Afia</Badge>}
       {review.body && <p className="text-sm">{review.body}</p>}
+      </div>
+      <div className="min-w-0 space-y-2">
       {editing ? (
         <>
           <Textarea rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Your public reply" />
@@ -111,6 +115,7 @@ function ReviewCard({ review, onSaved }: { review: Review; onSaved: (r: Review) 
       ) : (
         can("review.reply") && <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>Reply</Button>
       )}
+      </div>
     </Card>
   );
 }

@@ -10,7 +10,7 @@ import { useSeller } from "@/lib/seller";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Card, EmptyState, ProductThumb, Skeleton, CARD_GRID } from "@/components/ui/Display";
+import { Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
 import { Textarea } from "@/components/ui/Field";
 import { Pills } from "@/components/ui/Pills";
 import { useToast } from "@/components/ui/Toast";
@@ -58,7 +58,7 @@ export default function QuestionsPage() {
           body="Buyers can ask about a product from its page. Answers help the next buyer too."
         />
       ) : (
-        <div className={CARD_GRID}>
+        <div className="space-y-3">
           {list.map((q) => (
             <QuestionCard key={q.id} q={q} onDone={load} />
           ))}
@@ -96,7 +96,9 @@ function QuestionCard({ q, onDone }: { q: Q; onDone: () => void }) {
     }
   };
   return (
-    <Card className="space-y-3 p-4">
+    // Phones: stacked. Laptop and up: the question on the left, your answer beside it.
+    <Card className="space-y-3 p-4 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-start md:gap-6 md:space-y-0 md:p-5">
+      <div className="min-w-0 space-y-3">
       <Link href={`/p/${q.product.id}`} className="flex items-center gap-3">
         <ProductThumb src={q.product.images[0]?.url} name={q.product.name} className="size-10 shrink-0 rounded-lg" />
         <p className="truncate text-sm font-semibold text-stone-600">{q.product.name}</p>
@@ -107,6 +109,8 @@ function QuestionCard({ q, onDone }: { q: Q; onDone: () => void }) {
           {q.askerName} · {formatDateTime(q.createdAt)}
         </p>
       </div>
+      </div>
+      <div className="min-w-0 space-y-3">
       {editing ? (
         <>
           <Textarea rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Your answer (everyone can see it)" aria-label="Your answer" />
@@ -133,6 +137,7 @@ function QuestionCard({ q, onDone }: { q: Q; onDone: () => void }) {
           </button>
         </div>
       )}
+      </div>
     </Card>
   );
 }

@@ -10,7 +10,7 @@ import { useSeller } from "@/lib/seller";
 import type { Birthday, Customer, CustomerCard, LoyaltySettings } from "@/lib/types";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/Display";
+import { Badge, Card, EmptyState, Skeleton, LIST, LIST_LINK, COL } from "@/components/ui/Display";
 import { Field, Input, MoneyInput, Select, Textarea, ToggleRow } from "@/components/ui/Field";
 import { cn } from "@/components/ui/cn";
 import { Sheet } from "@/components/ui/Sheet";
@@ -87,15 +87,16 @@ function CustomerList() {
       ) : !rows.length ? (
         <EmptyState icon={<UserRound className="size-7" />} title="No customers yet" body="Add the customer when you record a sale, and they show here." />
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className={LIST}>
           {rows.map((c) => (
-            <button key={c.id} type="button" onClick={() => setOpen(c.id)} className="flex w-full min-w-0 items-center gap-3 rounded-3xl bg-white p-4 text-left shadow-soft ring-1 ring-stone-900/5 transition hover:shadow-lift">
+            <button key={c.id} type="button" onClick={() => setOpen(c.id)} className={cn(LIST_LINK, "w-full min-w-0 text-left")}>
               <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 font-display text-lg font-semibold text-brand-700">{c.name.charAt(0).toUpperCase()}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{c.name}</p>
-                <p className="text-sm text-stone-500">{localPhone(c.phone) || "No phone"}</p>
+                <p className="text-sm text-stone-500 md:hidden">{localPhone(c.phone) || "No phone"}</p>
               </div>
-              <span className="shrink-0 text-right">
+              <p className={cn(COL, "w-40 tabular")}>{localPhone(c.phone) || "No phone"}</p>
+              <span className="w-20 shrink-0 text-right">
                 <span className="block font-display text-2xl font-semibold leading-none tabular">{c._count.invoices}</span>
                 <span className="text-[11px] font-semibold text-stone-400">{c._count.invoices === 1 ? "sale" : "sales"}</span>
               </span>
@@ -194,7 +195,7 @@ function Birthdays() {
   if (!rows) return error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-40" />;
   if (!rows.length) return <EmptyState icon={<Cake className="size-7" />} title="No birthdays this week" body="Add customers' birthdays from the Customers tab. Afia reminds you on the day." />;
   return (
-    <Card className="divide-y divide-dashed divide-stone-200 lg:max-w-3xl">
+    <Card className="divide-y divide-dashed divide-stone-200">
       {rows.map((b) => (
         <div key={b.id} className="flex items-center gap-3 px-4 py-3">
           <Cake className="size-5 shrink-0 text-pink-500" />
@@ -259,7 +260,10 @@ function LoyaltyForm() {
     }
   };
   return (
-    <Card className="space-y-4 p-4 lg:max-w-2xl">
+    // Laptop and up: the stamp card and the birthday message side by side.
+    <div className="space-y-4">
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+    <Card className="space-y-4 p-4">
       <ToggleRow checked={on} onChange={setOn} label="Loyalty stamp card" hint="Every few paid purchases, the customer gets money off the next one" />
       {on && (
         <>
@@ -279,10 +283,14 @@ function LoyaltyForm() {
           </p>
         </>
       )}
+    </Card>
+    <Card className="space-y-4 p-4">
       <Field label="Birthday message" hint="{name} and {shop} are filled in" optional htmlFor="l-bday">
         <Textarea id="l-bday" rows={3} maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Happy birthday {name}! 🎉 From all of us at {shop}, have a lovely day." />
       </Field>
-      <Button className="w-full" loading={busy} onClick={save}>Save</Button>
     </Card>
+    </div>
+      <Button className="w-full sm:w-auto sm:min-w-48" loading={busy} onClick={save}>Save</Button>
+    </div>
   );
 }

@@ -11,7 +11,7 @@ import { COUNT_STATUS } from "@/components/seller/countStatus";
 import NoAccess from "@/components/seller/NoAccess";
 import PageHeader from "@/components/seller/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
-import { Badge, EmptyState, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
+import { Badge, EmptyState, Skeleton, LIST, LIST_LINK, COL } from "@/components/ui/Display";
 
 export default function CountsPage() {
   const { shop, can, shopPath } = useSeller();
@@ -44,21 +44,26 @@ export default function CountsPage() {
           action={<ButtonLink href="/dashboard/counts/new">Start counting</ButtonLink>}
         />
       ) : (
-        <div className={CARD_GRID}>
-          {counts.map((c) => (
-            <Link key={c.id} href={`/dashboard/counts/${c.id}`} className={cn(ROW_CARD, "flex items-center gap-3 p-4 transition hover:ring-stone-900/15")}>
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">
-                  {c._count?.lines ?? 0} item{c._count?.lines === 1 ? "" : "s"} by {c.countedByName}
-                </p>
-                <p className="text-sm text-stone-500">
-                  {formatDateTime(c.createdAt)}
-                  {c.differences != null && ` · ${c.differences ? `${c.differences} different` : "all matched"}`}
-                </p>
-              </div>
-              <Badge tone={COUNT_STATUS[c.status].tone}>{COUNT_STATUS[c.status].label}</Badge>
-            </Link>
-          ))}
+        <div className={LIST}>
+          {counts.map((c) => {
+            const diff = c.differences != null ? (c.differences ? `${c.differences} different` : "All matched") : "";
+            return (
+              <Link key={c.id} href={`/dashboard/counts/${c.id}`} className={LIST_LINK}>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">
+                    {c._count?.lines ?? 0} item{c._count?.lines === 1 ? "" : "s"} by {c.countedByName}
+                  </p>
+                  <p className="text-sm text-stone-500 md:hidden">
+                    {formatDateTime(c.createdAt)}
+                    {diff && ` · ${diff.toLowerCase()}`}
+                  </p>
+                </div>
+                <p className={cn(COL, "w-36", c.differences ? "font-semibold text-red-700" : "")}>{diff}</p>
+                <p className={cn(COL, "w-44 text-right tabular")}>{formatDateTime(c.createdAt)}</p>
+                <span className="flex w-28 shrink-0 justify-end"><Badge tone={COUNT_STATUS[c.status].tone}>{COUNT_STATUS[c.status].label}</Badge></span>
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

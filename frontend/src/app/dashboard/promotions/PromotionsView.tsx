@@ -13,7 +13,7 @@ import PageHeader from "@/components/seller/PageHeader";
 import ProductPicker from "@/components/seller/ProductPicker";
 import { WhatsAppGlyph } from "@/components/PlaceDetails";
 import { Button } from "@/components/ui/Button";
-import { Badge, Card, EmptyState, ProductThumb, Skeleton, CARD_GRID } from "@/components/ui/Display";
+import { Badge, Card, EmptyState, ProductThumb, Skeleton, LIST, LIST_ROW } from "@/components/ui/Display";
 import { Field, Input, MoneyInput, Segmented, Stepper, Toggle } from "@/components/ui/Field";
 import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
@@ -85,7 +85,7 @@ function Offers() {
       {items.length === 0 ? (
         <EmptyState icon={<HandCoins className="size-7" />} title={filter === "PENDING" ? "No offers waiting" : "No offers yet"} body='Turn on "Take offers" on a product and buyers can send you a price.' />
       ) : (
-        <div className={CARD_GRID}>
+        <div className="space-y-3">
           {items.map((o) => (
             <OfferCard key={o.id} offer={o} now={at} onDone={load} />
           ))}
@@ -118,7 +118,9 @@ function OfferCard({ offer, now, onDone }: { offer: SellerOffer; now: number; on
   const label = expired ? "Expired" : { PENDING: "Waiting", ACCEPTED: "Accepted", DECLINED: "Declined", USED: "Ordered", EXPIRED: "Expired" }[offer.status];
   const msg = `Hello ${offer.buyerName}, this is ${shop?.name ?? "the shop"} about your offer on ${offer.product.name} on Afia.`;
   return (
-    <Card className="space-y-3 p-4">
+    // Phones: stacked. Laptop and up: the offer on the left, contact and decision on the right.
+    <Card className="space-y-3 p-4 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-start md:gap-6 md:space-y-0 md:p-5">
+      <div className="min-w-0 space-y-3">
       <div className="flex gap-3">
         <ProductThumb src={offer.product.images[0]?.url} name={offer.product.name} className="size-14 shrink-0 rounded-xl" />
         <div className="min-w-0 flex-1">
@@ -138,6 +140,8 @@ function OfferCard({ offer, now, onDone }: { offer: SellerOffer; now: number; on
         </div>
       </div>
       {offer.message && <p className="rounded-xl bg-stone-50 p-3 text-sm">&ldquo;{offer.message}&rdquo;</p>}
+      </div>
+      <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap gap-2">
         <a href={whatsappUrl(offer.buyerPhone, msg)} target="_blank" rel="noopener noreferrer" className="flex h-10 items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-white">
           <WhatsAppGlyph /> WhatsApp
@@ -182,6 +186,7 @@ function OfferCard({ offer, now, onDone }: { offer: SellerOffer; now: number; on
       {offer.status === "ACCEPTED" && !expired && offer.expiresAt && (
         <p className="text-sm text-stone-500">The buyer can order at this price until {formatDateTime(offer.expiresAt)}. Send them a WhatsApp to let them know.</p>
       )}
+      </div>
     </Card>
   );
 }
@@ -219,16 +224,16 @@ function Codes() {
       {items.length === 0 ? (
         <EmptyState icon={<Tag className="size-7" />} title="No discount codes" body="Give buyers a code like EASTER10 to type at checkout on your store." />
       ) : (
-        <div className={CARD_GRID}>
+        <div className={LIST}>
         {items.map((c) => (
-          <Card key={c.id} className="flex items-center gap-3 p-4">
-            <div className="min-w-0 flex-1">
-              <p className="font-mono text-lg font-bold">{c.code}</p>
-              <p className="text-sm text-stone-600">
+          <div key={c.id} className={LIST_ROW}>
+            <div className="min-w-0 flex-1 md:flex md:items-center md:gap-6">
+              <p className="font-mono text-lg font-bold md:w-40 md:shrink-0">{c.code}</p>
+              <p className="text-sm text-stone-600 md:flex-1">
                 {c.kind === "PERCENT" ? `${pct(c.percentBps!)} off` : `${money(c.amountKobo!)} off`}
                 {c.minSubtotalKobo > 0 && ` orders of ${money(c.minSubtotalKobo)}+`}
               </p>
-              <p className="text-xs text-stone-500">
+              <p className="text-xs text-stone-500 md:w-64 md:shrink-0 md:text-right md:text-sm">
                 Used {c.usedCount}
                 {c.maxUses != null && ` of ${c.maxUses}`}
                 {c.endsAt && ` · ends ${formatDateTime(c.endsAt)}`}
@@ -238,7 +243,7 @@ function Codes() {
             <button type="button" onClick={() => remove(c)} className="rounded-full p-2 text-stone-400 hover:text-red-600" aria-label={`Remove ${c.code}`}>
               <Trash2 className="size-4.5" />
             </button>
-          </Card>
+          </div>
         ))}
         </div>
       )}
@@ -353,15 +358,15 @@ function FlashSales() {
       {items.length === 0 ? (
         <EmptyState icon={<Zap className="size-7" />} title="No flash sales" body="Take a percent off chosen products for a few hours or days. The sale price shows on your store and in New sale." />
       ) : (
-        <div className={CARD_GRID}>
+        <div className={LIST}>
         {items.map((s) => {
           const start = new Date(s.startsAt).getTime();
           const stop = new Date(s.endsAt).getTime();
           const state = stop <= now ? "Ended" : start > now ? "Scheduled" : "Running";
           return (
-            <Card key={s.id} className="space-y-2 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
+            <div key={s.id} className="space-y-2 px-4 py-3.5 md:flex md:items-center md:gap-6 md:space-y-0">
+              <div className="flex items-start justify-between gap-2 md:w-72 md:shrink-0">
+                <div className="min-w-0">
                   <p className="font-semibold">
                     {s.name} · {pct(s.percentBps)} off
                   </p>
@@ -369,15 +374,18 @@ function FlashSales() {
                     {formatDateTime(s.startsAt)} – {formatDateTime(s.endsAt)}
                   </p>
                 </div>
-                <Badge tone={state === "Running" ? "green" : state === "Scheduled" ? "amber" : "stone"}>{state}</Badge>
+                <Badge className="md:hidden" tone={state === "Running" ? "green" : state === "Scheduled" ? "amber" : "stone"}>{state}</Badge>
               </div>
-              <p className="line-clamp-2 text-sm text-stone-600">{s.items.map((i) => i.product.name).join(", ")}</p>
+              <p className="line-clamp-2 text-sm text-stone-600 md:min-w-0 md:flex-1">{s.items.map((i) => i.product.name).join(", ")}</p>
+              <Badge className="hidden md:inline-flex" tone={state === "Running" ? "green" : state === "Scheduled" ? "amber" : "stone"}>{state}</Badge>
+              <div className="md:w-28 md:shrink-0 md:text-right">
               {state !== "Ended" && (
                 <Button size="sm" variant="secondary" onClick={() => end(s)}>
                   {state === "Scheduled" ? "Cancel" : "End now"}
                 </Button>
               )}
-            </Card>
+              </div>
+            </div>
           );
         })}
         </div>
@@ -498,18 +506,20 @@ function Bundles() {
       {items.length === 0 ? (
         <EmptyState icon={<Layers className="size-7" />} title="No bundles" body="Sell products together for one price, like shoe + bag. Bundles show on your store." />
       ) : (
-        <div className={CARD_GRID}>
+        <div className={LIST}>
         {items.map((b) => (
-          <Card key={b.id} className="flex items-center gap-3 p-4">
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">
+          <div key={b.id} className={LIST_ROW}>
+            <div className="min-w-0 flex-1 md:flex md:items-center md:gap-6">
+              <p className="font-semibold md:w-64 md:shrink-0">
                 {b.name} · {money(b.priceKobo)}
               </p>
+              <div className="min-w-0 md:flex-1">
               <p className="line-clamp-2 text-sm text-stone-600">{b.items.map((i) => `${i.quantity} × ${i.product.name}`).join(", ")}</p>
               {b.items.some((i) => !i.product.isActive) && <p className="text-xs font-semibold text-amber-700">Hidden from the store: a product in it is hidden</p>}
+              </div>
             </div>
             <Toggle checked={b.isActive} onChange={(v) => setActive(b, v)} label={`${b.name} on`} />
-          </Card>
+          </div>
         ))}
         </div>
       )}

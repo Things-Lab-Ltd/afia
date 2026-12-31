@@ -12,7 +12,7 @@ import NoAccess from "@/components/seller/NoAccess";
 import ExportButton from "@/components/seller/ExportButton";
 import PageHeader from "@/components/seller/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Card, EmptyState, Skeleton, CARD_GRID, ROW_CARD } from "@/components/ui/Display";
+import { Card, EmptyState, Skeleton, LIST, LIST_ROW, COL } from "@/components/ui/Display";
 import { Field, Input, MoneyInput } from "@/components/ui/Field";
 import { Pills } from "@/components/ui/Pills";
 import { Sheet } from "@/components/ui/Sheet";
@@ -75,18 +75,22 @@ export default function ExpensesPage() {
             </div>
             {manager && <ExportButton what="expenses" />}
           </Card>
-          <div className={CARD_GRID}>
+          <div className={LIST}>
             {page.expenses.map((e) => (
-              <div key={e.id} className={cn(ROW_CARD, "flex items-center gap-3 p-4")}>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{EXPENSE_LABEL[e.category]}</p>
-                  <p className="truncate text-sm text-stone-500">
+              <div key={e.id} className={LIST_ROW}>
+                <div className="min-w-0 flex-1 md:flex md:items-center md:gap-6">
+                  <p className="font-semibold md:w-52 md:shrink-0">{EXPENSE_LABEL[e.category]}</p>
+                  <p className="truncate text-sm text-stone-500 md:hidden">
                     {relativeDay(e.spentAt)} · {e.method.toLowerCase()}
                     {manager && e.createdBy && ` · ${e.createdBy.name || "staff"}`}
                     {e.note && ` · ${e.note}`}
                   </p>
+                  <p className="hidden min-w-0 flex-1 truncate text-sm text-stone-600 md:block">{e.note ?? ""}</p>
                 </div>
-                <p className="font-bold tabular">{money(e.amountKobo)}</p>
+                {manager && <p className={cn(COL, "w-36 truncate")}>{e.createdBy ? e.createdBy.name || "Staff" : ""}</p>}
+                <p className={cn(COL, "w-20 capitalize")}>{e.method.toLowerCase()}</p>
+                <p className={cn(COL, "w-28 text-right")}>{relativeDay(e.spentAt)}</p>
+                <p className="w-28 shrink-0 text-right font-bold tabular">{money(e.amountKobo)}</p>
                 {(manager || watToday(new Date(e.createdAt)) === watToday()) && (
                   <button onClick={() => remove(e)} className="flex size-9 items-center justify-center rounded-full text-stone-400 hover:bg-red-50 hover:text-red-700" aria-label="Remove expense">
                     <Trash2 className="size-4" />
