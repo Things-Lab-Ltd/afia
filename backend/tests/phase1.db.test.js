@@ -39,7 +39,7 @@ test("phase 1 flow: store types, variants, bulk prices, staff, activity, admin",
   });
 
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staffUser = await prisma.user.create({ data: { phone: PHONES.staff } });
+  const staffUser = await prisma.user.create({ data: { phone: PHONES.staff, email: "p1-staff@afia.test", emailVerifiedAt: new Date() } });
   const admin = await prisma.user.create({ data: { phone: PHONES.admin, role: "ADMIN" } });
 
   const as = (user) => async (method, path, body) => {
@@ -83,13 +83,19 @@ test("phase 1 flow: store types, variants, bulk prices, staff, activity, admin",
   assert.equal(product.quantity, 3, "product stock is the sum of its variants");
   const [v41, v42] = product.variants;
 
-  // Staff invite (existing account starts at once) and a pending invite linked on first login
-  const invite = await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", phone: "08000099902", role: "STAFF" });
-  assert.equal(invite.body.member.status, "ACTIVE");
-  const pending = await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Uche", phone: "08000099904" });
-  assert.equal(pending.body.member.status, "INVITED");
-  const invitee = await prisma.user.create({ data: { phone: PHONES.invitee } });
+  // Staff are invited by email. An existing account with that (confirmed) email starts at once;
+  // others are linked when they log in with it, never through an unconfirmed address.
+  const invite = await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", email: " P1-Staff@afia.test ", role: "STAFF" });
+  assert.equal(invite.status, 201, JSON.stringify(invite.body));
+  assert.deepEqual([invite.body.member.status, invite.body.member.email], ["ACTIVE", "p1-staff@afia.test"]);
+  assert.equal((await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi again", email: "p1-staff@afia.test" })).status, 409, "same email twice");
+  assert.equal((await ownerApi("POST", `/shops/${shop.id}/members`, { name: "No email", phone: "08000099905" })).status, 400, "an email is needed");
+  const pending = await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Uche", email: "p1-invitee@afia.test", phone: "" });
+  assert.deepEqual([pending.body.member.status, pending.body.member.phone], ["INVITED", null]);
+  const invitee = await prisma.user.create({ data: { phone: PHONES.invitee, email: "p1-invitee@afia.test" } });
   await linkInvites(invitee);
+  assert.equal((await prisma.shopMember.findUnique({ where: { id: pending.body.member.id } })).status, "INVITED", "unconfirmed email doesn't link");
+  await linkInvites(await prisma.user.update({ where: { id: invitee.id }, data: { emailVerifiedAt: new Date() } }));
   const linked = await prisma.shopMember.findUnique({ where: { id: pending.body.member.id } });
   assert.equal(linked.status, "ACTIVE");
   assert.equal((await prisma.user.findUnique({ where: { id: invitee.id } })).name, "Uche");

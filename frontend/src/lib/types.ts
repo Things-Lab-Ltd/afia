@@ -624,7 +624,9 @@ export interface PublicDocument {
 export interface ShopMember {
   id: string;
   name: string;
-  phone: string;
+  // They log in with this email. Older invites may have only a phone.
+  email: string | null;
+  phone: string | null;
   role: MemberRole;
   status: MemberStatus;
   joinedAt: string | null;

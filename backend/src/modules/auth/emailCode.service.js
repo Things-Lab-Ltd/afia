@@ -53,7 +53,7 @@ const codeEmail = (purpose, code) => {
 };
 
 const requireMail = () => {
-  if (!mailAvailable()) throw new AppError(503, "Email isn't available yet. Log in with your phone number or Google instead.", undefined, "MAIL_OFF");
+  if (!mailAvailable()) throw new AppError(503, "Email isn't available right now. Try again in a little while, or log in with Google.", undefined, "MAIL_OFF");
 };
 
 // pending (SIGNUP only): { passwordHash, name } of the account to make once the code is entered.

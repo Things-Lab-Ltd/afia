@@ -41,8 +41,8 @@ test("phase 2: staff limits and approvals", async (t) => {
   });
 
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi" } });
-  const manager = await prisma.user.create({ data: { phone: PHONES.manager, name: "Ngozi" } });
+  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi", email: "p2-staff@afia.test", emailVerifiedAt: new Date() } });
+  const manager = await prisma.user.create({ data: { phone: PHONES.manager, name: "Ngozi", email: "p2-manager@afia.test", emailVerifiedAt: new Date() } });
   const as = (user) => async (method, path, body) => {
     const res = await fetch(`${server.base}/api${path}`, {
       method,
@@ -58,8 +58,8 @@ test("phase 2: staff limits and approvals", async (t) => {
 
   const shop = (await ownerApi("POST", "/shops", { name: "Ada Fabrics", phone: "08000099911", type: "ONLINE" })).body.shop;
   assert.equal(shop.staffMaxDiscountBps, 0);
-  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", phone: "08000099912", role: "STAFF" });
-  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Ngozi", phone: "08000099913", role: "MANAGER" });
+  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", email: "p2-staff@afia.test", role: "STAFF" });
+  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Ngozi", email: "p2-manager@afia.test", role: "MANAGER" });
 
   const product = (
     await ownerApi("POST", `/shops/${shop.id}/products`, { name: "Lace", priceKobo: 1_000_000, minPriceKobo: 900_000, quantity: 10 })
@@ -194,7 +194,7 @@ test("phase 2: notifications inbox and live stream", async (t) => {
   });
 
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi" } });
+  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi", email: "p2-staff@afia.test", emailVerifiedAt: new Date() } });
   const token = (u) => `Bearer ${signAccessToken(u)}`;
   const call = async (user, method, path, body) => {
     const res = await fetch(`${server.base}/api${path}`, {
@@ -254,7 +254,7 @@ test("phase 2: notifications inbox and live stream", async (t) => {
 
   // Staff asks for approval: the owner's open app hears it after commit.
   const shop = (await call(owner, "POST", "/shops", { name: "Ada Bags", phone: "08000099911", type: "ONLINE" })).body.shop;
-  await call(owner, "POST", `/shops/${shop.id}/members`, { name: "Chidi", phone: "08000099912", role: "STAFF" });
+  await call(owner, "POST", `/shops/${shop.id}/members`, { name: "Chidi", email: "p2-staff@afia.test", role: "STAFF" });
   const product = (await call(owner, "POST", `/shops/${shop.id}/products`, { name: "Tote", priceKobo: 500_000, quantity: 5 })).body.product;
   const req = await call(staff, "POST", `/shops/${shop.id}/approvals`, {
     type: "STOCK_CHANGE",
@@ -309,8 +309,8 @@ test("phase 2: sale alerts, settings and summaries", async (t) => {
   });
 
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi" } });
-  const manager = await prisma.user.create({ data: { phone: PHONES.manager, name: "Ngozi" } });
+  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi", email: "p2-staff@afia.test", emailVerifiedAt: new Date() } });
+  const manager = await prisma.user.create({ data: { phone: PHONES.manager, name: "Ngozi", email: "p2-manager@afia.test", emailVerifiedAt: new Date() } });
   const call = (user) => async (method, path, body) => {
     const res = await fetch(`${server.base}/api${path}`, {
       method,
@@ -327,8 +327,8 @@ test("phase 2: sale alerts, settings and summaries", async (t) => {
     prisma.notification.findMany({ where: { userId: user.id, ...(type && { type }) }, orderBy: { createdAt: "desc" } });
 
   const shop = (await ownerApi("POST", "/shops", { name: "Ada Phones", phone: "08000099911", type: "ONLINE" })).body.shop;
-  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", phone: "08000099912", role: "STAFF" });
-  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Ngozi", phone: "08000099913", role: "MANAGER" });
+  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", email: "p2-staff@afia.test", role: "STAFF" });
+  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Ngozi", email: "p2-manager@afia.test", role: "MANAGER" });
   const product = (await ownerApi("POST", `/shops/${shop.id}/products`, { name: "Charger", priceKobo: 500_000, quantity: 50 })).body.product;
   const sell = (api, qty = 1) =>
     api("POST", `/shops/${shop.id}/invoices`, { items: [{ productId: product.id, quantity: qty }], paid: { method: "CASH" } });
@@ -411,7 +411,7 @@ test("phase 2: close of day and transfer confirmation", async (t) => {
   });
 
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi" } });
+  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi", email: "p2-staff@afia.test", emailVerifiedAt: new Date() } });
   const call = (user) => async (method, path, body) => {
     const res = await fetch(`${server.base}/api${path}`, {
       method,
@@ -424,7 +424,7 @@ test("phase 2: close of day and transfer confirmation", async (t) => {
   const ownerApi = call(owner);
   const staffApi = call(staff);
   const shop = (await ownerApi("POST", "/shops", { name: "Ada Mart", phone: "08000099911", type: "ONLINE" })).body.shop;
-  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", phone: "08000099912", role: "STAFF" });
+  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", email: "p2-staff@afia.test", role: "STAFF" });
   const p = (await ownerApi("POST", `/shops/${shop.id}/products`, { name: "Rice", priceKobo: 100_000, quantity: 100 })).body.product;
   const sell = (api, qty, method) =>
     api("POST", `/shops/${shop.id}/invoices`, { items: [{ productId: p.id, quantity: qty }], paid: { method } });
@@ -505,7 +505,7 @@ test("phase 2: stock counts, clock in/out, instant suspend", async (t) => {
   });
 
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi" } });
+  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi", email: "p2-staff@afia.test", emailVerifiedAt: new Date() } });
   const call = (user) => async (method, path, body) => {
     const res = await fetch(`${server.base}/api${path}`, {
       method,
@@ -519,7 +519,7 @@ test("phase 2: stock counts, clock in/out, instant suspend", async (t) => {
   const staffApi = call(staff);
   // Pin at Ogbete-ish coordinates.
   const shop = (await ownerApi("POST", "/shops", { name: "Ada Spare Parts", phone: "08000099911", latitude: 6.44, longitude: 7.5 })).body.shop;
-  const member = (await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", phone: "08000099912", role: "STAFF" })).body.member;
+  const member = (await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", email: "p2-staff@afia.test", role: "STAFF" })).body.member;
   const plug = (await ownerApi("POST", `/shops/${shop.id}/products`, { name: "Spark plug", priceKobo: 200_000, quantity: 10 })).body.product;
   const tyre = (
     await ownerApi("POST", `/shops/${shop.id}/products`, {
@@ -624,7 +624,7 @@ test("phase 2: shared shop phone with PINs, staff board", async (t) => {
   });
 
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi" } });
+  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi", email: "p2-staff@afia.test", emailVerifiedAt: new Date() } });
   const request = async (method, path, { token, cookie, body } = {}) => {
     const headers = { "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -637,7 +637,7 @@ test("phase 2: shared shop phone with PINs, staff board", async (t) => {
   const staffToken = signAccessToken(staff);
   const shop = (await request("POST", "/shops", { token: ownerToken, body: { name: "Ada Spare Parts", phone: "08000099911", type: "ONLINE" } })).body.shop;
   const other = (await request("POST", "/shops", { token: ownerToken, body: { name: "Ada Branch 2", phone: "08000099911", type: "ONLINE" } })).body.shop;
-  const member = (await request("POST", `/shops/${shop.id}/members`, { token: ownerToken, body: { name: "Chidi", phone: "08000099912", role: "STAFF" } })).body.member;
+  const member = (await request("POST", `/shops/${shop.id}/members`, { token: ownerToken, body: { name: "Chidi", email: "p2-staff@afia.test", role: "STAFF" } })).body.member;
   const plug = (await request("POST", `/shops/${shop.id}/products`, { token: ownerToken, body: { name: "Spark plug", priceKobo: 200_000, quantity: 10 } })).body.product;
 
   // PINs: weak ones refused; each person sets their own.
@@ -715,7 +715,7 @@ test("phase 2: credit sales, part payments, debtors book", async (t) => {
     await cleanup();
   });
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi" } });
+  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi", email: "p2-staff@afia.test", emailVerifiedAt: new Date() } });
   const call = (user) => async (method, path, body) => {
     const res = await fetch(`${server.base}/api${path}`, {
       method,
@@ -728,7 +728,7 @@ test("phase 2: credit sales, part payments, debtors book", async (t) => {
   const ownerApi = call(owner);
   const staffApi = call(staff);
   const shop = (await ownerApi("POST", "/shops", { name: "Ada Mart", phone: "08000099911", type: "ONLINE" })).body.shop;
-  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", phone: "08000099912", role: "STAFF" });
+  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", email: "p2-staff@afia.test", role: "STAFF" });
   const rice = (await ownerApi("POST", `/shops/${shop.id}/products`, { name: "Rice", priceKobo: 1_000_000, quantity: 10 })).body.product;
   const stock = async () => (await prisma.product.findUnique({ where: { id: rice.id } })).quantity;
   const customer = { name: "Mama Ngozi", phone: "08031234567" };
@@ -815,7 +815,7 @@ test("phase 2: expenses and profit", async (t) => {
     await cleanup();
   });
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi" } });
+  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi", email: "p2-staff@afia.test", emailVerifiedAt: new Date() } });
   const call = (user) => async (method, path, body) => {
     const res = await fetch(`${server.base}/api${path}`, {
       method,
@@ -828,7 +828,7 @@ test("phase 2: expenses and profit", async (t) => {
   const ownerApi = call(owner);
   const staffApi = call(staff);
   const shop = (await ownerApi("POST", "/shops", { name: "Ada Mart", phone: "08000099911", type: "ONLINE" })).body.shop;
-  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", phone: "08000099912", role: "STAFF" });
+  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", email: "p2-staff@afia.test", role: "STAFF" });
   // Bought at ₦6,000, sells at ₦10,000.
   const rice = (await ownerApi("POST", `/shops/${shop.id}/products`, { name: "Rice", priceKobo: 1_000_000, costKobo: 600_000, quantity: 20 })).body.product;
   const plain = (await ownerApi("POST", `/shops/${shop.id}/products`, { name: "Salt", priceKobo: 50_000, quantity: 20 })).body.product;
@@ -885,7 +885,7 @@ test("phase 2: suppliers and purchases", async (t) => {
     await cleanup();
   });
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi" } });
+  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi", email: "p2-staff@afia.test", emailVerifiedAt: new Date() } });
   const call = (user) => async (method, path, body) => {
     const res = await fetch(`${server.base}/api${path}`, {
       method,
@@ -898,7 +898,7 @@ test("phase 2: suppliers and purchases", async (t) => {
   const ownerApi = call(owner);
   const staffApi = call(staff);
   const shop = (await ownerApi("POST", "/shops", { name: "Ada Mart", phone: "08000099911", type: "ONLINE" })).body.shop;
-  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", phone: "08000099912", role: "STAFF" });
+  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", email: "p2-staff@afia.test", role: "STAFF" });
   const rice = (await ownerApi("POST", `/shops/${shop.id}/products`, { name: "Rice", priceKobo: 1_000_000, costKobo: 600_000, quantity: 2 })).body.product;
   const tyre = (
     await ownerApi("POST", `/shops/${shop.id}/products`, {
@@ -960,7 +960,7 @@ test("phase 2: barcodes and exports", async (t) => {
     await cleanup();
   });
   const owner = await prisma.user.create({ data: { phone: PHONES.owner, name: "Ada" } });
-  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi" } });
+  const staff = await prisma.user.create({ data: { phone: PHONES.staff, name: "Chidi", email: "p2-staff@afia.test", emailVerifiedAt: new Date() } });
   const call = (user) => async (method, path, body) => {
     const res = await fetch(`${server.base}/api${path}`, {
       method,
@@ -974,7 +974,7 @@ test("phase 2: barcodes and exports", async (t) => {
   const ownerApi = call(owner);
   const staffApi = call(staff);
   const shop = (await ownerApi("POST", "/shops", { name: "Ada Mart", phone: "08000099911", type: "ONLINE" })).body.shop;
-  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", phone: "08000099912", role: "STAFF" });
+  await ownerApi("POST", `/shops/${shop.id}/members`, { name: "Chidi", email: "p2-staff@afia.test", role: "STAFF" });
 
   const milk = (await ownerApi("POST", `/shops/${shop.id}/products`, { name: "Peak Milk", priceKobo: 50_000, costKobo: 40_000, quantity: 10, barcode: "6151100012345" })).body.product;
   assert.equal(milk.barcode, "6151100012345");

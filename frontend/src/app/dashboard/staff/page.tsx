@@ -69,7 +69,7 @@ export default function StaffPage() {
           className="mt-10"
           icon={<Users className="size-7" />}
           title="No staff yet"
-          body="Add your sales staff with their phone number. They log in on their own phone, and every sale they record shows up for you."
+          body="Add your sales staff with their email. They log in with it on their own phone, and every sale they record shows up for you."
           action={<Button onClick={() => setInviting(true)}>Add staff</Button>}
         />
       ) : (
@@ -79,7 +79,7 @@ export default function StaffPage() {
               <Avatar name={m.name} className={cn("size-11", m.status === "SUSPENDED" && "opacity-40 grayscale")} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{m.name}</span>
-                <span className="block truncate text-sm text-stone-500">{localPhone(m.phone)}</span>
+                <span className="block truncate text-sm text-stone-500">{contactLine(m)}</span>
               </span>
               <MemberBadges member={m} />
               <ChevronRight className="size-5 text-stone-400" />
@@ -138,24 +138,29 @@ function RolePicker({ value, onChange }: { value: MemberRole; onChange: (r: Memb
   );
 }
 
-const inviteMessage = (name: string, shopName: string, origin: string) =>
-  `Hi ${name}, I've added you to ${shopName} on Afia. Open ${origin}/login and log in with this phone number to start recording sales.`;
+// The email they log in with, or the phone on older invites.
+const contactLine = (m: ShopMember) => m.email ?? (m.phone ? localPhone(m.phone) : "");
+
+const inviteMessage = (name: string, shopName: string, email: string, origin: string) =>
+  `Hi ${name}, I've added you to ${shopName} on Afia. Open ${origin}/login and log in with ${email} to start recording sales. New to Afia? Tap "Create an account" and use that same email.`;
 
 function InviteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const { shop, shops, shopPath } = useSeller();
   const toast = useToast();
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<MemberRole>("STAFF");
   // Other branches this owner runs; the same person can be added to several at once.
   const [also, setAlso] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<{ name: string; phone: string } | null>(null);
+  const [sent, setSent] = useState<{ name: string; email: string; phone: string | null } | null>(null);
   const otherBranches = shops.filter((s) => s.id !== shop?.id && s.myRole === "OWNER");
 
   const reset = () => {
     setName("");
+    setEmail("");
     setPhone("");
     setRole("STAFF");
     setAlso([]);
@@ -167,7 +172,7 @@ function InviteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
     setSaving(true);
     setError(null);
     try {
-      const body = { name, phone, role };
+      const body = { name, email, ...(phone.trim() && { phone }), role };
       const created = await api<{ member: ShopMember }>(shopPath("/members"), { method: "POST", auth: true, body });
       const failed: string[] = [];
       for (const id of also) {
@@ -179,7 +184,7 @@ function InviteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
       }
       if (failed.length) toast(`Couldn't add to ${failed.join(", ")}`, "error");
       onDone();
-      setSent({ name: created.member.name, phone: created.member.phone });
+      setSent({ name: created.member.name, email: created.member.email ?? email.trim().toLowerCase(), phone: created.member.phone });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -196,12 +201,12 @@ function InviteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
     return (
       <Sheet open={open} onClose={close} title={`${sent.name} is added`}>
         <p className="text-stone-600">
-          Send them the link so they can log in with <span className="font-semibold text-ink">{localPhone(sent.phone)}</span>. Their sales will show up on
-          your dashboard.
+          They log in with <span className="font-semibold text-ink">{sent.email}</span>. We&apos;ve emailed them how. New to Afia? They choose
+          &ldquo;Create an account&rdquo; with that same email. Their sales will show up on your dashboard.
         </p>
         <div className="mt-5 grid gap-2">
           <a
-            href={whatsappUrl(sent.phone, inviteMessage(sent.name, shop?.name ?? "my shop", window.location.origin))}
+            href={whatsappUrl(sent.phone ?? "", inviteMessage(sent.name, shop?.name ?? "my shop", sent.email, window.location.origin))}
             target="_blank"
             rel="noreferrer"
             className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#25D366] font-semibold text-white"
@@ -222,7 +227,7 @@ function InviteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
       onClose={close}
       title="Add staff"
       footer={
-        <Button className="w-full" size="lg" loading={saving} disabled={name.trim().length < 2 || phone.replace(/\D/g, "").length < 10} onClick={submit}>
+        <Button className="w-full" size="lg" loading={saving} disabled={name.trim().length < 2 || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={submit}>
           Add {name.trim() ? name.trim().split(" ")[0] : "staff"}
         </Button>
       }
@@ -231,7 +236,10 @@ function InviteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
         <Field label="Name" htmlFor="staff-name">
           <Input id="staff-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Chidi" autoFocus />
         </Field>
-        <Field label="Phone number" hint="They log in with this number. No passwords to share." htmlFor="staff-phone">
+        <Field label="Email" hint="They log in with this email. We'll email them how to start." htmlFor="staff-email">
+          <Input id="staff-email" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="chidi@gmail.com" />
+        </Field>
+        <Field label="Phone number" optional hint="Only to send them the invite on WhatsApp." htmlFor="staff-phone">
           <Input id="staff-phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0803 123 4567" />
         </Field>
         <Field label="What can they do?">
@@ -290,7 +298,7 @@ function MemberSheet({ member, onClose, onDone }: { member: ShopMember; onClose:
         <div className="flex items-center gap-3">
           <Avatar name={member.name} className="size-12" />
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">{localPhone(member.phone)}</p>
+            <p className="truncate font-semibold">{contactLine(member)}</p>
             <p className="text-sm text-stone-500">
               {member.status === "INVITED" ? `Added ${relativeDay(member.createdAt)} · not logged in yet` : member.joinedAt ? `Joined ${relativeDay(member.joinedAt)}` : ""}
             </p>

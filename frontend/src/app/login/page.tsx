@@ -213,6 +213,7 @@ function Login() {
               <EmailLogin
                 emailCodes={Boolean(options?.emailCodes)}
                 finish={finish}
+                initialEmail={(params.get("email") ?? "").trim().slice(0, 254)}
               />
             </>
           )}

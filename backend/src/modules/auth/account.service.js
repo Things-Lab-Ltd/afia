@@ -32,9 +32,9 @@ const checkPassword = (password, email) => {
   if (problem) throw new AppError(400, problem, [problem], "WEAK_PASSWORD");
 };
 
-// Staff invites are by phone number, so they attach once the account has one.
+// Staff invites (by email, or older ones by phone) attach to the account on login.
 const afterLogin = async (user) => {
-  if (user.phone) await linkInvites(user);
+  await linkInvites(user);
   return prisma.user.findUnique({ where: { id: user.id } });
 };
 
@@ -71,7 +71,7 @@ const provenEmailAccount = async (email, extra = {}) => {
 // ---- Email + password ----
 
 const DAY = 24 * 60 * MINUTE;
-const MAIL_OFF_SIGNUP = "Signing up with email isn't available yet. Use your phone number or Google instead.";
+const MAIL_OFF_SIGNUP = "Signing up with email isn't available right now. Try again in a little while, or use Google.";
 
 // A sign-up waits in its emailed code until the code is entered. Keeps only the newest pending copy
 // per email, and clears any left more than a day ago (the sign-up has to start again after that).
@@ -169,7 +169,7 @@ const passwordLogin = async ({ email, password }, ip) => {
   if (!(await verifyPassword(password, user.passwordHash))) throw new AppError(401, WRONG_LOGIN);
   // Right password, email never confirmed: no way in until the emailed code is entered.
   if (!user.emailVerifiedAt) {
-    if (!mailAvailable()) throw new AppError(503, "Your email isn't confirmed, and email isn't available yet. Log in with your phone number or Google instead.", undefined, "MAIL_OFF");
+    if (!mailAvailable()) throw new AppError(503, "Your email isn't confirmed, and email isn't available right now. Try again in a little while, or log in with Google.", undefined, "MAIL_OFF");
     await sendSignupCode(email, { passwordHash: user.passwordHash, name: user.name });
     throw new AppError(403, `Confirm your email first. We sent a 6-digit code to ${email}.`, undefined, "EMAIL_UNVERIFIED");
   }
@@ -194,7 +194,7 @@ const codeLogin = async ({ email, code }) => {
 // Always answers the same way, so it can't be used to find out who has an account.
 const sendResetCode = async (email, ip) => {
   await limit(`reset:ip:${ip}`, 10, 60 * MINUTE);
-  if (!mailAvailable()) throw new AppError(503, "Resetting by email isn't available yet. Log in with your phone number or Google, then set a new password under Account.", undefined, "MAIL_OFF");
+  if (!mailAvailable()) throw new AppError(503, "Resetting by email isn't available right now. Try again in a little while, or log in with Google and set a new password under Account.", undefined, "MAIL_OFF");
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (user) await requestEmailCode(email, "RESET_PASSWORD");
 };

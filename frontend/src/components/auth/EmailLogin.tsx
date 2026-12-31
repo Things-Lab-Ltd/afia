@@ -17,11 +17,12 @@ const RESEND_AFTER = 30;
 
 // Email on the login page: log in with a password, make an account (opened only once the code we
 // email is entered), reset a forgotten password, or get a code by email instead.
-export default function EmailLogin({ emailCodes, finish }: { emailCodes: boolean; finish: (pending: Promise<Session>) => Promise<void> }) {
+export default function EmailLogin({ emailCodes, finish, initialEmail = "" }: { emailCodes: boolean; finish: (pending: Promise<Session>) => Promise<void>; initialEmail?: string }) {
   const { signIn } = useAuth();
   const toast = useToast();
   const [mode, setMode] = useState<Mode>("login");
-  const [email, setEmail] = useState("");
+  // Staff invite emails link here with ?email= so the address they were added with is filled in.
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [code, setCode] = useState("");

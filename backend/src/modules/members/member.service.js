@@ -3,6 +3,9 @@ const AppError = require("../../utils/AppError");
 const { getShopAccess } = require("../access/access.service");
 const { logActivity } = require("../activity/activity.service");
 const bus = require("../realtime/bus");
+const { sendMail, mailAvailable } = require("../auth/mail.service");
+const { renderEmail } = require("../../services/emailTemplate");
+const { appUrl } = require("../../utils/appUrl");
 const { closeOpenShifts } = require("../shifts/shift.service");
 
 const ROLE_LABEL = { MANAGER: "manager", STAFF: "sales staff" };
@@ -10,6 +13,7 @@ const ROLE_LABEL = { MANAGER: "manager", STAFF: "sales staff" };
 const memberSelect = {
   id: true,
   name: true,
+  email: true,
   phone: true,
   role: true,
   status: true,
@@ -23,21 +27,50 @@ const listMembers = async (shopId, userId) => {
   return prisma.shopMember.findMany({ where: { shopId }, orderBy: { createdAt: "asc" }, select: memberSelect });
 };
 
-const inviteMember = async (shopId, user, { name, phone, role }) => {
-  const { shop } = await getShopAccess(shopId, user.id, "staff.manage");
-  const owner = await prisma.user.findUnique({ where: { id: shop.ownerId }, select: { phone: true } });
-  if (owner.phone === phone) throw new AppError(400, "That's the owner's number");
+// Tells the new staff member which email to log in (or sign up) with. Best effort: the owner can
+// also send the invite on WhatsApp, and the invite works without the email.
+const sendInviteEmail = async ({ email, name, shopName, role, invitedBy }) => {
+  try {
+    if (!mailAvailable()) return;
+    const url = appUrl(`/login?email=${encodeURIComponent(email)}`);
+    const line = `${invitedBy ? `${invitedBy} added you` : "You were added"} to ${shopName} on Afia as ${ROLE_LABEL[role]}.`;
+    const how = `Log in with this email (${email}) to start recording sales. New to Afia? Choose "Create an account" and use this same email.`;
+    await sendMail({
+      to: email,
+      subject: `You've been added to ${shopName} on Afia`,
+      ...renderEmail({
+        preheader: line,
+        tag: "Staff invite",
+        tone: "brand",
+        heading: `Hi ${name}, welcome to ${shopName}`,
+        paragraphs: [line, how],
+        button: { label: "Open Afia", url },
+        reason: "You got this email because a shop on Afia added this address to its staff.",
+        text: `${line}\n\n${how}\n\n${url}`,
+      }),
+    });
+  } catch (err) {
+    console.error("[mail] staff invite failed:", err.message);
+  }
+};
 
-  const existing = await prisma.shopMember.findUnique({ where: { shopId_phone: { shopId, phone } } });
+const inviteMember = async (shopId, user, { name, email, phone = null, role }) => {
+  const { shop } = await getShopAccess(shopId, user.id, "staff.manage");
+  const owner = await prisma.user.findUnique({ where: { id: shop.ownerId }, select: { email: true } });
+  if (owner.email === email) throw new AppError(400, "That's the owner's email", { email: "That's the owner's email" });
+
+  const existing = await prisma.shopMember.findFirst({ where: { shopId, OR: [{ email }, ...(phone ? [{ phone }] : [])] } });
   if (existing) throw new AppError(409, `${existing.name} is already on this shop's staff list`);
 
-  // Someone who already has an Afia account can start straight away; others are linked when they first log in.
-  const account = await prisma.user.findUnique({ where: { phone }, select: { id: true } });
-  return prisma.$transaction(async (tx) => {
-    const member = await tx.shopMember.create({
+  // Someone who already has an Afia account with this email (confirmed) can start straight away;
+  // others are linked when they first log in with it.
+  const account = await prisma.user.findFirst({ where: { email, emailVerifiedAt: { not: null } }, select: { id: true } });
+  const member = await prisma.$transaction(async (tx) => {
+    const created = await tx.shopMember.create({
       data: {
         shopId,
         name,
+        email,
         phone,
         role,
         userId: account?.id ?? null,
@@ -52,11 +85,14 @@ const inviteMember = async (shopId, user, { name, phone, role }) => {
       actor: user,
       action: "staff.invited",
       entityType: "member",
-      entityId: member.id,
+      entityId: created.id,
       summary: `Added ${name} as ${ROLE_LABEL[role]}`,
     });
-    return member;
+    if (account) await bus.publish(tx, [account.id], { type: "access", shopId });
+    return created;
   });
+  await sendInviteEmail({ email, name, shopName: shop.name, role, invitedBy: user.name });
+  return member;
 };
 
 const loadMember = async (shopId, memberId) => {
@@ -121,11 +157,13 @@ const removeMember = async (shopId, memberId, user) => {
   });
 };
 
-// Called after login: connects invitations sent to this phone number to the account.
+// Called after login: connects invitations sent to this person's confirmed email (or, for older
+// invites, a phone number proven on the account) to the account.
 const linkInvites = async (user) => {
-  // Invites are by phone; an account without one has nothing to link (and must never match phone: null).
-  if (!user.phone) return;
-  const pending = await prisma.shopMember.findMany({ where: { phone: user.phone, userId: null }, select: { id: true, name: true, status: true } });
+  // Only proven contacts match, and never a null one.
+  const match = [...(user.email && user.emailVerifiedAt ? [{ email: user.email }] : []), ...(user.phone ? [{ phone: user.phone }] : [])];
+  if (!match.length) return;
+  const pending = await prisma.shopMember.findMany({ where: { userId: null, OR: match }, select: { id: true, name: true, status: true } });
   if (!pending.length) return;
   const now = new Date();
   await prisma.$transaction([

@@ -674,7 +674,10 @@ model ShopMember {
   shop        Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
   userId      String?
   user        User?        @relation("MemberUser", fields: [userId], references: [id], onDelete: SetNull)
-  phone       String
+  // Staff are invited by email and linked when they log in with it (confirmed). phone: older,
+  // phone-based invites, or an optional number the owner added to send the invite on WhatsApp.
+  email       String?
+  phone       String?
   name        String
   role        MemberRole   @default(STAFF)
   status      MemberStatus @default(INVITED)
@@ -685,8 +688,10 @@ model ShopMember {
   updatedAt   DateTime     @updatedAt
 
   @@unique([shopId, phone])
+  @@unique([shopId, email])
   @@index([userId])
   @@index([phone])
+  @@index([email])
 }
 
 // Who did what, when. Rows can't be changed or deleted (enforced by a database trigger),
