@@ -159,13 +159,8 @@ function Orders() {
     return (
       <EmptyState
         icon={<ReceiptText className="size-7" />}
-        title="Add your phone number to see your orders"
-        body="Shops record orders and receipts by phone number. Add yours, and every order placed with it shows up here."
-        action={
-          <Link href="/account/security" className="font-semibold text-brand-700">
-            Add phone number
-          </Link>
-        }
+        title="Your orders will show here"
+        body="Shops record orders and receipts by phone number. Linking them to your account is coming soon."
       />
     );
   }

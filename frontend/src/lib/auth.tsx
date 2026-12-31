@@ -33,8 +33,6 @@ interface AuthState {
   shopPhone: ShopPhoneInfo | null;
   // The signed-in person got here with a PIN on the shop phone.
   onShopPhone: boolean;
-  requestCode: (phone: string) => Promise<void>;
-  verifyCode: (phone: string, code: string) => Promise<User>;
   // Any login that answers with a session: email + password, email code, Google, password reset.
   signIn: (path: string, body: unknown) => Promise<Session>;
   setUser: (user: User) => void;
@@ -83,21 +81,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const requestCode = useCallback(async (phone: string) => {
-    await api("/api/auth/otp/request", { method: "POST", body: { phone } });
-  }, []);
-
-  const verifyCode = useCallback(async (phone: string, code: string) => {
-    const data = await api<{ accessToken: string; user: User }>("/api/auth/otp/verify", {
-      method: "POST",
-      body: { phone, code },
-    });
-    setAccessToken(data.accessToken);
-    setUser(data.user);
-    rememberUser(data.user);
-    return data.user;
-  }, []);
-
   const signIn = useCallback(async (path: string, body: unknown) => {
     const data = await api<Session>(path, { method: "POST", body });
     setAccessToken(data.accessToken);
@@ -129,8 +112,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, shopPhone, onShopPhone, requestCode, verifyCode, signIn, setUser, logout, unlock, lock, loadShopPhone }),
-    [user, loading, shopPhone, onShopPhone, requestCode, verifyCode, signIn, logout, unlock, lock, loadShopPhone]
+    () => ({ user, loading, shopPhone, onShopPhone, signIn, setUser, logout, unlock, lock, loadShopPhone }),
+    [user, loading, shopPhone, onShopPhone, signIn, logout, unlock, lock, loadShopPhone]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

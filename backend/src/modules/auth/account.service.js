@@ -5,7 +5,7 @@ const { hashPassword, verifyPassword, needsRehash, burnTime, passwordProblem } =
 const { requestEmailCode, verifyEmailCode } = require("./emailCode.service");
 const { requestOtp, verifyOtp } = require("./otp.service");
 const { mailAvailable } = require("./mail.service");
-const { smsAvailable } = require("./sms.service");
+const { phoneLoginOn } = require("./phoneLogin");
 const google = require("./google");
 const { linkInvites } = require("../members/member.service");
 const { sendSecurityEmail } = require("./securityEmail");
@@ -25,7 +25,7 @@ const publicUser = (u) => ({
   google: Boolean(u.googleId),
 });
 
-const options = () => ({ google: google.available() ? { clientId: process.env.GOOGLE_CLIENT_ID } : null, emailCodes: mailAvailable(), phoneCodes: smsAvailable() });
+const options = () => ({ google: google.available() ? { clientId: process.env.GOOGLE_CLIENT_ID } : null, emailCodes: mailAvailable(), phoneCodes: phoneLoginOn() });
 
 const checkPassword = (password, email) => {
   const problem = passwordProblem(password, { email });
@@ -251,7 +251,8 @@ const linkGoogle = async (user, { credential }) => {
 
 const unlinkGoogle = async (user) => {
   if (!user.googleId) return { user };
-  if (!user.phone && !user.passwordHash) throw new AppError(400, "Add a phone number or a password first, so you can still log in.");
+  // A phone only counts as a way back in while phone login is on.
+  if (!(user.phone && phoneLoginOn()) && !user.passwordHash) throw new AppError(400, "Set a password first, so you can still log in.");
   const updated = await prisma.user.update({ where: { id: user.id }, data: { googleId: null } });
   await sendSecurityEmail(updated, "googleDisconnected");
   return { user: updated };

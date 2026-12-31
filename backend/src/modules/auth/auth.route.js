@@ -4,11 +4,13 @@ const { requireAuth } = require("../../middleware/auth.middleware");
 const schemas = require("./auth.schemas");
 const { requestOtpSchema, verifyOtpSchema, updateMeSchema } = schemas;
 const controller = require("./auth.controller");
+const { requirePhoneLogin } = require("./phoneLogin");
 
 const router = express.Router();
 
-router.post("/otp/request", validateRequest(requestOtpSchema), controller.sendCode);
-router.post("/otp/verify", validateRequest(verifyOtpSchema), controller.verifyCode);
+// Phone + SMS code login is off for now (see phoneLogin.js).
+router.post("/otp/request", requirePhoneLogin, validateRequest(requestOtpSchema), controller.sendCode);
+router.post("/otp/verify", requirePhoneLogin, validateRequest(verifyOtpSchema), controller.verifyCode);
 // Which ways to log in are switched on (Google needs GOOGLE_CLIENT_ID; email codes need email set up).
 router.get("/options", controller.options);
 router.post("/signup", validateRequest(schemas.signupSchema), controller.signup);
@@ -29,8 +31,8 @@ router.put("/me/email", requireAuth, validateRequest(schemas.changeEmailSchema),
 router.put("/me/password", requireAuth, validateRequest(schemas.changePasswordSchema), controller.changePassword);
 router.post("/me/email/code", requireAuth, controller.sendVerifyCode);
 router.post("/me/email/verify", requireAuth, validateRequest(schemas.codeOnlySchema), controller.verifyEmail);
-router.post("/me/phone/code", requireAuth, validateRequest(schemas.phoneOnlySchema), controller.sendPhoneCode);
-router.post("/me/phone", requireAuth, validateRequest(schemas.addPhoneSchema), controller.addPhone);
+router.post("/me/phone/code", requirePhoneLogin, requireAuth, validateRequest(schemas.phoneOnlySchema), controller.sendPhoneCode);
+router.post("/me/phone", requirePhoneLogin, requireAuth, validateRequest(schemas.addPhoneSchema), controller.addPhone);
 
 router.post("/refresh", controller.refresh);
 router.post("/logout", controller.logout);

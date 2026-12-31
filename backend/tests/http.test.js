@@ -28,13 +28,30 @@ test("unknown routes return JSON 404", async () => {
   assert.equal((await res.json()).message, "Not found");
 });
 
+test("phone login is off unless PHONE_LOGIN=on: the routes refuse and options say so", async () => {
+  const saved = process.env.PHONE_LOGIN;
+  delete process.env.PHONE_LOGIN;
+  try {
+    for (const path of ["/api/auth/otp/request", "/api/auth/otp/verify", "/api/auth/me/phone/code", "/api/auth/me/phone"]) {
+      const res = await call(path, { method: "POST", body: JSON.stringify({ phone: "08031234567", code: "123456" }) });
+      assert.equal(res.status, 404, path);
+      assert.equal((await res.json()).code, "PHONE_LOGIN_OFF", path);
+    }
+    assert.equal((await (await call("/api/auth/options")).json()).phoneCodes, false);
+  } finally {
+    if (saved !== undefined) process.env.PHONE_LOGIN = saved;
+  }
+});
+
 test("OTP request rejects a bad phone number", async () => {
+  process.env.PHONE_LOGIN = "on";
   const res = await call("/api/auth/otp/request", { method: "POST", body: JSON.stringify({ phone: "12345" }) });
   assert.equal(res.status, 400);
   assert.match((await res.json()).errors[0], /valid Nigerian mobile number/);
 });
 
 test("OTP verify rejects a code that isn't 6 digits", async () => {
+  process.env.PHONE_LOGIN = "on";
   const res = await call("/api/auth/otp/verify", {
     method: "POST",
     body: JSON.stringify({ phone: "08031234567", code: "12ab" }),
@@ -43,7 +60,7 @@ test("OTP verify rejects a code that isn't 6 digits", async () => {
 });
 
 test("malformed JSON gets a 400, not a 500", async () => {
-  const res = await call("/api/auth/otp/request", { method: "POST", body: "{bad" });
+  const res = await call("/api/auth/password/login", { method: "POST", body: "{bad" });
   assert.equal(res.status, 400);
 });
 

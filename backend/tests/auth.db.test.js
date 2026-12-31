@@ -7,6 +7,8 @@ const { signAccessToken } = require("../src/modules/auth/token.service");
 const google = require("../src/modules/auth/google");
 const { hashEmailCode } = require("../src/modules/auth/emailCode.service");
 const { hashCode } = require("../src/modules/auth/otp.service");
+// Phone login is off by default; these tests cover it for the day it is switched back on.
+process.env.PHONE_LOGIN = "on";
 const { hashPassword, verifyPassword, needsRehash, passwordProblem } = require("../src/modules/auth/password");
 
 // Own emails and phones: test files run in parallel and each cleans up its own users.

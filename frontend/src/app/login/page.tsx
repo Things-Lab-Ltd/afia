@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { safeNext } from "@/lib/config";
 import {
-  ArrowLeft,
   BadgeCheck,
   Bell,
   MapPin,
@@ -18,16 +17,12 @@ import { useAuth } from "@/lib/auth";
 import { localPhone } from "@/lib/format";
 import { useAuthOptions } from "@/lib/authOptions";
 import type { Session } from "@/lib/types";
-import OtpInput from "@/components/OtpInput";
 import GoogleButton from "@/components/GoogleButton";
 import EmailLogin from "@/components/auth/EmailLogin";
 import { Button } from "@/components/ui/Button";
-import { Segmented } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 import Logo from "@/components/brand/Logo";
 import ParentCredit from "@/components/brand/ParentCredit";
-
-const RESEND_AFTER = 30;
 
 export default function LoginPage() {
   return (
@@ -60,26 +55,9 @@ function Login() {
       .catch(() => 0);
     router.replace(shops > 0 ? "/dashboard" : "/account");
   }, [next, asSeller, router]);
-  const { user, loading, requestCode, verifyCode, signIn, logout } = useAuth();
+  const { user, loading, signIn, logout } = useAuth();
   const options = useAuthOptions();
   const toast = useToast();
-  const [picked, setMethod] = useState<"phone" | "email">("phone");
-  // Phone login needs an SMS provider. Until there is one, only email (and Google) are offered.
-  const phoneOn = Boolean(options?.phoneCodes);
-  const method = phoneOn ? picked : "email";
-  const [step, setStep] = useState<"phone" | "code">("phone");
-  const [phone, setPhone] = useState("");
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [wait, setWait] = useState(0);
-
-  useEffect(() => {
-    if (wait <= 0) return;
-    const t = setTimeout(() => setWait((w) => w - 1), 1000);
-    return () => clearTimeout(t);
-  }, [wait]);
-
   // Every email / Google login ends here. Errors go back to the form that started it.
   const finish = async (pending: Promise<Session>) => {
     const session = await pending.catch((err) => {
@@ -91,36 +69,6 @@ function Login() {
         "Signed in. Your old password was removed because this email had never been confirmed. Set a new one under Account → Login & security.",
       );
     done();
-  };
-
-  const sendCode = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await requestCode(phone);
-      setStep("code");
-      setCode("");
-      setWait(RESEND_AFTER);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const verify = async (value = code) => {
-    if (value.length !== 6) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await verifyCode(phone, value);
-      done();
-    } catch (err) {
-      setError(errorMessage(err));
-      setCode("");
-      setBusy(false);
-    }
   };
 
   return (
@@ -231,7 +179,8 @@ function Login() {
                 Use another account
               </Button>
             </div>
-          ) : loading && !leaving ? null : step === "phone" ? (
+          ) : loading && !leaving ? null : (
+            // Email and password only. Phone sign-in stays off until SMS codes can be sent.
             <>
               <h1 className="text-3xl font-bold">
                 {asSeller
@@ -261,127 +210,11 @@ function Login() {
                 </div>
               )}
 
-              {phoneOn && (
-                <Segmented
-                  className={options?.google ? "mt-5" : "mt-8"}
-                  value={method}
-                  onChange={(m) => {
-                    setMethod(m);
-                    setError(null);
-                  }}
-                  options={[
-                    { value: "phone", label: "Phone number" },
-                    { value: "email", label: "Email" },
-                  ]}
-                />
-              )}
-
-              {method === "phone" ? (
-                <form onSubmit={sendCode} className="mt-5">
-                  <label
-                    htmlFor="phone"
-                    className="block text-sm font-semibold"
-                  >
-                    Phone number
-                  </label>
-                  <div className="mt-1.5 flex h-14 items-center rounded-2xl bg-white ring-1 ring-inset ring-stone-200 focus-within:ring-2 focus-within:ring-brand-500">
-                    <span className="flex h-full items-center gap-1.5 border-r border-stone-200 px-4 font-semibold text-stone-600">
-                      <span aria-hidden>🇳🇬</span> +234
-                    </span>
-                    <input
-                      id="phone"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel-national"
-                      placeholder="803 123 4567"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="h-full min-w-0 flex-1 rounded-r-2xl bg-transparent px-4 text-lg font-semibold tracking-wide outline-none placeholder:font-normal placeholder:text-stone-300"
-                      required
-                      autoFocus
-                    />
-                  </div>
-                  {error && (
-                    <p className="mt-3 text-sm font-medium text-red-700">
-                      {error}
-                    </p>
-                  )}
-                  <Button
-                    type="submit"
-                    size="lg"
-                    className="mt-6 w-full"
-                    loading={busy}
-                  >
-                    Send code
-                  </Button>
-                  <p className="mt-4 text-center text-xs text-stone-500">
-                    We&apos;ll text you a 6-digit code. Standard SMS rates may
-                    apply.
-                  </p>
-                </form>
-              ) : (
-                <>
-                  <EmailLogin
-                    emailCodes={Boolean(options?.emailCodes)}
-                    finish={finish}
-                  />
-                  {options && !phoneOn && (
-                    <p className="mt-6 text-center text-xs text-stone-400">
-                      Signing in with a phone number is coming soon.
-                    </p>
-                  )}
-                </>
-              )}
+              <EmailLogin
+                emailCodes={Boolean(options?.emailCodes)}
+                finish={finish}
+              />
             </>
-          ) : (
-            <div>
-              <button
-                type="button"
-                onClick={() => setStep("phone")}
-                className="-ml-2 mb-6 flex items-center gap-1 rounded-full px-2 py-1 text-sm font-semibold text-stone-600 hover:bg-stone-100"
-              >
-                <ArrowLeft className="size-4" /> Change number
-              </button>
-              <h1 className="text-3xl font-bold">Enter the code</h1>
-              <p className="mt-2 text-stone-600">
-                We sent 6 digits to{" "}
-                <span className="font-semibold text-ink">{phone}</span>
-              </p>
-              <div className="mt-8">
-                <OtpInput
-                  value={code}
-                  onChange={setCode}
-                  onComplete={verify}
-                  disabled={busy}
-                />
-              </div>
-              {error && (
-                <p className="mt-3 text-sm font-medium text-red-700">{error}</p>
-              )}
-              <Button
-                size="lg"
-                className="mt-6 w-full"
-                loading={busy}
-                disabled={code.length !== 6}
-                onClick={() => verify()}
-              >
-                Continue
-              </Button>
-              <p className="mt-5 text-center text-sm text-stone-500">
-                {wait > 0 ? (
-                  <>Resend code in 0:{String(wait).padStart(2, "0")}</>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => sendCode()}
-                    disabled={busy}
-                    className="font-semibold text-brand-700"
-                  >
-                    Resend code
-                  </button>
-                )}
-              </p>
-            </div>
           )}
         </div>
       </section>

@@ -1,20 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  BadgeCheck,
-  Mail,
-  Phone,
-  ShieldCheck,
-  Store,
-} from "lucide-react";
+import { ArrowLeft, BadgeCheck, Mail, ShieldCheck, Store } from "lucide-react";
 import { ApiError, api, errorMessage, setAccessToken } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useAuthOptions } from "@/lib/authOptions";
-import { localPhone } from "@/lib/format";
 import type { Session, User } from "@/lib/types";
 import GoogleButton from "@/components/GoogleButton";
 import OtpInput from "@/components/OtpInput";
@@ -24,7 +15,7 @@ import { Badge, Card, EmptyState } from "@/components/ui/Display";
 import { Field, Input } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 
-// Every way this person can log in: phone, email + password, Google. Add, change or remove them.
+// Every way this person can log in: email + password, Google. (No phone login until SMS codes can be sent.) Add, change or remove them.
 export default function LoginMethods() {
   const { user, loading, onShopPhone, setUser } = useAuth();
   const router = useRouter();
@@ -47,9 +38,7 @@ export default function LoginMethods() {
       </main>
     );
   }
-  const ways = [user.phone, user.hasPassword, user.google].filter(
-    Boolean,
-  ).length;
+  const ways = [user.hasPassword, user.google].filter(Boolean).length;
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-4 pb-16">
       <header className="flex items-center gap-3">
@@ -77,11 +66,6 @@ export default function LoginMethods() {
           password.
         </p>
       )}
-      <PhoneSection
-        user={user}
-        canText={Boolean(options?.phoneCodes)}
-        onSaved={setUser}
-      />
       <EmailSection
         user={user}
         emailCodes={Boolean(options?.emailCodes)}
@@ -94,13 +78,6 @@ export default function LoginMethods() {
           onSaved={setUser}
         />
       )}
-      <p className="px-1 text-sm text-stone-500">
-        Orders you placed with your phone number show under{" "}
-        <Link href="/account" className="font-semibold text-brand-700">
-          My account
-        </Link>
-        . They need the phone number on this account.
-      </p>
     </main>
   );
 }
@@ -173,131 +150,6 @@ function Section({
   );
 }
 
-function PhoneSection({
-  user,
-  canText,
-  onSaved,
-}: {
-  user: User;
-  canText: boolean;
-  onSaved: (u: User) => void;
-}) {
-  const { busy, error, fields, run, reset } = useAction();
-  const [open, setOpen] = useState(false);
-  const [phone, setPhone] = useState("");
-  const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
-
-  const close = () => {
-    setOpen(false);
-    setSent(false);
-    setPhone("");
-    setCode("");
-    reset();
-  };
-  const confirm = (c = code) =>
-    run(async () => {
-      const { user: u } = await api<{ user: User }>("/api/auth/me/phone", {
-        method: "POST",
-        auth: true,
-        body: { phone, code: c },
-      });
-      onSaved(u);
-      close();
-    }, "Phone number saved");
-
-  return (
-    <Section
-      icon={<Phone className="size-5" />}
-      title="Phone number"
-      status={
-        !canText ? (
-          user.phone ? (
-            <>
-              {localPhone(user.phone)} · logging in by SMS code is coming soon
-            </>
-          ) : (
-            "Logging in by phone number is coming soon. Use email or Google for now."
-          )
-        ) : user.phone ? (
-          <>{localPhone(user.phone)} · log in with a code by SMS</>
-        ) : (
-          "No phone number yet. Add one to log in by SMS and see orders you placed with it."
-        )
-      }
-    >
-      {!canText ? null : !open ? (
-        <Button variant="secondary" onClick={() => setOpen(true)}>
-          {user.phone ? "Change number" : "Add phone number"}
-        </Button>
-      ) : !sent ? (
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(async () => {
-              await api("/api/auth/me/phone/code", {
-                method: "POST",
-                auth: true,
-                body: { phone },
-              });
-              setSent(true);
-            }, "Code sent by SMS");
-          }}
-        >
-          <Field label="Phone number" htmlFor="new-phone" error={fields.phone}>
-            <Input
-              id="new-phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="0803 123 4567"
-              aria-invalid={Boolean(fields.phone) || undefined}
-            />
-          </Field>
-          <Problem error={error} />
-          <div className="flex gap-2">
-            <Button type="submit" loading={busy}>
-              Text me a code
-            </Button>
-            <Button type="button" variant="ghost" onClick={close}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div className="space-y-3">
-          <p className="text-sm text-stone-600">
-            Enter the code we texted to{" "}
-            <span className="font-semibold text-ink">{phone}</span>
-          </p>
-          <OtpInput
-            value={code}
-            onChange={setCode}
-            onComplete={confirm}
-            disabled={busy}
-          />
-          <Problem error={error} />
-          <div className="flex gap-2">
-            <Button
-              loading={busy}
-              disabled={code.length !== 6}
-              onClick={() => confirm()}
-            >
-              Save number
-            </Button>
-            <Button variant="ghost" onClick={close}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
-    </Section>
-  );
-}
-
 function EmailSection({
   user,
   emailCodes,
@@ -351,7 +203,7 @@ function EmailSection({
       </span>
     </>
   ) : (
-    "No email yet. Add one with a password to log in without your phone."
+    "No email yet. Add one with a password to log in."
   );
 
   return (
@@ -596,7 +448,7 @@ function GoogleSection({
   onSaved: (u: User) => void;
 }) {
   const { busy, error, run } = useAction();
-  const canRemove = Boolean(user.phone || user.hasPassword);
+  const canRemove = Boolean(user.hasPassword);
   return (
     <Section
       icon={<GoogleMark />}
@@ -630,7 +482,7 @@ function GoogleSection({
           </Button>
           {!canRemove && (
             <p className="text-sm text-stone-500">
-              Add a phone number or a password first, so you can still log in.
+              Set a password first, so you can still log in.
             </p>
           )}
         </>
