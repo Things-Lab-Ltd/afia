@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, Skeleton } from "@/components/ui/Display";
 import { Input } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
+import { cn } from "@/components/ui/cn";
 
 type Row = { key: string; id?: string; name: string; count: number };
 let nextKey = 0;
@@ -73,8 +74,11 @@ export default function CategoriesPage() {
   };
 
   return (
-    <div className="max-w-2xl space-y-4 pb-24">
+    <div className="max-w-2xl pb-24 xl:max-w-none">
       {header}
+      {/* Big screens: the list on the left, how the buttons look on the store beside it. */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
+      <div className="min-w-0 space-y-4">
       <Card className="space-y-3 p-4">
         {rows.length === 0 ? (
           <p className="text-sm text-stone-500">
@@ -112,12 +116,27 @@ export default function CategoriesPage() {
       </Card>
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {editable ? (
-        <Button className="w-full" size="lg" loading={busy} onClick={save}>
+        <Button className="w-full sm:w-auto sm:min-w-48" size="lg" loading={busy} onClick={save}>
           Save
         </Button>
       ) : (
         <p className="text-sm text-stone-500">Only people who can edit products can change these.</p>
       )}
+      </div>
+      <Card className="hidden space-y-3 p-4 xl:sticky xl:top-6 xl:block">
+        <h2 className="font-bold">On your store page</h2>
+        <p className="text-sm text-stone-500">Buyers tap these buttons to see the products in each one, in this order.</p>
+        <div className="flex flex-wrap gap-2">
+          <span className="rounded-full bg-ink px-3 py-1.5 text-sm font-semibold text-white">All</span>
+          {rows.filter((r) => r.name.trim()).map((r) => (
+            <span key={r.key} className={cn("rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ring-stone-200", r.id && r.count === 0 ? "text-stone-400" : "text-stone-700")}>
+              {r.name.trim()}
+            </span>
+          ))}
+        </div>
+        {rows.some((r) => r.id && r.count === 0) && <p className="text-xs text-stone-500">Greyed out: no products yet, so buyers don&apos;t see it.</p>}
+      </Card>
+      </div>
     </div>
   );
 }

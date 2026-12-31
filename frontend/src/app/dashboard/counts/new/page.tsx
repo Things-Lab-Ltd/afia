@@ -76,8 +76,11 @@ export default function NewCountPage() {
   };
 
   return (
-    <div className="max-w-2xl pb-40 sm:pb-8">
+    <div className="max-w-2xl pb-40 sm:pb-8 xl:max-w-none">
       <PageHeader title="New stock count" subtitle="Count only what you want to check. Leave the rest empty." back="/dashboard/counts" />
+      {/* Big screens: the products on the left, the note and the submit button beside them. */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
+      <div className="min-w-0">
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-stone-400" />
         <input
@@ -122,7 +125,9 @@ export default function NewCountPage() {
           {visible.length === 0 && <p className="p-4 text-sm text-stone-500">No products match.</p>}
         </Card>
       )}
-      <Field label="Note" htmlFor="count-note" optional className="mt-4">
+      </div>
+      <div className="min-w-0 xl:sticky xl:top-6">
+      <Field label="Note" htmlFor="count-note" optional className="mt-4 xl:mt-0">
         <Textarea id="count-note" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Back store only" />
       </Field>
 
@@ -133,6 +138,8 @@ export default function NewCountPage() {
             {entered.length ? `Submit count · ${entered.length} item${entered.length === 1 ? "" : "s"}` : "Enter at least one count"}
           </Button>
         </div>
+      </div>
+      </div>
       </div>
     </div>
   );

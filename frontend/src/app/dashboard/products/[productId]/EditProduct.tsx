@@ -89,7 +89,7 @@ export default function EditProduct() {
   );
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl xl:max-w-none">
       <PageHeader
         title={product.name}
         subtitle={can("product.edit") ? "Edit product" : "Product details"}

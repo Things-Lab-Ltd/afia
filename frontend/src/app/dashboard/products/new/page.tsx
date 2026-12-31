@@ -33,7 +33,7 @@ export default function NewProductPage() {
   };
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl xl:max-w-none">
       <PageHeader title="New product" subtitle={shop ? `Adding to ${shop.name}` : undefined} back="/dashboard/products" />
       <Link href="/dashboard/products/import" className="mb-4 flex items-center gap-3 rounded-2xl bg-white p-3 text-sm ring-1 ring-stone-200 hover:ring-stone-300">
         <FileSpreadsheet className="size-5 text-brand-700" />

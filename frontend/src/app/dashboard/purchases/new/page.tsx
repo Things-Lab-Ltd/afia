@@ -92,9 +92,11 @@ export default function NewPurchase() {
   };
 
   return (
-    <div className="max-w-2xl pb-40 sm:pb-8">
+    <div className="max-w-2xl pb-40 sm:pb-8 xl:max-w-none">
       <PageHeader title="Stock bought" subtitle="Adds to your stock and keeps cost prices right." back="/dashboard/suppliers" />
-      <div className="space-y-4">
+      {/* Big screens: what was bought on the left, paying and the total beside it. */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
+      <div className="min-w-0 space-y-4">
         <Card className="p-4 sm:p-5">
           <Field label="Bought from" htmlFor="supplier">
             <Select id="supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
@@ -153,7 +155,9 @@ export default function NewPurchase() {
             </ul>
           )}
         </Card>
+      </div>
 
+      <div className="min-w-0 space-y-4 xl:sticky xl:top-6">
         <Card className="space-y-4 p-4 sm:p-5">
           <ToggleRow checked={paidAll} onChange={setPaidAll} label="Paid it all now" />
           {!paidAll && (
@@ -170,7 +174,6 @@ export default function NewPurchase() {
             <Input id="pur-note" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Waybill from Onitsha" />
           </Field>
         </Card>
-      </div>
 
       <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur-lg sm:static sm:mt-5 sm:border-0 sm:bg-transparent lg:left-72">
         <div className="mx-auto flex max-w-2xl items-center gap-3 p-3 sm:p-0">
@@ -182,6 +185,8 @@ export default function NewPurchase() {
             Add to stock
           </Button>
         </div>
+      </div>
+      </div>
       </div>
 
       <ProductPicker open={pickerOpen} onClose={() => setPickerOpen(false)} lines={lines} onPick={add} title="What did you buy?" />

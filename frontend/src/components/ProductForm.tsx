@@ -233,7 +233,9 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
   ];
 
   return (
-    <form onSubmit={submit} className="space-y-5 pb-24 sm:pb-0">
+    // Phones and laptops: one column. Big screens: photos and details on the left, price and stock on the right.
+    <form onSubmit={submit} className="grid gap-5 pb-24 sm:pb-0 xl:grid-cols-2 xl:items-start">
+      <div className="min-w-0 space-y-5">
       <Card className="p-4 sm:p-5">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="font-bold">Photos</h2>
@@ -303,7 +305,9 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
           <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={2000} placeholder="Colour, size, brand, condition…" />
         </Field>
       </Card>
+      </div>
 
+      <div className="min-w-0 space-y-5">
       <Card className="space-y-4 p-4 sm:p-5">
         <h2 className="font-bold">Price</h2>
         <Segmented
@@ -433,6 +437,7 @@ export default function ProductForm({ initial, submitLabel, onSubmit, onRemovePh
         <Button type="submit" size="lg" className="w-full sm:w-auto" loading={busy} disabled={compressing}>
           {submitLabel}
         </Button>
+      </div>
       </div>
     </form>
   );

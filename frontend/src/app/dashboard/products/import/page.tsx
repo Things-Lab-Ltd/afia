@@ -69,8 +69,10 @@ export default function ImportProductsPage() {
   const problems = preview?.rows.filter((r) => r.errors.length || r.notes.length || r.duplicate) ?? [];
 
   return (
-    <div className="max-w-2xl space-y-4 pb-24">
+    <div className="max-w-2xl space-y-4 pb-24 xl:max-w-none">
       <PageHeader title="Import products" subtitle="From a spreadsheet or your WhatsApp catalogue" back="/dashboard/products/new" />
+      {/* Big screens: how to get the file on the left, the upload and what's in it on the right. */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:items-start">
       <Card className="space-y-3 p-4 text-sm text-stone-600">
         <p><span className="font-semibold text-stone-800">Spreadsheet:</span> use our template (name, price, quantity, cost, category, description, barcode), then save it as CSV.</p>
         <p><span className="font-semibold text-stone-800">WhatsApp or Facebook catalogue:</span> in Meta Commerce Manager, open your catalogue, Items, then Export to CSV. Upload that file here as it is.</p>
@@ -80,6 +82,7 @@ export default function ImportProductsPage() {
         </Button>
       </Card>
 
+      <div className="min-w-0 space-y-4">
       <label className="flex cursor-pointer items-center gap-3 rounded-3xl border-2 border-dashed border-stone-200 bg-white p-5 hover:border-brand-400">
         <FileSpreadsheet className="size-8 text-brand-700" />
         <span className="flex-1">
@@ -119,6 +122,8 @@ export default function ImportProductsPage() {
           </Button>
         </>
       )}
+      </div>
+      </div>
     </div>
   );
 }

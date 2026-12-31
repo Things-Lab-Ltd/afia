@@ -73,8 +73,10 @@ export default function OrderingPage() {
   };
 
   return (
-    <div className="max-w-2xl space-y-4 pb-24">
+    <div className="max-w-2xl space-y-4 pb-24 xl:max-w-none">
       <PageHeader title="Online orders" subtitle="How buyers order from your store link" back="/dashboard/store" />
+      {/* Big screens: the on/off switch beside the delivery areas. */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:items-start">
       <Card className="flex items-start justify-between gap-3 p-4">
         <div>
           <p className="font-semibold">Take orders from the store</p>
@@ -120,10 +122,11 @@ export default function OrderingPage() {
           </Button>
         )}
       </Card>
+      </div>
 
       {error && <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {editable ? (
-        <Button className="w-full" size="lg" loading={busy} onClick={save}>
+        <Button className="w-full sm:w-auto sm:min-w-48" size="lg" loading={busy} onClick={save}>
           Save
         </Button>
       ) : (
