@@ -95,7 +95,7 @@ const recordIncoming = async (data) => {
     const candidates = await tx.$queryRaw`
       SELECT id, "receiptNumber", "receiptRef" FROM "Invoice"
       WHERE "shopId" = ${account.shopId} AND status = 'PAID' AND "paymentMethod" = 'TRANSFER'
-        AND "transferConfirmedAt" IS NULL AND "totalKobo" = ${amount}
+        AND "transferConfirmedAt" IS NULL AND "totalKobo" = ${amount} AND "toShopAccount"
         AND "paidAt" > ${new Date(Date.now() - MATCH_WINDOW_MS)}
       ORDER BY "paidAt" DESC LIMIT 2 FOR UPDATE`;
     const matched = candidates.length === 1 && (await matchInTx(tx, transfer, candidates[0].id));

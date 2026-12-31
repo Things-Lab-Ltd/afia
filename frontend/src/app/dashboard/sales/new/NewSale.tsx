@@ -7,6 +7,7 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { localPhone, money, nairaToKobo } from "@/lib/format";
 import { tierFor, unitPriceFor } from "@/lib/pricing";
 import { useSeller } from "@/lib/seller";
+import TransferAccountPick from "@/components/seller/TransferAccountPick";
 import type { Customer, CustomerCard, Invoice, PaymentMethod, PriceTier, Product, ProductVariant } from "@/lib/types";
 import PageHeader from "@/components/seller/PageHeader";
 import ProductPicker from "@/components/seller/ProductPicker";
@@ -74,6 +75,8 @@ export default function NewSale() {
   // On credit: what the customer pays now, if anything.
   const [deposit, setDeposit] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("TRANSFER");
+  // With an Afia account number, a transfer usually goes there (and confirms itself).
+  const [toShopAccount, setToShopAccount] = useState(true);
   const [discount, setDiscount] = useState("");
   const [delivery, setDelivery] = useState("");
   const [note, setNote] = useState("");
@@ -177,7 +180,7 @@ export default function NewSale() {
     deliveryKobo,
     loyalty: rewarding,
     note: note.trim() || null,
-    ...(mode === "paid" && { paid: { method } }),
+    ...(mode === "paid" && { paid: { method, toShopAccount: method === "TRANSFER" && Boolean(shop?.shopAccount) && toShopAccount } }),
     ...(mode === "credit" && { credit: depositKobo > 0 ? { firstPayment: { amountKobo: depositKobo, method } } : {} }),
     force,
     clientRef,
@@ -521,6 +524,14 @@ export default function NewSale() {
                     </button>
                   ))}
                 </div>
+                {mode === "paid" && method === "TRANSFER" && shop?.shopAccount && (
+                  <TransferAccountPick
+                    value={toShopAccount}
+                    onChange={setToShopAccount}
+                    account={shop.shopAccount}
+                    labels={{ title: t("sale.toWhere"), afia: t("sale.toAfia"), afiaHint: t("sale.toAfiaHint"), own: t("sale.toOwn"), ownHint: t("sale.toOwnHint") }}
+                  />
+                )}
               </div>
             )}
 

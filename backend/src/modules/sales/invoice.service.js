@@ -164,18 +164,21 @@ const assertNoShortage = async (tx, items, force) => {
 const docLabel = (invoice) => invoice.invoiceRef;
 
 // Issues the receipt once the full amount is in. The last payment's method names the receipt's.
-const finishPaidInTx = async (tx, invoice, method, user, at = new Date()) => {
+// toShopAccount counts only for a transfer, and only if the shop really has a working Afia account.
+const finishPaidInTx = async (tx, invoice, method, user, at = new Date(), toShopAccount = false) => {
   const shop = await tx.shop.update({
     where: { id: invoice.shopId },
     data: { receiptCounter: { increment: 1 } },
-    select: { receiptCounter: true },
+    select: { receiptCounter: true, dedicatedAccount: { select: { active: true, accountNumber: true } } },
   });
+  const intoShopAccount = method === "TRANSFER" && toShopAccount && Boolean(shop.dedicatedAccount?.active && shop.dedicatedAccount.accountNumber);
   return tx.invoice.update({
     where: { id: invoice.id },
     data: {
       status: "PAID",
       paidAt: at,
       paymentMethod: method,
+      toShopAccount: intoShopAccount,
       receiptNumber: shop.receiptCounter,
       paidById: user.id,
     },
@@ -202,7 +205,7 @@ const addPaymentInTx = async (tx, invoice, { amountKobo, method, note }, user) =
 };
 
 // Paid in full now: takes the stock (unless it already went out on credit) and records the payment.
-const markPaidInTx = async (tx, invoice, method, user, at = new Date()) => {
+const markPaidInTx = async (tx, invoice, method, user, at = new Date(), toShopAccount = false) => {
   const row = await lockInvoice(tx, invoice.id);
   if (!row.creditAt) await takeStock(tx, invoice, user.id);
   const left = row.totalKobo - row.paidKobo;
@@ -210,7 +213,7 @@ const markPaidInTx = async (tx, invoice, method, user, at = new Date()) => {
     await tx.invoicePayment.create({ data: { shopId: invoice.shopId, invoiceId: invoice.id, amountKobo: left, method, receivedById: user.id, receivedAt: at } });
     await tx.invoice.update({ where: { id: invoice.id }, data: { paidKobo: row.totalKobo } });
   }
-  return finishPaidInTx(tx, invoice, method, user, at);
+  return finishPaidInTx(tx, invoice, method, user, at, toShopAccount);
 };
 
 // An offline sale keeps the time it happened (so cash lands in the right day), within limits.
@@ -418,7 +421,7 @@ const recordSale = async (tx, { shopId, lines, totals, data, seller: user, appro
     await loyalty.useRewardInTx(tx, shop, customer?.id, created.id, totals.discountKobo - (data.discountKobo ?? 0), user.id);
   }
   let result = created;
-  if (data.paid) result = await markPaidInTx(tx, created, data.paid.method, user, at);
+  if (data.paid) result = await markPaidInTx(tx, created, data.paid.method, user, at, data.paid.toShopAccount);
   else if (data.credit) {
     await takeStock(tx, created, user.id);
     const first = data.credit.firstPayment;
@@ -468,7 +471,7 @@ const getOwnedInvoice = async (shopId, invoiceId, userId) => {
   return forRole(invoice, role);
 };
 
-const payInvoice = async (shopId, invoiceId, user, { method, force }) => {
+const payInvoice = async (shopId, invoiceId, user, { method, force, toShopAccount }) => {
   const { invoice, role } = await loadInvoice(shopId, invoiceId, user.id, "sale.pay");
   if (invoice.status !== "UNPAID") throw new AppError(400, `This invoice is already ${invoice.status.toLowerCase()}`);
   const paid = await prisma.$transaction(async (tx) => {
@@ -477,7 +480,7 @@ const payInvoice = async (shopId, invoiceId, user, { method, force }) => {
     if (fresh.count === 0) throw new AppError(409, "This invoice was just updated. Refresh and try again.");
     // A credit sale's goods already left; only a plain invoice still needs the stock.
     if (!invoice.creditAt) await assertNoShortage(tx, invoice.items, force);
-    const result = await markPaidInTx(tx, invoice, method, user);
+    const result = await markPaidInTx(tx, invoice, method, user, new Date(), toShopAccount);
     await logActivity(tx, {
       shopId,
       actor: user,
@@ -574,6 +577,8 @@ const recordPayment = async (shopId, invoiceId, user, input) => {
 const confirmTransfer = async (shopId, invoiceId, user) => {
   const { invoice, role } = await loadInvoice(shopId, invoiceId, user.id, "sale.confirmTransfer");
   if (invoice.status !== "PAID" || invoice.paymentMethod !== "TRANSFER") throw new AppError(400, "Only paid bank transfers can be confirmed");
+  // Nobody ticks these by hand: the bank tells Afia when the money lands, or it's matched on Payments.
+  if (invoice.toShopAccount) throw new AppError(400, "This transfer went to your Afia account number. It confirms by itself when the money lands, or match it under Payments.");
   const updated = await prisma.$transaction(async (tx) => {
     const { count } = await tx.invoice.updateMany({
       where: { id: invoice.id, status: "PAID", transferConfirmedAt: null },
@@ -609,6 +614,8 @@ const openOrdersWhere = (shopId) => ({
 });
 // Paid by transfer, money not yet seen in the account.
 const UNCONFIRMED_TRANSFER = { status: "PAID", paymentMethod: "TRANSFER", transferConfirmedAt: null };
+// The ones a person has to check: sent to the trader's own account, not the shop's Afia account.
+const TRANSFER_TO_CHECK = { ...UNCONFIRMED_TRANSFER, toShopAccount: false };
 
 const listInvoices = async (shopId, userId, { status, q, cursor, limit, unconfirmed, owing, orders }) => {
   const { role } = await getShopAccess(shopId, userId, orders ? "order.manage" : "shop.view");
@@ -729,6 +736,7 @@ const adjustStockInTx = async (tx, shopId, productId, user, { change, reason, no
 module.exports = {
   openOrdersWhere,
   UNCONFIRMED_TRANSFER,
+  TRANSFER_TO_CHECK,
   NOT_ABANDONED,
   lockInvoice,
   markPaidInTx,

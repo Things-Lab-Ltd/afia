@@ -64,6 +64,8 @@ export interface Category extends CategoryRef {
 
 export interface Shop {
   id: string;
+  // The shop's Afia account number, once it works (seller views only).
+  shopAccount?: { accountNumber: string; accountName: string | null; bankName: string | null } | null;
   type: StoreType;
   name: string;
   slug: string;
@@ -395,6 +397,8 @@ export interface Invoice {
   approvedBy?: Person | null;
   transferConfirmedAt?: string | null;
   transferConfirmedBy?: Person | null;
+  // Sent to the shop's Afia account number: confirms itself when the money lands.
+  toShopAccount?: boolean;
   _count?: { items: number };
 }
 

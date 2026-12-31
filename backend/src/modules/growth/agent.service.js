@@ -41,7 +41,7 @@ const onboard = async (agentUser, { ownerPhone, code, ownerName, shop: shopData 
   await verifyOtp(ownerPhone, code);
   const owner = await prisma.user.upsert({ where: { phone: ownerPhone }, update: {}, create: { phone: ownerPhone, name: ownerName } });
   if (!owner.name && ownerName) await prisma.user.update({ where: { id: owner.id }, data: { name: ownerName } });
-  const shop = await createShop(owner, shopData);
+  const shop = await createShop(owner, { ...shopData, inviteCode: undefined });
   await prisma.shop.update({ where: { id: shop.id }, data: { agentId: agent.userId } });
   await logActivity(null, {
     shopId: shop.id,

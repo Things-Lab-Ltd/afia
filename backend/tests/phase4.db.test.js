@@ -245,8 +245,13 @@ test("phase 4: shop account number confirms transfers", async (t) => {
   assert.match(account.accountNumber, /^\d{10}$/);
   assert.equal((await api("POST", `/shops/${shop.id}/payments/account`)).status, 409);
 
-  const sale = async (qty) => (await api("POST", `/shops/${shop.id}/invoices`, { items: [{ productId: rice.id, quantity: qty }], paid: { method: "TRANSFER" } })).body.invoice;
+  const sale = async (qty, toShopAccount = true) => (await api("POST", `/shops/${shop.id}/invoices`, { items: [{ productId: rice.id, quantity: qty }], paid: { method: "TRANSFER", toShopAccount } })).body.invoice;
+  // Sent to the trader's own account: never matched by Afia, a person checks it.
+  const own = await sale(1, false);
   const one = await sale(1);
+  assert.deepEqual([own.toShopAccount, one.toShopAccount], [false, true]);
+  assert.equal((await api("GET", `/shops/${shop.id}/attention`)).body.transfers, 1, "only the own-account one asks");
+  assert.equal((await api("POST", `/shops/${shop.id}/invoices/${one.id}/confirm-transfer`)).status, 400, "Afia-account transfers aren't ticked by hand");
   const twoA = await sale(2);
   const twoB = await sale(2);
   const { customerCode } = await prisma.dedicatedAccount.findUnique({ where: { shopId: shop.id } });
@@ -269,6 +274,8 @@ test("phase 4: shop account number confirms transfers", async (t) => {
   const confirmed = await prisma.invoice.findUnique({ where: { id: one.id } });
   assert.ok(confirmed.transferConfirmedAt);
   assert.equal(confirmed.transferConfirmedById, null);
+  assert.equal((await prisma.invoice.findUnique({ where: { id: own.id } })).transferConfirmedAt, null, "own account: left for the trader");
+  assert.equal((await api("POST", `/shops/${shop.id}/invoices/${own.id}/confirm-transfer`)).status, 200);
 
   // Two sales of the same amount: the seller chooses.
   await arrive(200_000, "OBI");

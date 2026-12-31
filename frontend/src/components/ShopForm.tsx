@@ -37,6 +37,8 @@ export interface ShopPayload {
   state: string | null;
   // New shops only: the username, which is the store link. Changed later from Store settings.
   username?: string;
+  // First shop only: who invited this seller (their 6-letter code). Blank means nobody.
+  inviteCode?: string;
 }
 
 interface Props {
@@ -46,6 +48,9 @@ interface Props {
   onSubmit: (payload: ShopPayload) => Promise<void>;
   // New shops go one step at a time; editing shows every section at once.
   stepped?: boolean;
+  // First shop: ask who invited them, filled in from an invite link if they opened one.
+  askInvite?: boolean;
+  initialInvite?: string;
 }
 
 type Section = "type" | "about" | "location" | "hours";
@@ -78,7 +83,7 @@ const TYPE_OPTIONS: { value: StoreType; icon: typeof Store; title: string; body:
   },
 ];
 
-export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit, stepped }: Props) {
+export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit, stepped, askInvite, initialInvite }: Props) {
   const [type, setType] = useState<StoreType>(initial?.type ?? "PHYSICAL");
   const [form, setForm] = useState({
     name: initial?.name ?? "",
@@ -109,6 +114,10 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const onUsernameCheck = useCallback((c: UsernameCheck | null) => setUsernameCheck(c), []);
   const shownUsername = usernameEdited ? username : usernameFrom(form.name);
+  // Untouched (null): shows the code from the invite link, which is only known after the page loads.
+  const [typedInvite, setInvite] = useState<string | null>(null);
+  const invite = typedInvite ?? initialInvite ?? "";
+  const [inviteError, setInviteError] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -140,6 +149,10 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
   const check = (section: Section) => {
     if (section === "about" && form.name.trim().length < 2) return "Enter your store's name.";
     if (section === "about" && !form.phone.trim()) return "Enter a phone number buyers can call.";
+    if (section === "about" && askInvite && invite.trim() && !/^[A-Za-z0-9]{6}$/.test(invite.replace(/\s+/g, ""))) {
+      setInviteError("Invite codes are 6 letters and numbers");
+      return "Check the invite code, or leave it empty.";
+    }
     if (section === "about") return usernameProblem();
     if (section === "location" && physical && !pin) return "Move the map so the pin sits on your shop.";
     if (section === "location" && physical && !state) return "Pick the state your shop is in.";
@@ -171,11 +184,16 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
         longitude: physical ? pin!.lng : null,
         hours: physical ? hours : null,
         ...(creating && { username: shownUsername }),
+        ...(creating && askInvite && invite.trim() && { inviteCode: invite }),
       });
     } catch (err) {
       // Taken between the check and saving: send them back to the username box.
       if (err instanceof ApiError && err.code === "USERNAME_TAKEN") {
         setUsernameError(err.message);
+        if (stepped) setStep(sections.indexOf("about"));
+      }
+      if (err instanceof ApiError && err.code === "INVITE_CODE") {
+        setInviteError(err.message);
         if (stepped) setStep(sections.indexOf("about"));
       }
       setError(errorMessage(err));
@@ -286,6 +304,24 @@ export default function ShopForm({ initial, defaultPhone, submitLabel, onSubmit,
           <Input {...field("whatsapp")} type="tel" inputMode="tel" placeholder="0803 123 4567" />
         </Field>
       </div>
+      {creating && askInvite && (
+        <Field label="Invite code" htmlFor="inviteCode" optional hint="Did another trader tell you about Afia? Type their code so they get their reward." error={inviteError}>
+          <Input
+            id="inviteCode"
+            value={invite}
+            onChange={(e) => {
+              setInvite(e.target.value.toUpperCase());
+              setInviteError(null);
+            }}
+            maxLength={8}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder="e.g. 7KQ2MX"
+            className="uppercase tracking-widest"
+          />
+        </Field>
+      )}
     </div>
   );
 

@@ -60,15 +60,21 @@ const myReferrals = async (user) => {
   };
 };
 
-// A new seller says who invited them. Only for new accounts, once, never yourself.
-const claim = async (user, code) => {
+// Who a code belongs to, for this user. Refusals carry INVITE_CODE so a form can point at the box.
+const referrerFor = async (user, code) => {
   await limit(`referral:claim:${user.id}`, 10, 3_600_000, "Too many tries. Try again later.");
   const me = await prisma.user.findUnique({ where: { id: user.id }, select: { createdAt: true, referredBy: { select: { id: true } } } });
-  if (me.referredBy) throw new AppError(409, "You've already added who invited you");
-  if (me.createdAt < new Date(Date.now() - CLAIM_DAYS * 86_400_000)) throw new AppError(400, `Invite codes are for new accounts (first ${CLAIM_DAYS} days)`);
+  if (me.referredBy) throw new AppError(409, "You've already added who invited you", null, "ALREADY_REFERRED");
+  if (me.createdAt < new Date(Date.now() - CLAIM_DAYS * 86_400_000)) throw new AppError(400, `Invite codes are for new accounts (first ${CLAIM_DAYS} days)`, { inviteCode: "Too late" }, "INVITE_CODE");
   const referrer = await prisma.user.findUnique({ where: { referralCode: String(code).toUpperCase() }, select: { id: true } });
-  if (!referrer) throw new AppError(404, "That invite code isn't right");
-  if (referrer.id === user.id) throw new AppError(400, "You can't use your own code");
+  if (!referrer) throw new AppError(404, "That invite code isn't right. Check it with the person who invited you.", { inviteCode: "Not found" }, "INVITE_CODE");
+  if (referrer.id === user.id) throw new AppError(400, "You can't use your own invite code", { inviteCode: "Your own" }, "INVITE_CODE");
+  return referrer;
+};
+
+// A new seller says who invited them. Only for new accounts, once, never yourself.
+const claim = async (user, code) => {
+  const referrer = await referrerFor(user, code);
   try {
     await prisma.referral.create({ data: { referrerId: referrer.id, referredUserId: user.id } });
   } catch (err) {
@@ -108,4 +114,4 @@ const runReferrals = async () => {
   }
 };
 
-module.exports = { codeFor, myReferrals, claim, runReferrals, newCode };
+module.exports = { codeFor, myReferrals, claim, referrerFor, runReferrals, newCode };

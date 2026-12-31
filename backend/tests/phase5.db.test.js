@@ -8,7 +8,7 @@ const { watDate, watDateStart, DAY_MS } = require("../src/utils/time");
 const { can } = require("../src/modules/access/permissions");
 
 // Own phone numbers: test files run in parallel and each cleans up its own users.
-const PHONES = { a: "+2348000099951", b: "+2348000099952", c: "+2348000099953", d: "+2348000099954", e: "+2348000099955" };
+const PHONES = { a: "+2348000099951", b: "+2348000099952", c: "+2348000099953", d: "+2348000099954", e: "+2348000099955", f: "+2348000099956" };
 const PIN = { latitude: 6.4413, longitude: 7.4988 };
 
 const cleanup = async () => {
@@ -282,7 +282,17 @@ test("phase 5: referrals and field agents qualify only on real trading", async (
   assert.equal((await n("POST", "/me/referral/claim", { code: "ZZZZZZ" })).status, 404);
   assert.equal((await n("POST", "/me/referral/claim", { code: info.code.toLowerCase() })).status, 200);
   assert.equal((await n("POST", "/me/referral/claim", { code: info.code })).status, 409, "once");
-  const nShop = (await n("POST", "/shops", { name: "Zz Newbie", phone: "08000099953", type: "ONLINE" })).body.shop;
+  const nShop = (await n("POST", "/shops", { name: "Zz Newbie", phone: "08000099953", type: "ONLINE", inviteCode: info.code })).body.shop;
+  assert.ok(nShop, "already counted from the link: the code at setup is fine");
+
+  // The invite code typed in at shop setup.
+  const typed = await prisma.user.create({ data: { phone: PHONES.f, name: "Chika Obi" } });
+  const tc = client(server, typed);
+  const bad = await tc("POST", "/shops", { name: "Zz Typed", phone: "08000099962", type: "ONLINE", inviteCode: "ZZZZZZ" });
+  assert.deepEqual([bad.status, bad.body.code], [404, "INVITE_CODE"]);
+  assert.equal(await prisma.shop.count({ where: { ownerId: typed.id } }), 0, "no half-made shop");
+  assert.equal((await tc("POST", "/shops", { name: "Zz Typed", phone: "08000099962", type: "ONLINE", inviteCode: ` ${info.code.toLowerCase()} ` })).status, 201);
+  assert.equal((await prisma.referral.findUnique({ where: { referredUserId: typed.id } })).referrerId, owner.id);
   // 10 sales in one day don't qualify; spread over 3 days they do.
   for (let i = 0; i < 10; i++) await paidSale(nShop.id, newbie.id, { number: 100 + i });
   await referrals.runReferrals();

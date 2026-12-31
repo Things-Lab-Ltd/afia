@@ -64,6 +64,13 @@ const createShopSchema = z
     longitude: shopFields.longitude.optional(),
     // The shop's username and store link (<username>.afia.ng). Left out: one is made from the name.
     username: usernameField.optional(),
+    // First shop only: the code of the trader who invited this seller. Blank means nobody.
+    inviteCode: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/\s+/g, "").toUpperCase())
+      .refine((v) => v === "" || /^[A-Z0-9]{6}$/.test(v), "Invite codes are 6 letters and numbers")
+      .optional(),
   })
   .refine((s) => s.type === "ONLINE" || hasPin(s), { message: "Drop a pin on the map so buyers can find your shop", path: ["latitude"] })
   .refine(pinInNigeria, pinMessage)

@@ -55,7 +55,8 @@ const createInvoiceSchema = z
   note: z.string().trim().max(500).optional().nullable(),
   dueAt: z.coerce.date().optional().nullable(),
   // Set when the money has already been received: records the sale and issues a receipt at once.
-  paid: z.object({ method: paymentMethod }).optional(),
+  // toShopAccount: a transfer into the shop's Afia account number (confirms itself when it lands).
+  paid: z.object({ method: paymentMethod, toShopAccount: z.boolean().default(false) }).optional(),
   // Sold on credit: the customer takes the goods now and pays later, maybe in parts.
   credit: z
     .object({ firstPayment: z.object({ amountKobo: kobo.min(1), method: paymentMethod }).optional() })
@@ -84,6 +85,7 @@ const paymentSchema = z.object({
 
 const payInvoiceSchema = z.object({
   method: paymentMethod,
+  toShopAccount: z.boolean().default(false),
   force: z.boolean().default(false),
 });
 

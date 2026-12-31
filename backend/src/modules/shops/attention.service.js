@@ -1,7 +1,7 @@
 const prisma = require("../../config/prismaClient");
 const { getShopAccess } = require("../access/access.service");
 const { can } = require("../access/permissions");
-const { openOrdersWhere, UNCONFIRMED_TRANSFER, NOT_ABANDONED } = require("../sales/invoice.service");
+const { openOrdersWhere, TRANSFER_TO_CHECK, NOT_ABANDONED } = require("../sales/invoice.service");
 const { pendingCount } = require("../approvals/approval.service");
 
 // What's waiting for this person in this shop, for the badges on the menu. Each count only for
@@ -12,7 +12,7 @@ const attention = async (shopId, userId) => {
   const [orders, approvals, transfers, disputes, questions, requests] = await Promise.all([
     when("order.manage", () => prisma.invoice.count({ where: openOrdersWhere(shopId) })),
     pendingCount(shopId, role, userId),
-    when("sale.confirmTransfer", () => prisma.invoice.count({ where: { shopId, ...UNCONFIRMED_TRANSFER, ...NOT_ABANDONED } })),
+    when("sale.confirmTransfer", () => prisma.invoice.count({ where: { shopId, ...TRANSFER_TO_CHECK, ...NOT_ABANDONED } })),
     // OPEN: the buyer is waiting for the shop's answer.
     when("order.manage", () => prisma.dispute.count({ where: { shopId, status: "OPEN" } })),
     when("question.answer", () => prisma.productQuestion.count({ where: { shopId, answer: null, hiddenAt: null } })),

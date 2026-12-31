@@ -15,13 +15,19 @@ export const saveReferral = (code: string) => {
   } catch {}
 };
 
-const savedReferral = (): string | null => {
+export const savedReferral = (): string | null => {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || "null") as { code: string; at: number } | null;
     if (v && /^[A-Z0-9]{6}$/.test(v.code) && Date.now() - v.at < DAYS * 86_400_000) return v.code;
     localStorage.removeItem(KEY);
   } catch {}
   return null;
+};
+
+export const forgetReferral = () => {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {}
 };
 
 export function useClaimReferral() {

@@ -25,13 +25,16 @@ const publicIdFromUrl = (url) => {
 const shopListInclude = {
   category: { select: { id: true, name: true, slug: true } },
   _count: { select: { products: true, devices: { where: { revokedAt: null } } } },
+  dedicatedAccount: { select: { accountNumber: true, accountName: true, bankName: true, active: true } },
 };
 
 // On a shared shop phone the app hides what the server would refuse there anyway.
-const withRole = (shop, role) => {
+// shopAccount: the shop's Afia account number, once it works. Buyers pay into it and the sale confirms itself.
+const withRole = ({ dedicatedAccount: acct, ...shop }, role) => {
   const onShopPhone = Boolean(current().device);
   const permissions = permissionsFor(role).filter((p) => !onShopPhone || !DEVICE_DENIED.includes(p));
-  return { ...shop, myRole: role, permissions, onShopPhone };
+  const shopAccount = acct?.active && acct.accountNumber ? { accountNumber: acct.accountNumber, accountName: acct.accountName, bankName: acct.bankName } : null;
+  return { ...shop, shopAccount, myRole: role, permissions, onShopPhone };
 };
 
 // Shops the user owns, then shops they work in.
@@ -59,13 +62,26 @@ const getShopForUser = async (shopId, userId) => {
 const withState = (data, latitude, longitude) =>
   data.state || latitude == null || longitude == null ? data : { ...data, state: guessState(latitude, longitude) };
 
-const createShop = async (user, { username, ...input }) => {
+const createShop = async (user, { username, inviteCode, ...input }) => {
   const data = withState(input, input.latitude, input.longitude);
+  // Checked before the shop exists, so a wrong code can be fixed without a half-made shop.
+  // Someone already counted (from an invite link) just goes on.
+  let referrer = null;
+  if (inviteCode) {
+    referrer = await require("../growth/referral.service")
+      .referrerFor(user, inviteCode)
+      .catch((err) => {
+        if (err.code === "ALREADY_REFERRED") return null;
+        throw err;
+      });
+  }
   // The username the owner picked (it's the store link), or a free one from the shop name.
   const shop = await prisma.$transaction(async (tx) => {
     const subdomain = await claimForNewShop(tx, username, data.name);
     try {
-      return await tx.shop.create({ data: { ...data, ownerId: user.id, slug: uniqueSlug(data.name), subdomain } });
+      const created = await tx.shop.create({ data: { ...data, ownerId: user.id, slug: uniqueSlug(data.name), subdomain } });
+      if (referrer) await tx.referral.createMany({ data: [{ referrerId: referrer.id, referredUserId: user.id }], skipDuplicates: true });
+      return created;
     } catch (err) {
       if (err.code === "P2002" && String(err.meta?.target ?? "").includes("subdomain")) {
         throw new AppError(409, "Another shop just took that username. Try another.", { username: "Taken" }, "USERNAME_TAKEN");

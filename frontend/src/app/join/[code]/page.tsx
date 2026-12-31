@@ -25,7 +25,7 @@ function Join() {
   const router = useRouter();
   useEffect(() => {
     if (/^[A-Za-z0-9]{6}$/.test(code)) saveReferral(code);
-    router.replace("/login?next=/dashboard");
+    router.replace("/login?as=seller&new=1&next=/dashboard");
   }, [code, router]);
   return <Spinner />;
 }

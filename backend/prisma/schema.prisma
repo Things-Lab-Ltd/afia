@@ -606,7 +606,9 @@ model Invoice {
   paidBy                User?              @relation("InvoicePaidBy", fields: [paidById], references: [id], onDelete: SetNull)
   cancelledById         String?
   cancelledBy           User?              @relation("InvoiceCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
-  // Bank transfers stay "unconfirmed" until an owner or manager sees the money arrive.
+  // Bank transfers stay "unconfirmed" until an owner or manager sees the money arrive, unless it was
+  // sent to the shop's Afia account number: then it confirms itself when the money lands.
+  toShopAccount         Boolean            @default(false)
   transferConfirmedAt   DateTime?
   transferConfirmedById String?
   transferConfirmedBy   User?              @relation("InvoiceTransferConfirmedBy", fields: [transferConfirmedById], references: [id], onDelete: SetNull)

@@ -11,6 +11,7 @@ import { formatDateTime, money, nairaToKobo, whatsappUrl, paymentWord } from "@/
 import { nextOrderStatus } from "@/lib/orders";
 
 import { useSeller } from "@/lib/seller";
+import TransferAccountPick from "@/components/seller/TransferAccountPick";
 import type { Invoice, PaymentMethod, PublicDocument } from "@/lib/types";
 import DocumentView from "@/components/docs/DocumentView";
 import { bluetoothPrintingSupported, printBytes } from "@/lib/btPrinter";
@@ -49,6 +50,7 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("TRANSFER");
+  const [toShopAccount, setToShopAccount] = useState(true);
   const [shortages, setShortages] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   // Part payment on a credit sale.
@@ -102,7 +104,7 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
   const pay = async (force = false) => {
     setBusy(true);
     try {
-      const d = await api<{ invoice: Invoice }>(`${base}/pay`, { method: "POST", auth: true, body: { method, force } });
+      const d = await api<{ invoice: Invoice }>(`${base}/pay`, { method: "POST", auth: true, body: { method, force, toShopAccount: method === "TRANSFER" && Boolean(shop?.shopAccount) && toShopAccount } });
       setInvoice(d.invoice);
       setPayOpen(false);
       setShortages(null);
@@ -288,9 +290,23 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
       {people.length > 0 && <p className="no-print mb-3 px-1 text-sm text-stone-500">{people.join(" · ")}</p>}
 
       {needsTransferCheck && (
-        <div className="no-print mb-3 flex flex-wrap items-center gap-3 rounded-2xl bg-marigold-50 p-3 ring-1 ring-marigold-300">
-          <p className="min-w-0 flex-1 text-sm font-semibold text-marigold-700">Bank transfer not confirmed yet. Check the money arrived.</p>
-          {can("sale.confirmTransfer") && (
+        <div
+          className={cn(
+            "no-print mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl p-3 ring-1",
+            invoice.toShopAccount ? "bg-stone-50 ring-stone-200" : "bg-marigold-50 ring-marigold-300"
+          )}
+        >
+          <p className={cn("min-w-0 flex-1 basis-56 text-sm font-semibold", invoice.toShopAccount ? "text-stone-700" : "text-marigold-700")}>
+            {invoice.toShopAccount
+              ? "Waiting for the transfer to land in your Afia account. It confirms by itself when it does."
+              : "Bank transfer to your own account, not confirmed yet. Check the money arrived."}
+          </p>
+          {invoice.toShopAccount && can("sale.confirmTransfer") && (
+            <Link href="/dashboard/payments" className="text-sm font-semibold text-brand-700 underline underline-offset-2">
+              Money came in? Match it
+            </Link>
+          )}
+          {!invoice.toShopAccount && can("sale.confirmTransfer") && (
             <Button size="sm" loading={busy} icon={<Check className="size-4" />} onClick={confirmTransfer}>
               Money received
             </Button>
@@ -387,6 +403,14 @@ export default function InvoiceDetail({ id, embedded }: { id?: string; embedded?
             </button>
           ))}
         </div>
+        {method === "TRANSFER" && shop?.shopAccount && (
+          <TransferAccountPick
+            value={toShopAccount}
+            onChange={setToShopAccount}
+            account={shop.shopAccount}
+            labels={{ title: "Which account did they send it to?", afia: "Afia shop account", afiaHint: "confirms by itself", own: "My own account", ownHint: "You check the money arrived" }}
+          />
+        )}
         <p className="mt-4 text-sm text-stone-500">This turns the invoice into a receipt and takes the items out of stock.</p>
       </Sheet>
 
