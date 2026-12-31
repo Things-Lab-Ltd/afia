@@ -423,6 +423,27 @@ test("phase 3: buyer accounts — saved shops, wishlist, history, follower alert
   assert.equal((await apiC("GET", "/me/orders")).body.orders.length, 0);
   assert.equal((await apiB("GET", "/me/orders?cursor=nonsense")).status, 400);
 
+  // Phone codes are off: a buyer can type in a contact phone with no code, but it never shows
+  // receipts (anyone could type a stranger's number). Their CONFIRMED email does.
+  const typed = await apiC("PATCH", "/auth/me", { contactPhone: "0800 009 9922" });
+  assert.equal(typed.body.user.contactPhone, PHONES.b);
+  assert.equal((await apiC("GET", "/me/orders")).body.orders.length, 0, "a typed phone shows nothing");
+  assert.equal((await apiC("PATCH", "/auth/me", { contactPhone: "123" })).status, 400);
+  const byEmail = await pub("POST", `/public/shops/${shop.slug}/orders`, {
+    items: [{ productId: p.id, quantity: 1 }],
+    buyer: { name: "Chidi", phone: "08000099924", email: "P3-Chidi@afia.test" },
+    fulfillment: "DELIVERY",
+    address: "9 Zik Avenue",
+    clientRef: crypto.randomUUID(),
+  });
+  assert.equal(byEmail.status, 201, JSON.stringify(byEmail.body));
+  await prisma.user.update({ where: { id: other.id }, data: { email: "p3-chidi@afia.test" } });
+  assert.equal((await apiC("GET", "/me/orders")).body.orders.length, 0, "an unconfirmed email shows nothing");
+  await prisma.user.update({ where: { id: other.id }, data: { emailVerifiedAt: new Date() } });
+  const mineByEmail = (await apiC("GET", "/me/orders")).body.orders;
+  assert.deepEqual(mineByEmail.map((o) => o.publicToken), [byEmail.body.order.publicToken]);
+  assert.equal((await apiC("PATCH", "/auth/me", { contactPhone: "" })).body.user.contactPhone, null, "empty clears it");
+
   // A flash sale reaches followers only, once a day.
   const sale = { name: "Weekend", percentBps: 1500, startsAt: new Date(), endsAt: new Date(Date.now() + 3_600_000), productIds: [p.id] };
   assert.equal((await apiA("POST", `/shops/${shop.id}/flash-sales`, sale)).status, 201);

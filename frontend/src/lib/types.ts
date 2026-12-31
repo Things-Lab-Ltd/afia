@@ -17,7 +17,9 @@ export type Hours = Partial<Record<Day, { open: string; close: string } | null>>
 // Logs in with any of: phone (SMS code), email (password, or an emailed code), Google.
 export interface User {
   id: string;
+  // Proven with an SMS code (older accounts). contactPhone: typed in, no code; never used to log in.
   phone: string | null;
+  contactPhone: string | null;
   email: string | null;
   emailVerified: boolean;
   name: string | null;

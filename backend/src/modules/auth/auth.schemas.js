@@ -45,9 +45,14 @@ const codeOnlySchema = z.object({ code: codeField });
 const phoneOnlySchema = z.object({ phone: phoneField });
 const addPhoneSchema = z.object({ phone: phoneField, code: codeField });
 
-const updateMeSchema = z.object({
-  name: z.string().trim().min(2, "Name is too short").max(80),
-});
+// contactPhone: typed in, no code (SMS codes can't be sent yet). Empty clears it.
+const updateMeSchema = z
+  .object({
+    name: z.string().trim().min(2, "Name is too short").max(80),
+    contactPhone: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), phoneField.nullable()),
+  })
+  .partial()
+  .refine((d) => Object.keys(d).length > 0, "Nothing to change");
 
 module.exports = {
   phoneField,

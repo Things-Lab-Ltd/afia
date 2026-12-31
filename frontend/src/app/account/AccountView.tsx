@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bell, BellRing, Bookmark, ChevronRight, Flag, Heart, LogOut, Megaphone, ReceiptText, ShieldCheck, Store, Trash2 } from "lucide-react";
+import { Bell, BellRing, Bookmark, ChevronRight, Flag, Heart, LogOut, Megaphone, Phone, ReceiptText, ShieldCheck, Store, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useSaved } from "@/lib/buyer";
@@ -11,12 +11,13 @@ import { storeUrl } from "@/lib/config";
 import { formatDate, formatDateTime, localPhone, money } from "@/lib/format";
 import { orderStatusText } from "@/lib/orders";
 import { priceLabel, wasLabel } from "@/lib/productPrice";
-import type { AppNotification, BuyerOrder, Dispute, MarketRequest, SavedShopRow, WishlistRow } from "@/lib/types";
+import type { AppNotification, BuyerOrder, Dispute, MarketRequest, SavedShopRow, User, WishlistRow } from "@/lib/types";
 import { REASON_LABEL, STATUS_LABEL, statusTone } from "@/components/trust/DisputeThread";
 import PushToggle from "@/components/seller/PushToggle";
 import LanguagePicker from "@/components/LanguagePicker";
 import { Button } from "@/components/ui/Button";
 import { Avatar, Badge, Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
+import { Field, Input } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import Logo from "@/components/brand/Logo";
@@ -52,7 +53,7 @@ export default function AccountView() {
       </main>
     );
   }
-  const contact = user.phone ? localPhone(user.phone) : user.email;
+  const contact = user.email ?? (user.phone ? localPhone(user.phone) : "");
   return (
     <main className="mx-auto max-w-2xl px-4 pb-16 pt-4">
       <header className="flex items-center gap-2">
@@ -122,6 +123,7 @@ export default function AccountView() {
           <Link href="/account/security" className="flex items-center gap-3 p-4 font-semibold hover:bg-stone-50">
             <ShieldCheck className="size-4.5 text-stone-500" /> <span className="flex-1">Login &amp; security</span> <ChevronRight className="size-4 text-stone-400" />
           </Link>
+          <ContactPhone />
           <LanguagePicker className="p-4" />
           <button type="button" onClick={() => logout().then(() => router.replace("/"))} className="flex w-full items-center gap-3 p-4 text-left font-semibold text-red-700 hover:bg-red-50">
             <LogOut className="size-4.5" /> Log out
@@ -137,13 +139,11 @@ function Orders() {
   const [next, setNext] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [needsPhone, setNeedsPhone] = useState(false);
   const page = (cursor: string | null) =>
-    api<{ orders: BuyerOrder[]; nextCursor: string | null; needsPhone?: boolean }>(`/api/me/orders${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, { auth: true })
+    api<{ orders: BuyerOrder[]; nextCursor: string | null }>(`/api/me/orders${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, { auth: true })
       .then((d) => {
         setOrders((list) => [...(cursor ? (list ?? []) : []), ...d.orders]);
         setNext(d.nextCursor);
-        setNeedsPhone(Boolean(d.needsPhone));
       })
       .catch((err) => setError(errorMessage(err)));
   useEffect(() => {
@@ -155,17 +155,8 @@ function Orders() {
   };
 
   if (!orders) return error ? <p className="text-sm text-red-700">{error}</p> : <Skeleton className="h-48" />;
-  if (needsPhone) {
-    return (
-      <EmptyState
-        icon={<ReceiptText className="size-7" />}
-        title="Your orders will show here"
-        body="Shops record orders and receipts by phone number. Linking them to your account is coming soon."
-      />
-    );
-  }
   if (!orders.length) {
-    return <EmptyState icon={<ReceiptText className="size-7" />} title="No orders yet" body="Orders you place on Afia stores, and receipts shops send to your number, show up here." />;
+    return <EmptyState icon={<ReceiptText className="size-7" />} title="No orders yet" body="Orders you place on Afia stores with your email show up here." />;
   }
   return (
     <div className="space-y-3">
@@ -398,5 +389,78 @@ function Problems() {
         </li>
       ))}
     </ul>
+  );
+}
+
+// A phone number the buyer types in, no code (SMS codes can't be sent yet). Shops use it to reach
+// them, and checkout fills it in. It isn't used to log in or to find receipts.
+function ContactPhone() {
+  const { user, setUser } = useAuth();
+  const toast = useToast();
+  const saved = user?.contactPhone ?? user?.phone ?? null;
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async (phone: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { user: u } = await api<{ user: User }>("/api/auth/me", { method: "PATCH", auth: true, body: { contactPhone: phone } });
+      setUser(u);
+      setOpen(false);
+      toast(phone ? "Phone number saved" : "Phone number removed");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setValue(user?.contactPhone ? localPhone(user.contactPhone) : "");
+          setOpen(true);
+        }}
+        className="flex w-full items-center gap-3 p-4 text-left hover:bg-stone-50"
+      >
+        <Phone className="size-4.5 text-stone-500" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Phone number</span>
+          <span className="block truncate text-sm text-stone-500">{saved ? localPhone(saved) : "Add one so shops can reach you about orders"}</span>
+        </span>
+        <ChevronRight className="size-4 text-stone-400" />
+      </button>
+    );
+  }
+  return (
+    <form
+      className="space-y-3 p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save(value);
+      }}
+    >
+      <Field label="Phone number" htmlFor="contact-phone" hint="Shops use it to reach you about orders. We fill it in when you check out." error={error ?? undefined}>
+        <Input id="contact-phone" type="tel" inputMode="tel" autoComplete="tel" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0803 123 4567" autoFocus />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" loading={busy}>
+          Save
+        </Button>
+        {user?.contactPhone && (
+          <Button type="button" variant="ghost" className="text-red-700" disabled={busy} onClick={() => save("")}>
+            Remove
+          </Button>
+        )}
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }

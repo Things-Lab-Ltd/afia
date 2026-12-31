@@ -87,7 +87,8 @@ const me = async (req, res) => {
 };
 
 const updateMe = async (req, res) => {
-  const user = await prisma.user.update({ where: { id: req.user.id }, data: { name: req.body.name } });
+  const { name, contactPhone } = req.body;
+  const user = await prisma.user.update({ where: { id: req.user.id }, data: { name, contactPhone } });
   res.json({ user: publicUser(user) });
 };
 

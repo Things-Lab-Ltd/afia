@@ -180,12 +180,12 @@ test("email codes, password reset, adding a phone, and no-phone accounts own no 
   const t2 = reset.body.accessToken;
   assert.equal((await call("POST", "/auth/password/login", { email: EMAILS[0], password: "brand new password" })).status, 200);
 
-  // No phone: owns no orders, even walk-in sales that have no phone.
+  // Owns no orders it has no proven contact on, even walk-in sales that have no phone or email.
   const owner = await prisma.user.create({ data: { phone: PHONES[1], name: "Shop owner" } });
   const shop = (await call("POST", "/shops", { name: "Zz Auth Shop", phone: "08000099962", type: "ONLINE" }, signAccessToken(owner))).body.shop;
   const walkIn = await prisma.invoice.create({ data: { shopId: shop.id, number: 1, subtotalKobo: 1000, totalKobo: 1000, paidKobo: 1000, status: "PAID", paidAt: new Date(), publicToken: crypto.randomBytes(16).toString("hex"), createdById: owner.id } });
   const orders = (await call("GET", "/me/orders", null, t2)).body;
-  assert.deepEqual([orders.orders.length, orders.needsPhone], [0, true]);
+  assert.equal(orders.orders.length, 0);
   assert.equal((await call("POST", "/me/reviews", { token: walkIn.publicToken, rating: 5 }, t2)).status, 404);
   assert.equal((await call("POST", "/me/disputes", { token: walkIn.publicToken, reason: "OTHER", message: "Never came at all" }, t2)).status, 404);
 

@@ -154,6 +154,9 @@ model User {
   id              String    @id @default(uuid())
   phone           String?   @unique
   email           String?   @unique // stored trimmed and lower-case
+  // Typed in by the person, not proven by an SMS code: for shops to reach them and to fill in
+  // checkout. Never used to log in or to show receipts (anyone could type someone else's number).
+  contactPhone    String?
   emailVerifiedAt DateTime?
   // scrypt, with its settings inside the string so they can be raised later (see password.js).
   passwordHash    String?
@@ -626,6 +629,8 @@ model Invoice {
   @@index([shopId, cancelledAt])
   // A signed-in buyer's receipts and orders, across shops (by the phone on the sale).
   @@index([customerPhone, createdAt(sort: Desc)])
+  // ... and by the email on the order, once the buyer's account email is confirmed.
+  @@index([customerEmail, createdAt(sort: Desc)])
 }
 
 model InvoiceItem {

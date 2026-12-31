@@ -96,17 +96,24 @@ const decode = (cursor) => {
   return { createdAt: date, id };
 };
 
-// Every sale and order made with this buyer's phone number, newest first. The phone was proven
-// at sign-in, so these are theirs. Links go to the shareable invoice / receipt page.
-const orderHistory = async (user, cursor) => {
-  // No phone on the account yet: nothing to match (never query customerPhone = null).
-  if (!user.phone) return { orders: [], nextCursor: null, needsPhone: true };
+// Every sale and order made with this buyer's confirmed email or proven phone, newest first.
+// Only contacts the account has PROVEN count (a confirmed email, or a phone from an SMS code):
+// a typed-in contactPhone never does, or anyone could type a number and read a stranger's receipts.
+// Links go to the shareable invoice / receipt page.
+const orderHistory = async ({ id }, cursor) => {
+  // The request's user carries only the basics; the contacts come from the account itself.
+  const user = await prisma.user.findUnique({ where: { id }, select: { email: true, emailVerifiedAt: true, phone: true } });
+  const mine = [
+    ...(user.email && user.emailVerifiedAt ? [{ customerEmail: user.email }] : []),
+    ...(user.phone ? [{ customerPhone: user.phone }] : []),
+  ];
+  // Nothing proven to match (never query a null contact).
+  if (!mine.length) return { orders: [], nextCursor: null };
   const after = cursor ? decode(cursor) : null;
   const rows = await prisma.invoice.findMany({
     where: {
-      customerPhone: user.phone,
       status: { not: "CANCELLED" },
-      ...(after && { OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }] }),
+      AND: [{ OR: mine }, ...(after ? [{ OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }] }] : [])],
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: HISTORY_PAGE + 1,

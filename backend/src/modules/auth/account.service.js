@@ -17,6 +17,7 @@ const WRONG_LOGIN = "That email and password don't match. Check them and try aga
 const publicUser = (u) => ({
   id: u.id,
   phone: u.phone,
+  contactPhone: u.contactPhone ?? null,
   email: u.email,
   emailVerified: Boolean(u.emailVerifiedAt),
   name: u.name,

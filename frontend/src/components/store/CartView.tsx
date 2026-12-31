@@ -8,7 +8,7 @@ import { track } from "@/lib/telemetry";
 import { useAuth } from "@/lib/auth";
 import { clearCart, saveBuyer, savedBuyer, setLineQuantity, useCart, type CartLine } from "@/lib/cart";
 import { storeUrl } from "@/lib/config";
-import { formatDate, isNigerianMobile, money, telUrl, whatsappUrl } from "@/lib/format";
+import { formatDate, isNigerianMobile, localPhone, money, telUrl, whatsappUrl } from "@/lib/format";
 import { percentOff, unitPriceFor } from "@/lib/pricing";
 import { goToPayment } from "@/lib/payments";
 import { postCodeFor } from "@/lib/track";
@@ -134,6 +134,10 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
   const accountEmail = user?.email ?? "";
   const [emailTouched, setEmailTouched] = useState(false);
   const email = emailTouched || buyer.email ? buyer.email : accountEmail;
+  // ... and the phone on their account fills the phone box the same way.
+  const accountPhone = user?.contactPhone ?? user?.phone ?? "";
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const phone = phoneTouched || buyer.phone ? buyer.phone : accountPhone ? localPhone(accountPhone) : "";
   const [fulfillment, setFulfillment] = useState<"PICKUP" | "DELIVERY">(ordering.pickup ? "PICKUP" : "DELIVERY");
   const [zoneId, setZoneId] = useState("");
   const [address, setAddress] = useState("");
@@ -227,7 +231,7 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
     const found: Record<string, string> = {};
     if (buyer.name.trim().length < 2) found.name = "Enter your name so the shop knows who's ordering.";
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) found.email = "That email doesn't look right. Leave it empty if you don't have one.";
-    if (!isNigerianMobile(buyer.phone)) found.phone = buyer.phone.trim() ? "That phone number doesn't look right. Use a Nigerian number, like 0803 123 4567." : "Enter your phone number so the shop can reach you.";
+    if (!isNigerianMobile(phone)) found.phone = phone.trim() ? "That phone number doesn't look right. Use a Nigerian number, like 0803 123 4567." : "Enter your phone number so the shop can reach you.";
     if (fulfillment === "DELIVERY" && address.trim().length < 5) found.address = "Enter the address we should deliver to.";
     setFieldErrors(found);
     track("checkout.start", { fulfillment, payment, items: lines.length, problems: Object.keys(found).join(",") || null }, { shopId: shop.id });
@@ -241,7 +245,7 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
             l.bundleId ? { bundleId: l.bundleId, quantity: l.quantity } : { productId: l.productId, ...(l.variantId && { variantId: l.variantId }), quantity: l.quantity, ...(l.offerToken && { offerToken: l.offerToken }) }
           ),
           ...(code && !codeShort && { discountCode: code.code }),
-          buyer: { name: buyer.name, phone: buyer.phone, ...(email.trim() && { email: email.trim() }) },
+          buyer: { name: buyer.name, phone, ...(email.trim() && { email: email.trim() }) },
           fulfillment,
           ...(fulfillment === "DELIVERY" && { address, ...(zone && { zoneId: zone.id }) }),
           ...(note.trim() && { note: note.trim() }),
@@ -251,7 +255,7 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
           clientRef,
         },
       });
-      saveBuyer({ ...buyer, email: email.trim() });
+      saveBuyer({ ...buyer, phone, email: email.trim() });
       track("checkout.placed", { fulfillment, payment, items: lines.length, payNow: Boolean(paid) }, { shopId: shop.id });
       clearCart(shop.id);
       // Paying now: on to the payment page; the order is confirmed when the money arrives.
@@ -380,7 +384,7 @@ function Checkout({ shop, lines, onPlaced }: { shop: PublicShop; lines: Line[]; 
               <Input value={buyer.name} maxLength={80} autoComplete="name" aria-invalid={Boolean(fieldErrors.name)} onChange={(e) => { setBuyer({ ...buyer, name: e.target.value }); clearField("name"); }} />
             </Field>
             <Field label="Your phone number" hint="The shop uses this to reach you about the order." error={fieldErrors.phone}>
-              <Input value={buyer.phone} inputMode="tel" autoComplete="tel" aria-invalid={Boolean(fieldErrors.phone)} onChange={(e) => { setBuyer({ ...buyer, phone: e.target.value }); clearField("phone"); }} placeholder="0803 123 4567" />
+              <Input value={phone} inputMode="tel" autoComplete="tel" aria-invalid={Boolean(fieldErrors.phone)} onChange={(e) => { setPhoneTouched(true); setBuyer({ ...buyer, phone: e.target.value }); clearField("phone"); }} placeholder="0803 123 4567" />
             </Field>
             <Field label="Your email" optional hint={payment === "ON_DELIVERY" ? "For your receipt." : "Your payment receipt is sent here."} error={fieldErrors.email}>
               <Input value={email} type="email" inputMode="email" autoComplete="email" maxLength={254} aria-invalid={Boolean(fieldErrors.email)} onChange={(e) => { setEmailTouched(true); setBuyer({ ...buyer, email: e.target.value }); clearField("email"); }} placeholder="you@gmail.com" />
