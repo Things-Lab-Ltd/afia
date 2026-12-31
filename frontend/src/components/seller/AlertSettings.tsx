@@ -6,9 +6,9 @@ import { koboToNaira, nairaToKobo } from "@/lib/format";
 import { useSeller } from "@/lib/seller";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Display";
-import { Field, MoneyInput, Segmented, Select, Toggle } from "@/components/ui/Field";
+import { Field, MoneyInput, Segmented, Select, ToggleRow } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
-import { cn } from "@/components/ui/cn";
+import { Settings2 } from "lucide-react";
 
 type SaleMode = "EVERY" | "OVER_AMOUNT" | "HOURLY" | "EVENING" | "OFF";
 interface Settings {
@@ -35,13 +35,17 @@ const HOURS = [17, 18, 19, 20, 21, 22, 23];
 const hourLabel = (h: number) => (h === 12 ? "12 noon" : h > 12 ? `${h - 12}pm` : `${h}am`);
 const REPORT_HOURS = Array.from({ length: 18 }, (_, i) => i + 6);
 
-// The signed-in person's alert settings for the active shop.
-export default function AlertSettings() {
+const REPORT_LABEL = { OFF: "Off", DAILY: "Every day", WEEKLY: "Mondays" } as const;
+
+// The signed-in person's alert settings for the active shop. Shown as a short summary; "Change"
+// opens the choices, so the settings don't push the notifications out of view.
+export default function AlertSettings({ className }: { className?: string }) {
   const { shop, shopPath } = useSeller();
   const toast = useToast();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [minPrice, setMinPrice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (!shop) return;
@@ -91,37 +95,62 @@ export default function AlertSettings() {
     if (next.saleMode !== "OVER_AMOUNT") save(next);
   };
 
+  const mode = MODES.find((m) => m.value === settings.saleMode) ?? MODES[0];
+  const saleSummary =
+    settings.saleMode === "OVER_AMOUNT" && settings.saleMinKobo
+      ? `Sales of ₦${Number(koboToNaira(settings.saleMinKobo)).toLocaleString("en-NG")} or more`
+      : settings.saleMode === "EVENING"
+        ? `Once in the evening, at ${hourLabel(settings.eveningHour)}`
+        : mode.label;
+  const summary = [
+    settings.receivesSales && ["Sales", saleSummary],
+    settings.receivesReport && ["WhatsApp report", settings.report === "OFF" ? "Off" : `${REPORT_LABEL[settings.report]} at ${hourLabel(settings.reportHour)}`],
+    settings.receivesApprovals && ["Staff approvals", settings.approvals ? "On" : "Off"],
+  ].filter(Boolean) as [string, string][];
+
+  if (!open) {
+    return (
+      <Card className={className ? `p-4 ${className}` : "p-4"}>
+        <div className="flex items-center gap-3">
+          <h2 className="min-w-0 flex-1 truncate font-bold">Alerts for {shop.name}</h2>
+          <Button variant="secondary" size="sm" icon={<Settings2 className="size-4" />} onClick={() => setOpen(true)}>
+            Change
+          </Button>
+        </div>
+        <dl className="mt-3 space-y-1.5 text-sm">
+          {summary.map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-3">
+              <dt className="text-stone-500">{k}</dt>
+              <dd className="text-right font-semibold">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+    );
+  }
+
   return (
-    <Card className="mb-4 p-4 sm:p-5">
-      <h2 className="font-bold">Alerts for {shop.name}</h2>
+    <Card className={className ? `p-4 sm:p-5 ${className}` : "p-4 sm:p-5"}>
+      <div className="flex items-center gap-3">
+        <h2 className="min-w-0 flex-1 truncate font-bold">Alerts for {shop.name}</h2>
+        <Button size="sm" disabled={busy} onClick={() => setOpen(false)}>
+          Done
+        </Button>
+      </div>
       {settings.receivesSales && (
-        <fieldset className="mt-3" disabled={busy}>
-          <legend className="mb-2 text-sm font-semibold">Tell me about sales</legend>
-          <div className="space-y-2">
-            {MODES.map((m) => (
-              <label
-                key={m.value}
-                className={cn(
-                  "flex cursor-pointer gap-3 rounded-2xl p-3 ring-1 transition",
-                  settings.saleMode === m.value ? "bg-brand-50 ring-2 ring-brand-500" : "ring-stone-200 hover:ring-stone-300"
-                )}
-              >
-                <input
-                  type="radio"
-                  name="sale-mode"
-                  className="mt-1 accent-brand-700"
-                  checked={settings.saleMode === m.value}
-                  onChange={() => change({ saleMode: m.value })}
-                />
-                <span>
-                  <span className="block font-semibold">{m.label}</span>
-                  <span className="block text-sm text-stone-500">{m.hint}</span>
-                </span>
-              </label>
-            ))}
-          </div>
+        <fieldset className="mt-4 space-y-3" disabled={busy}>
+          <legend className="sr-only">Sale alerts</legend>
+          <Field label="Tell me about sales" htmlFor="sale-mode" hint={mode.hint}>
+            <Select id="sale-mode" value={settings.saleMode} onChange={(e) => change({ saleMode: e.target.value as SaleMode })}>
+              {MODES.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
           {settings.saleMode === "OVER_AMOUNT" && (
-            <div className="mt-3 flex items-end gap-2">
+            <div className="flex items-end gap-2">
               <Field label="Sales of at least" htmlFor="alert-min" className="flex-1">
                 <MoneyInput id="alert-min" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} placeholder="50,000" />
               </Field>
@@ -131,7 +160,7 @@ export default function AlertSettings() {
             </div>
           )}
           {settings.saleMode === "EVENING" && (
-            <Field label="Send it at" htmlFor="alert-hour" className="mt-3">
+            <Field label="Send it at" htmlFor="alert-hour">
               <Select id="alert-hour" value={settings.eveningHour} onChange={(e) => change({ eveningHour: Number(e.target.value) })}>
                 {HOURS.map((h) => (
                   <option key={h} value={h}>
@@ -141,7 +170,7 @@ export default function AlertSettings() {
               </Select>
             </Field>
           )}
-          <p className="mt-2 text-xs text-stone-500">You never get alerts for sales you record yourself. Cancelled sales always alert unless this is off.</p>
+          <p className="text-xs text-stone-500">You never get alerts for sales you record yourself. Cancelled sales always alert unless this is off.</p>
         </fieldset>
       )}
       {settings.receivesReport && (
@@ -167,7 +196,7 @@ export default function AlertSettings() {
       )}
       {settings.receivesApprovals && (
         <div className="mt-4 border-t border-stone-100 pt-4">
-          <Toggle checked={settings.approvals} onChange={(v) => change({ approvals: v })} label="Approval requests from staff" />
+          <ToggleRow checked={settings.approvals} onChange={(v) => change({ approvals: v })} label="Approval requests from staff" hint="When staff ask you to approve a cancel, stock change or big discount" />
         </div>
       )}
     </Card>

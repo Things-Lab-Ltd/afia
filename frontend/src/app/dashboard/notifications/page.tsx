@@ -72,7 +72,7 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-5xl">
       <PageHeader
         title="Notifications"
         action={
@@ -83,8 +83,13 @@ export default function NotificationsPage() {
           ) : undefined
         }
       />
-      <PushToggle className="mb-4" />
-      <AlertSettings />
+      {/* Phones: the settings summary, then the list. Wide screens: the list, settings beside it. */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <aside className="space-y-4 lg:sticky lg:top-6 lg:order-2">
+        <PushToggle />
+        <AlertSettings />
+      </aside>
+      <section className="min-w-0 lg:order-1">
       {rows === null ? (
         <div className="space-y-2">
           {[0, 1, 2].map((i) => (
@@ -92,7 +97,9 @@ export default function NotificationsPage() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <EmptyState className="mt-10" icon={<Bell className="size-7" />} title="No notifications yet" body="Approvals, sales and alerts for your shops show up here." />
+        <Card>
+          <EmptyState className="py-12" icon={<Bell className="size-7" />} title="No notifications yet" body="Approvals, sales and alerts for your shops show up here." />
+        </Card>
       ) : (
         <Card className="divide-y divide-dashed divide-stone-200">
           {rows.map((n) => (
@@ -112,6 +119,8 @@ export default function NotificationsPage() {
           Load more
         </Button>
       )}
+      </section>
+      </div>
     </div>
   );
 }
