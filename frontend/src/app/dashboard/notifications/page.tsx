@@ -41,6 +41,7 @@ export default function NotificationsPage() {
 
   useEffect(load, [load]);
   useRealtimeEvent((e) => {
+    if (e.type === "resumed") load();
     if (e.type === "notification") setRows((r) => (r ? [e.notification, ...r] : r));
   });
 

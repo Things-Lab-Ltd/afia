@@ -1,5 +1,6 @@
 const service = require("./invoice.service");
-const { renderDocumentPdf, fileName } = require("./document.pdf");
+// The PDF maker is the slowest thing to load: only when someone asks for a PDF.
+const pdf = () => require("./document.pdf");
 const { limit } = require("../../utils/rateLimit");
 const { getSummary, getStaffBoard } = require("./summary.service");
 const debtors = require("./debtors.service");
@@ -50,10 +51,10 @@ const publicDocument = async (req, res) => {
 const publicDocumentPdf = async (req, res) => {
   await limit(`doc-pdf:${req.ip}`, 60, 10 * 60_000, "Too many downloads. Please wait a few minutes and try again.");
   const doc = await service.getPublicDocument(req.params.token);
-  const bytes = await renderDocumentPdf(doc, req.params.token);
+  const bytes = await pdf().renderDocumentPdf(doc, req.params.token);
   res.set({
     "Content-Type": "application/pdf",
-    "Content-Disposition": `${req.query.view === "1" ? "inline" : "attachment"}; filename="${fileName(doc)}"`,
+    "Content-Disposition": `${req.query.view === "1" ? "inline" : "attachment"}; filename="${pdf().fileName(doc)}"`,
     // Status changes (paid, cancelled) change the PDF, and it holds a customer's details.
     "Cache-Control": "private, no-store",
     // Lets the web app read the file name when it downloads across origins.

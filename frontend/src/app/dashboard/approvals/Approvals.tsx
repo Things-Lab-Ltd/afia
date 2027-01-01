@@ -79,7 +79,7 @@ export default function Approvals() {
 
   // New requests and decisions made elsewhere show up without a refresh.
   useRealtimeEvent((e) => {
-    if ((e.type === "changed" && e.topic === "approvals") || (e.type === "notification" && e.notification.type.startsWith("approval."))) reload();
+    if (e.type === "resumed" || (e.type === "changed" && e.topic === "approvals") || (e.type === "notification" && e.notification.type.startsWith("approval."))) reload();
   });
 
   const act = async (r: ApprovalRequest, action: "approve" | "reject" | "withdraw", body?: object) => {

@@ -1,5 +1,3 @@
-const Anthropic = require("@anthropic-ai/sdk");
-
 // Reading a product photo (item 43). Uses Claude when ANTHROPIC_API_KEY is set. In development
 // without a key a test provider answers, so the flow can be tried; in production without a key the
 // feature is off (the app hides the button). Same pattern as payments and ID checks.
@@ -30,6 +28,8 @@ let client = null;
 const claude = {
   name: "claude",
   async readProduct({ jpegBase64, categories }) {
+    // Loaded when first used, so starting the server stays quick.
+    const Anthropic = require("@anthropic-ai/sdk");
     client ??= new Anthropic({ timeout: 45_000, maxRetries: 1 });
     const response = await client.beta.messages.create({
       model: MODEL,

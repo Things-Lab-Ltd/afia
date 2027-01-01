@@ -10,6 +10,8 @@ export default function AccessWatcher() {
   const { shops, refresh } = useSeller();
   const toast = useToast();
   useRealtimeEvent((e) => {
+    // Access may have changed while this page was asleep.
+    if (e.type === "resumed") refresh().catch(() => {});
     if (e.type !== "access") return;
     const name = shops.find((s) => s.id === e.shopId)?.name ?? "a shop";
     refresh()

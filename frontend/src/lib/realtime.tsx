@@ -4,15 +4,21 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQueryClient } from "@tanstack/react-query";
 import { api, getAccessToken, refreshAccessToken } from "./api";
 import { API_URL } from "./config";
+import { isAwake, onPresence } from "./presence";
 import type { AppNotification } from "./types";
 
 // Live updates from the API (Server-Sent Events read with fetch, so the token stays in a header).
 // The stream only says "look now"; the notification inbox is the source of truth, so after any
 // reconnect we re-read the unread count instead of trusting that nothing was missed.
+//
+// The stream is only open while someone is using the page (presence.ts): each open one keeps our
+// server running. When they come back it reconnects, re-reads what's on screen and says "resumed".
 
 export type RealtimeEvent =
   | { type: "ready" }
   | { type: "reauth" }
+  // Back after the page was asleep: anything may have changed meanwhile.
+  | { type: "resumed" }
   | { type: "access"; shopId: string }
   | { type: "notification"; notification: AppNotification }
   | { type: "changed"; topic: string; [key: string]: unknown };
@@ -30,11 +36,17 @@ const RealtimeContext = createContext<RealtimeState | null>(null);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const MAX_DELAY = 30_000;
+// A page left open on a counter, untouched: still looks for news now and then.
+const IDLE_CHECK_MS = 15 * 60_000;
 
 export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const listeners = useRef(new Set<Listener>());
   const [connected, setConnected] = useState(false);
   const [unread, setUnread] = useState(0);
+  const unreadNow = useRef(0);
+  useEffect(() => {
+    unreadNow.current = unread;
+  }, [unread]);
 
   const client = useQueryClient();
   const staleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -53,11 +65,41 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     let stopped = false;
     let controller: AbortController | null = null;
     let delay = 1000;
+    let sleptAt: number | null = isAwake() ? null : Date.now();
+    let wake: (() => void) | null = null;
+
+    // Re-reads what's on screen from before `since`, and tells screens that keep their own data.
+    const catchUp = (since: number) => {
+      client.invalidateQueries({
+        queryKey: ["api"],
+        predicate: (q) => q.state.fetchStatus === "idle" && q.state.dataUpdatedAt <= since,
+      });
+      emit({ type: "resumed" });
+    };
 
     const loadUnread = () =>
       api<{ unread: number }>("/api/notifications/unread-count", { auth: true })
         .then((d) => setUnread(d.unread))
         .catch(() => {});
+
+    const offPresence = onPresence((awake) => {
+      if (awake) {
+        wake?.();
+        return;
+      }
+      sleptAt ??= Date.now();
+      controller?.abort();
+    });
+    const idleCheck = setInterval(() => {
+      if (isAwake() || document.visibilityState !== "visible") return;
+      api<{ unread: number }>("/api/notifications/unread-count", { auth: true })
+        .then((d) => {
+          const more = d.unread > unreadNow.current;
+          setUnread(d.unread);
+          if (more) catchUp(Date.now());
+        })
+        .catch(() => {});
+    }, IDLE_CHECK_MS);
 
     const readStream = async (body: ReadableStream<Uint8Array>) => {
       const reader = body.getReader();
@@ -85,6 +127,12 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
 
     const run = async () => {
       while (!stopped) {
+        if (!isAwake()) {
+          await new Promise<void>((resolve) => (wake = resolve));
+          wake = null;
+          delay = 1000;
+          continue;
+        }
         const startedAt = Date.now();
         controller = new AbortController();
         try {
@@ -100,6 +148,11 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
             } else if (res.ok && res.body) {
               setConnected(true);
               loadUnread();
+              if (sleptAt !== null) {
+                const since = sleptAt;
+                sleptAt = null;
+                catchUp(since);
+              }
               await readStream(res.body);
             }
           }
@@ -108,6 +161,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         }
         setConnected(false);
         if (stopped) return;
+        if (!isAwake()) continue;
         // A stream that stayed up a while (e.g. closed at token expiry) reconnects quickly;
         // repeated quick failures back off so a broken server isn't hammered.
         delay = Date.now() - startedAt > 30_000 ? 1000 : Math.min(delay * 2, MAX_DELAY);
@@ -118,9 +172,12 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     run();
     return () => {
       stopped = true;
+      offPresence();
+      clearInterval(idleCheck);
+      wake?.();
       controller?.abort();
     };
-  }, [emit]);
+  }, [emit, client]);
 
   const subscribe = useCallback((listener: Listener) => {
     listeners.current.add(listener);

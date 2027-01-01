@@ -1,7 +1,6 @@
 const fs = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
-const sharp = require("sharp");
 const { UPLOADS } = require("../config/constants");
 const AppError = require("../utils/AppError");
 
@@ -37,8 +36,9 @@ const useCloudinary = () => Boolean(process.env.CLOUDINARY_URL);
 const uploadsBroken = () => new AppError(503, "Photo uploads aren't working right now. Please try again later.");
 
 // Resizes to at most 1280px wide and re-encodes as WebP, which keeps photos small on slow networks.
+// sharp is loaded when first used, so starting the server stays quick.
 const toWebp = (buffer, width = UPLOADS.maxImageWidth) =>
-  sharp(buffer).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+  require("sharp")(buffer).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
 
 const uploadToCloudinary = (buffer, folder) =>
   new Promise((resolve, reject) => {

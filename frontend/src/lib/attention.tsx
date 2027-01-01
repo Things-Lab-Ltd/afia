@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { isAwake } from "./presence";
 import { useRealtimeEvent } from "./realtime";
 import { useSeller } from "./seller";
 import type { Attention } from "./nav";
 
 // Menu badge counts for the active shop. Reloads when anything changes live (merged into one
-// call), when the tab comes back into view, and every few minutes as a fallback.
+// call), when the tab comes back into view, and every few minutes as a fallback
+// while someone is using the page.
 export function useAttention(): Attention | null {
   const { shop, shopPath } = useSeller();
   // Kept with the shop it belongs to, so switching branch never shows the old branch's counts.
@@ -25,7 +27,7 @@ export function useAttention(): Attention | null {
 
   useEffect(() => {
     load();
-    const every = setInterval(load, 5 * 60_000);
+    const every = setInterval(() => isAwake() && load(), 5 * 60_000);
     const onVisible = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVisible);
     return () => {

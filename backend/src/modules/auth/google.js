@@ -1,4 +1,3 @@
-const { OAuth2Client } = require("google-auth-library");
 const AppError = require("../../utils/AppError");
 
 // "Sign in with Google": the browser gets an ID token from Google and sends it here. We check it
@@ -14,7 +13,8 @@ const google = {
   // token that works on a real server.
   async verify(credential) {
     if (!clientId()) throw new AppError(503, "Google sign-in isn't set up yet.", undefined, "GOOGLE_OFF");
-    client ??= new OAuth2Client(clientId());
+    // Loaded when first used, so starting the server stays quick.
+    client ??= new (require("google-auth-library").OAuth2Client)(clientId());
     let payload;
     try {
       const ticket = await client.verifyIdToken({ idToken: credential, audience: clientId() });

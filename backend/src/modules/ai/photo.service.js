@@ -1,5 +1,3 @@
-const sharp = require("sharp");
-const Anthropic = require("@anthropic-ai/sdk");
 const prisma = require("../../config/prismaClient");
 const AppError = require("../../utils/AppError");
 const { limit } = require("../../utils/rateLimit");
@@ -18,6 +16,9 @@ const productFromPhoto = async (shopId, userId, file) => {
   await limit(`ai:photo:shop:${shopId}`, 100, 86_400_000, "That's a lot of photos today. Try again tomorrow.");
   await limit(`ai:photo:user:${userId}`, 20, 3_600_000, "Too many photos in an hour. Try again soon.");
 
+  // Loaded when first used, so starting the server stays quick.
+  const sharp = require("sharp");
+  const Anthropic = require("@anthropic-ai/sdk");
   let jpeg;
   try {
     // Small JPEG: enough to read labels, cheap to send. Also strips anything that isn't pixels.

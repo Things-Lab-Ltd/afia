@@ -1,4 +1,5 @@
-const webpush = require("web-push");
+// Loaded when first used, so starting the server stays quick.
+const webpush = () => require("web-push");
 const prisma = require("../../config/prismaClient");
 
 // Web Push with VAPID keys. Generate once: npx web-push generate-vapid-keys
@@ -19,7 +20,7 @@ let configured = null;
 const enabled = () => {
   if (configured === null) {
     configured = Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT);
-    if (configured) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    if (configured) webpush().setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
   }
   return configured;
 };
@@ -65,7 +66,7 @@ const claimBatch = () => prisma.$queryRaw`
 
 const sendToDevice = async (sub, payload) => {
   try {
-    await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, {
+    await webpush().sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, {
       // A phone that's off or out of data gets it when it's back, up to a day later.
       TTL: 24 * 60 * 60,
       urgency: "high",

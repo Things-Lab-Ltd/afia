@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Delete, Loader2, Smartphone } from "lucide-react";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { isAwake, onPresence } from "@/lib/presence";
 import type { ShopPhonePerson } from "@/lib/types";
 import { Avatar } from "@/components/ui/Display";
 import { cn } from "@/components/ui/cn";
@@ -23,11 +24,16 @@ export default function ShopPhonePage() {
     else if (!shopPhone) router.replace("/login");
   }, [loading, user, shopPhone, router]);
 
-  // Pick up people who set their PIN since this screen opened.
+  // Pick up people who set their PIN since this screen opened: each minute while the phone is in
+  // use, and as soon as someone picks it up again.
   useEffect(() => {
     if (person) return;
-    const id = setInterval(() => void loadShopPhone(), 60_000);
-    return () => clearInterval(id);
+    const id = setInterval(() => isAwake() && void loadShopPhone(), 60_000);
+    const off = onPresence((awake) => awake && void loadShopPhone());
+    return () => {
+      clearInterval(id);
+      off();
+    };
   }, [person, loadShopPhone]);
 
   if (loading || !shopPhone || user) {
