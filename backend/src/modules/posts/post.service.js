@@ -15,9 +15,10 @@ const { notify, shopRecipients } = require("../notifications/notification.servic
 const PERM = "promo.manage";
 // A late server still makes the day's post, but not more than this long after the planned time.
 const LATE_MS = 6 * 60 * 60 * 1000;
+const MAX_A_DAY = 50;
 
 const TEMPLATES = [
-  "{name} — {price}. Available now at {shop}! Order here: {link}",
+  "{name}, {price}. Available now at {shop}! Order here: {link}",
   "Fresh in stock: {name} for {price} 🔥 Tap to order: {link}",
   "Today's pick at {shop}: {name}, only {price}. Order on WhatsApp or here: {link}",
   "Don't miss {name} ({price}). Limited stock! {link}",
@@ -32,13 +33,22 @@ const fill = (template, values) => template.replace(/\{(name|price|link|shop)\}/
 
 const priceText = (p) => (p.priceMode === "CALL_FOR_PRICE" || p.priceKobo == null ? "call for price" : naira(p.priceKobo));
 
-// The link in a post, tagged so visits and orders are counted for it.
-const postLink = (shop, product, code) => {
+// The link in a caption: short, so it isn't cut off on a status. It opens postTarget.
+const postLink = (code) => appUrl(`/d/${code}`);
+// Where that leads: the product (or the store), tagged so visits and orders are counted for the post.
+const postTarget = (shop, product, code) => {
   const base = product ? appUrl(`/p/${product.id}`) : storeLink(shop);
   return `${base}${base.includes("?") ? "&" : "?"}dp=${code}`;
 };
 
-const newCode = () => crypto.randomBytes(6).toString("base64url");
+// Letters and digits only: chat apps leave a "-" or "_" at the end out of a link.
+const CODE_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newCode = () => Array.from({ length: 8 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join("");
+
+const captionFor = (template, { shop, product, code }) =>
+  fill(template, { name: product?.name ?? shop.name, price: product ? priceText(product) : "", shop: shop.name, link: postLink(code) }).slice(0, 1000);
+
+const pickSelect = { id: true, name: true, priceKobo: true, priceMode: true };
 
 // Next product to post. FIXED: the seller's list in turn. ROTATE: any product on sale and in stock,
 // least recently posted first. Sold-out or hidden products are skipped either way.
@@ -48,7 +58,7 @@ const pickProduct = async (db, shopId, plan) => {
     if (!plan.productIds.length) return null;
     const ok = new Set((await db.product.findMany({ where: { ...live, id: { in: plan.productIds } }, select: { id: true } })).map((p) => p.id));
     if (!ok.size) return null;
-    const last = await db.dailyPost.findFirst({ where: { shopId, productId: { in: plan.productIds } }, orderBy: { day: "desc" }, select: { productId: true } });
+    const last = await db.dailyPost.findFirst({ where: { shopId, productId: { in: plan.productIds } }, orderBy: [{ day: "desc" }, { createdAt: "desc" }], select: { productId: true } });
     const start = last ? plan.productIds.indexOf(last.productId) + 1 : 0;
     for (let i = 0; i < plan.productIds.length; i++) {
       const id = plan.productIds[(start + i) % plan.productIds.length];
@@ -65,33 +75,32 @@ const pickProduct = async (db, shopId, plan) => {
   return row?.id ?? null;
 };
 
-// Makes the day's post once (the (shop, day) key decides if two servers race). Returns it or null.
-const makePost = async (shopId, day, plan) => {
-  const shop = await prisma.shop.findUnique({ where: { id: shopId }, select: { id: true, name: true, slug: true, subdomain: true, status: true } });
+const createPost = async (shopId, { day, productId, plan, accent = plan.accent ?? null, auto }) => {
+  const shop = await prisma.shop.findUnique({ where: { id: shopId }, select: { name: true, status: true } });
   if (!shop || shop.status === "SUSPENDED") return null;
-  const productId = await pickProduct(prisma, shopId, plan);
-  const product = productId ? await prisma.product.findUnique({ where: { id: productId }, select: { id: true, name: true, priceKobo: true, priceMode: true } }) : null;
+  const product = productId ? await prisma.product.findUnique({ where: { id: productId }, select: pickSelect }) : null;
   const code = newCode();
-  const caption = fill(plan.captionTemplate, {
-    name: product?.name ?? shop.name,
-    price: product ? priceText(product) : "",
-    shop: shop.name,
-    link: postLink(shop, product, code),
-  }).slice(0, 1000);
+  return prisma.dailyPost.create({
+    data: { shopId, day: new Date(`${day}T00:00:00Z`), productId, code, accent, auto, caption: captionFor(plan.captionTemplate, { shop, product, code }) },
+  });
+};
+
+// Makes the day's planned post once (the (shop, day) key for planned posts decides if two servers
+// race). Returns it or null.
+const makePlanned = async (shopId, day, plan) => {
   try {
-    return await prisma.dailyPost.create({ data: { shopId, day: new Date(`${day}T00:00:00Z`), productId, caption, code } });
+    return await createPost(shopId, { day, plan, auto: true, productId: await pickProduct(prisma, shopId, plan) });
   } catch (err) {
     if (err.code === "P2002") return null;
     throw err;
   }
 };
 
-const defaultPlan = { active: false, mode: "ROTATE", productIds: [], minuteOfDay: 960, days: [0, 1, 2, 3, 4, 5, 6], captionTemplate: TEMPLATES[0] };
+const defaultPlan = { active: false, mode: "ROTATE", productIds: [], minuteOfDay: 960, days: [0, 1, 2, 3, 4, 5, 6], captionTemplate: TEMPLATES[0], accent: null };
 
 const getPlan = async (shopId, userId) => {
-  await getShopAccess(shopId, userId, PERM);
-  const plan = await prisma.postPlan.findUnique({ where: { shopId } });
-  return { plan: plan ?? { shopId, ...defaultPlan }, templates: TEMPLATES };
+  const { shop } = await getShopAccess(shopId, userId, PERM);
+  return { plan: { shopId, ...(await planOf(shopId)) }, templates: TEMPLATES, storeAccent: shop.design?.accent ?? "green" };
 };
 
 const savePlan = async (shopId, user, input) => {
@@ -109,41 +118,76 @@ const savePlan = async (shopId, user, input) => {
   return plan;
 };
 
-// Today's post now, even outside the schedule (the seller taps "Make today's post").
-const postToday = async (shopId, user) => {
-  await getShopAccess(shopId, user.id, PERM);
-  const day = watDate();
-  const plan = (await prisma.postPlan.findUnique({ where: { shopId } })) ?? defaultPlan;
-  await makePost(shopId, day, plan);
-  return getPost(shopId, user.id, (await prisma.dailyPost.findUnique({ where: { shopId_day: { shopId, day: new Date(`${day}T00:00:00Z`) } } })).id);
+const planOf = async (shopId) => (await prisma.postPlan.findUnique({ where: { shopId } })) ?? defaultPlan;
+
+// A random product in stock that isn't already in one of today's posts (or `not`, the one being
+// swapped), if there is one.
+const surprise = async (shopId, not = null) => {
+  const [row] = await prisma.$queryRaw`
+    SELECT p.id FROM "Product" p
+    WHERE p."shopId" = ${shopId} AND p."isActive" AND p.quantity > 0 AND p.id IS DISTINCT FROM ${not}
+    ORDER BY EXISTS (SELECT 1 FROM "DailyPost" d WHERE d."productId" = p.id AND d."day" = ${watDate()}::date AND d."deletedAt" IS NULL),
+      EXISTS (SELECT 1 FROM "ProductImage" i WHERE i."productId" = p.id) DESC, random()
+    LIMIT 1`;
+  return row?.id ?? null;
 };
 
-// A different product for today's post (the seller didn't like the pick).
-const reshuffle = async (shopId, postId, user, { productId }) => {
+// The product the seller tapped, checked to be theirs and on sale.
+const chosen = async (shopId, productId) => {
+  const product = await prisma.product.findFirst({ where: { id: productId, shopId, isActive: true }, select: { id: true } });
+  if (!product) throw new AppError(404, "Product not found");
+  return product.id;
+};
+
+// Another post for today, as many as the seller likes (the cap only stops a runaway script).
+const addPost = async (shopId, user, { productId, accent }) => {
   await getShopAccess(shopId, user.id, PERM);
-  const post = await prisma.dailyPost.findFirst({ where: { id: postId, shopId }, include: { shop: { select: { name: true, slug: true, subdomain: true } } } });
-  if (!post) throw new AppError(404, "Post not found");
-  const plan = (await prisma.postPlan.findUnique({ where: { shopId } })) ?? defaultPlan;
-  let product;
-  if (productId) {
-    product = await prisma.product.findFirst({ where: { id: productId, shopId, isActive: true }, select: { id: true, name: true, priceKobo: true, priceMode: true } });
-    if (!product) throw new AppError(404, "Product not found");
-  } else {
-    const [row] = await prisma.$queryRaw`
-      SELECT id FROM "Product" WHERE "shopId" = ${shopId} AND "isActive" AND quantity > 0 AND id IS DISTINCT FROM ${post.productId} ORDER BY random() LIMIT 1`;
-    if (!row) throw new AppError(400, "No other product in stock to post");
-    product = await prisma.product.findUnique({ where: { id: row.id }, select: { id: true, name: true, priceKobo: true, priceMode: true } });
-  }
-  const caption = fill(plan.captionTemplate, { name: product.name, price: priceText(product), shop: post.shop.name, link: postLink(post.shop, product, post.code) }).slice(0, 1000);
-  await prisma.dailyPost.update({ where: { id: post.id }, data: { productId: product.id, caption } });
+  const day = watDate();
+  if ((await prisma.dailyPost.count({ where: { shopId, day: new Date(`${day}T00:00:00Z`) } })) >= MAX_A_DAY) throw new AppError(429, "That's a lot of posts for one day. Try again tomorrow.");
+  const plan = await planOf(shopId);
+  const post = await createPost(shopId, { day, plan, auto: false, productId: productId ? await chosen(shopId, productId) : await surprise(shopId), ...(accent && { accent }) });
+  if (!post) throw new AppError(403, "This shop can't make posts right now");
   return getPost(shopId, user.id, post.id);
 };
 
-const setCaption = async (shopId, postId, user, { caption }) => {
+// Today's newest post, made now if there isn't one (older copies of the app ask for this).
+const postToday = async (shopId, user) => {
   await getShopAccess(shopId, user.id, PERM);
-  const { count } = await prisma.dailyPost.updateMany({ where: { id: postId, shopId }, data: { caption } });
+  const post = await prisma.dailyPost.findFirst({ where: { shopId, day: new Date(`${watDate()}T00:00:00Z`), deletedAt: null }, orderBy: { createdAt: "desc" }, select: { id: true } });
+  return post ? getPost(shopId, user.id, post.id) : addPost(shopId, user, {});
+};
+
+// Another product for a post: the one the seller tapped, or a surprise. The caption is written again.
+const changeProduct = async (shopId, postId, user, { productId }) => {
+  await getShopAccess(shopId, user.id, PERM);
+  const post = await prisma.dailyPost.findFirst({ where: { id: postId, shopId, deletedAt: null }, include: { shop: { select: { name: true } } } });
+  if (!post) throw new AppError(404, "Post not found");
+  const id = productId ? await chosen(shopId, productId) : await surprise(shopId, post.productId);
+  if (!id) throw new AppError(400, "No other product in stock to post");
+  const product = await prisma.product.findUnique({ where: { id }, select: pickSelect });
+  const { captionTemplate } = await planOf(shopId);
+  await prisma.dailyPost.update({ where: { id: post.id }, data: { productId: id, caption: captionFor(captionTemplate, { shop: post.shop, product, code: post.code }) } });
+  return getPost(shopId, user.id, post.id);
+};
+
+// Caption and colour. keepAccent: the colour is for the next posts too (false: back to the store's).
+const updatePost = async (shopId, postId, user, { caption, accent, keepAccent }) => {
+  await getShopAccess(shopId, user.id, PERM);
+  const { count } = await prisma.dailyPost.updateMany({ where: { id: postId, shopId, deletedAt: null }, data: { ...(caption && { caption }), ...(accent && { accent }) } });
   if (!count) throw new AppError(404, "Post not found");
+  if (accent && keepAccent) {
+    // Someone who never set a schedule gets one that's switched off, just to remember the colour.
+    await prisma.postPlan.upsert({ where: { shopId }, create: { shopId, ...defaultPlan, accent, createdById: user.id }, update: { accent } });
+  } else if (keepAccent === false) {
+    await prisma.postPlan.updateMany({ where: { shopId }, data: { accent: null } });
+  }
   return getPost(shopId, user.id, postId);
+};
+
+const removePost = async (shopId, postId, user) => {
+  await getShopAccess(shopId, user.id, PERM);
+  const { count } = await prisma.dailyPost.updateMany({ where: { id: postId, shopId, deletedAt: null }, data: { deletedAt: new Date() } });
+  if (!count) throw new AppError(404, "Post not found");
 };
 
 const markShared = async (shopId, postId, user) => {
@@ -165,26 +209,47 @@ const results = async (shopId, posts) => {
   return new Map(posts.map((p) => [p.id, { visits: v.get(p.code) ?? 0, orders: o.get(p.id) ?? 0 }]));
 };
 
-const postView = (p, shop, r) => ({
-  id: p.id,
-  day: p.day.toISOString().slice(0, 10),
-  code: p.code,
-  caption: p.caption,
-  sharedAt: p.sharedAt,
-  link: postLink(shop, p.product, p.code),
-  imageUrl: appUrl(`/post-image/${p.code}`),
-  product: p.product ? { id: p.product.id, name: p.product.name, priceKobo: p.product.priceKobo, image: p.product.images?.[0]?.url ?? null } : null,
-  visits: r?.visits ?? 0,
-  orders: r?.orders ?? 0,
+// What the picture shows. The colour: the post's own, or else the store's.
+const picture = (p, shop) => ({
+  shop: {
+    name: shop.name,
+    logoUrl: shop.logoUrl,
+    accent: p.accent ?? shop.design?.accent ?? null,
+    link: storeLink(shop).replace(/^https?:\/\//, "").replace(/\/$/, ""),
+  },
+  product: p.product && { name: p.product.name, price: priceText(p.product), image: p.product.images[0]?.url ?? null },
 });
 
-const productSelect = { select: { id: true, name: true, priceKobo: true, images: { orderBy: { position: "asc" }, take: 1, select: { url: true } } } };
+const postView = (p, shop, r) => {
+  const pic = picture(p, shop);
+  // Changes with the picture, so a copy made before an edit is never shown or shared.
+  const version = crypto.createHash("sha1").update(JSON.stringify(pic)).digest("hex").slice(0, 10);
+  return {
+    id: p.id,
+    day: p.day.toISOString().slice(0, 10),
+    code: p.code,
+    caption: p.caption,
+    auto: p.auto,
+    sharedAt: p.sharedAt,
+    createdAt: p.createdAt,
+    link: postLink(p.code),
+    imageUrl: appUrl(`/post-image/${p.code}?v=${version}`),
+    picture: pic,
+    product: p.product ? { id: p.product.id, name: p.product.name, priceKobo: p.product.priceKobo, image: p.product.images?.[0]?.url ?? null } : null,
+    visits: r?.visits ?? 0,
+    orders: r?.orders ?? 0,
+  };
+};
+
+const productSelect = { select: { ...pickSelect, images: { orderBy: { position: "asc" }, take: 1, select: { url: true } } } };
+const shopSelect = { select: { name: true, slug: true, subdomain: true, logoUrl: true, design: true, status: true } };
 
 const getPost = async (shopId, userId, postId) => {
   await getShopAccess(shopId, userId, PERM);
-  const post = await prisma.dailyPost.findFirst({ where: { id: postId, shopId }, include: { product: productSelect, shop: { select: { slug: true, subdomain: true } } } });
+  const post = await prisma.dailyPost.findFirst({ where: { id: postId, shopId, deletedAt: null }, include: { product: productSelect, shop: shopSelect } });
   if (!post) throw new AppError(404, "Post not found");
-  return postView(post, post.shop, (await results(shopId, [post])).get(post.id));
+  const plan = await planOf(shopId);
+  return { ...postView(post, post.shop, (await results(shopId, [post])).get(post.id)), keepAccent: Boolean(post.accent) && plan.accent === post.accent };
 };
 
 // Days in a row (up to today or yesterday) with a shared post.
@@ -201,7 +266,7 @@ const streakOf = (sharedDays, today) => {
 
 const history = async (shopId, userId) => {
   const { shop } = await getShopAccess(shopId, userId, PERM);
-  const posts = await prisma.dailyPost.findMany({ where: { shopId }, orderBy: { day: "desc" }, take: 60, include: { product: productSelect } });
+  const posts = await prisma.dailyPost.findMany({ where: { shopId, deletedAt: null }, orderBy: [{ day: "desc" }, { createdAt: "desc" }], take: 100, include: { product: productSelect } });
   const r = await results(shopId, posts);
   const shared = await prisma.dailyPost.findMany({ where: { shopId, sharedAt: { not: null }, day: { gte: new Date(Date.now() - 400 * DAY_MS) } }, select: { day: true } });
   return {
@@ -210,20 +275,12 @@ const history = async (shopId, userId) => {
   };
 };
 
-// Public: what the 9:16 picture shows (all of it is on the store anyway).
+// Public: what the picture shows (all of it is on the store anyway), and where the short link leads.
+// A removed post still answers: people may have its link on a status or in a chat.
 const publicPost = async (code) => {
-  const post = await prisma.dailyPost.findUnique({
-    where: { code: String(code) },
-    include: {
-      product: { select: { id: true, name: true, priceKobo: true, priceMode: true, images: { orderBy: { position: "asc" }, take: 1, select: { url: true } } } },
-      shop: { select: { name: true, slug: true, subdomain: true, logoUrl: true, design: true, status: true } },
-    },
-  });
+  const post = await prisma.dailyPost.findUnique({ where: { code: String(code) }, include: { product: productSelect, shop: shopSelect } });
   if (!post || post.shop.status === "SUSPENDED") throw new AppError(404, "Not found");
-  return {
-    shop: { name: post.shop.name, logoUrl: post.shop.logoUrl, accent: post.shop.design?.accent ?? null, theme: post.shop.design?.theme ?? null, link: storeLink(post.shop).replace(/^https?:\/\//, "").replace(/\/$/, "") },
-    product: post.product && { name: post.product.name, price: priceText(post.product), image: post.product.images[0]?.url ?? null },
-  };
+  return { ...picture(post, post.shop), target: postTarget(post.shop, post.product, post.code) };
 };
 
 // Worker, every minute: make the posts that are due and remind the seller.
@@ -231,13 +288,13 @@ const runPosts = async (now = new Date()) => {
   const { minute, weekday, day } = watNow(now);
   const earliest = Math.max(0, minute - LATE_MS / 60_000);
   const due = await prisma.$queryRaw`
-    SELECT p."shopId", p.mode::text AS mode, p."productIds", p."captionTemplate", p."minuteOfDay"
+    SELECT p."shopId", p.mode::text AS mode, p."productIds", p."captionTemplate", p."minuteOfDay", p.accent
     FROM "PostPlan" p JOIN "Shop" s ON s.id = p."shopId" AND s.status <> 'SUSPENDED'
     WHERE p.active AND p."minuteOfDay" BETWEEN ${earliest} AND ${minute} AND ${weekday} = ANY(p.days)
-      AND NOT EXISTS (SELECT 1 FROM "DailyPost" d WHERE d."shopId" = p."shopId" AND d."day" = ${day}::date)
+      AND NOT EXISTS (SELECT 1 FROM "DailyPost" d WHERE d."shopId" = p."shopId" AND d."day" = ${day}::date AND d.auto)
     LIMIT 200`;
   for (const plan of due) {
-    const post = await makePost(plan.shopId, day, plan).catch((err) => console.error("daily post:", err.message));
+    const post = await makePlanned(plan.shopId, day, plan).catch((err) => console.error("daily post:", err.message));
     if (!post) continue;
     await notify(prisma, {
       userIds: await shopRecipients(prisma, plan.shopId, PERM),
@@ -259,4 +316,4 @@ const postIdForOrder = async (shopId, code) => {
   return post && post.shopId === shopId && post.day > new Date(Date.now() - 8 * DAY_MS) ? post.id : null;
 };
 
-module.exports = { TEMPLATES, fill, streakOf, getPlan, savePlan, postToday, reshuffle, setCaption, markShared, getPost, history, publicPost, runPosts, postIdForOrder, watNow };
+module.exports = { TEMPLATES, fill, streakOf, getPlan, savePlan, addPost, postToday, changeProduct, updatePost, removePost, markShared, getPost, history, publicPost, runPosts, postIdForOrder, watNow };

@@ -156,7 +156,7 @@ cd frontend && npm run lint && npx tsc --noEmit
 | GET | `/api/admin/shops?queue=1&status=&type=&q=&cursor=` | admin | Verification queue / all shops |
 | GET | `/api/admin/shops/:shopId` | admin | Shop detail with recent activity |
 | POST | `/api/admin/shops/:shopId/verify`, `/reject`, `/suspend`, `/unsuspend` | admin | Location check and suspension (`reason` required for reject and suspend) |
-| GET/PUT | `/api/shops/:shopId/post-plan`; GET `/posts`, `/posts/today`, `/posts/:id`; POST `/posts/:id/product`, `/posts/:id/shared`; PATCH `/posts/:id` (`caption`) | `promo.manage` | Daily Post: one product a day for the WhatsApp status (fixed list or rotate), its picture (`/post-image/:code`), visits, orders, streak |
+| GET/PUT | `/api/shops/:shopId/post-plan`; GET `/posts`, `/posts/:id`; POST `/posts` (`productId?`, `accent?`), `/posts/today`, `/posts/:id/product`, `/posts/:id/shared`; PATCH `/posts/:id` (`caption`, `accent`, `keepAccent`); DELETE `/posts/:id` | `promo.manage` | Daily Post: one planned post a day for the WhatsApp status (fixed list or rotate) plus any the seller adds, each with its colour, picture (`/post-image/:code`, 4:5) and short link (`/d/:code`), visits, orders, streak |
 | GET | `/api/public/posts/:code` | – | Data behind a Daily Post picture |
 | GET | `/api/shops/:shopId/owner-report?period=day\|week` | `reports.view` | The owner report text; sent at `reportHour` when `report` is `DAILY`/`WEEKLY` in notification settings |
 | GET/PUT | `/api/shops/:shopId/loyalty`; GET `/birthdays`; GET `/customers/:id/card`; PUT `/customers/:id/birthday` | `customer.view` (owner sets loyalty) | Stamp card (every N purchases over a minimum, % off the next), birthday reminders. Sales take `loyalty: true` to use a ready reward |

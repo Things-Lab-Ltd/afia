@@ -7,7 +7,7 @@ const ROOT = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000").toLowerCa
 const SUBDOMAINS = process.env.NEXT_PUBLIC_STORE_SUBDOMAINS !== "false";
 const NAME = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
 // Seller and account screens belong on the main domain only.
-const MAIN_ONLY = ["/dashboard", "/admin", "/login", "/shop-phone", "/explore", "/search", "/account", "/pay", "/r", "/agent", "/join"];
+const MAIN_ONLY = ["/dashboard", "/admin", "/login", "/shop-phone", "/explore", "/search", "/account", "/pay", "/r", "/agent", "/join", "/d"];
 const SCHEME = ROOT.startsWith("localhost") ? "http" : "https";
 // Next shortens a redirect to its own address into a relative path. In local dev the main site *is*
 // its own address (localhost:3000), so a redirect would loop back to the store host; there a tiny page

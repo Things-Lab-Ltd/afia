@@ -70,7 +70,7 @@ export default function SellerShell({ children }: { children: React.ReactNode })
         </div>
         <Link
           href="/dashboard/sales/new?paid=1"
-          className="mt-4 flex h-12 items-center justify-center gap-2 rounded-2xl bg-brand-700 font-semibold text-white shadow-soft transition hover:bg-brand-800"
+          className="mt-4 flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-brand-700 font-semibold text-white shadow-soft transition hover:bg-brand-800"
         >
           <Plus className="size-5" /> {t("nav.newSale")}
         </Link>

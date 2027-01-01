@@ -6,8 +6,9 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { ACCENTS } from "./storeDesign";
+import { PostCard, POST_SIZE } from "./postCard";
 import { priceLabel } from "./productPrice";
-import type { PublicProduct, PublicShop, StoreAccent } from "./types";
+import type { PostCardData, PublicProduct, PublicShop, StoreAccent } from "./types";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
@@ -24,7 +25,7 @@ const trusted = (url: string) => {
   } catch {}
   return null;
 };
-async function imageData(url: string | null | undefined) {
+async function imageData(url: string | null | undefined, max = 840) {
   const src = url && trusted(url);
   if (!src) return null;
   try {
@@ -34,7 +35,7 @@ async function imageData(url: string | null | undefined) {
     const buf = await res.arrayBuffer();
     if (buf.byteLength > MAX_BYTES) return null;
     // The renderer can't draw WebP (how uploads are stored), so hand it a small JPEG.
-    const jpeg = await sharp(Buffer.from(buf), { limitInputPixels: 40_000_000 }).resize({ width: 840, height: 840, fit: "inside" }).jpeg({ quality: 80 }).toBuffer();
+    const jpeg = await sharp(Buffer.from(buf), { limitInputPixels: 40_000_000 }).resize({ width: max, height: max, fit: "inside" }).jpeg({ quality: 80 }).toBuffer();
     return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
   } catch {
     return null;
@@ -161,48 +162,9 @@ async function fallbackCard() {
   );
 }
 
-// The Daily Post picture for a WhatsApp Status (9:16): product photo, name, price, store link,
-// in the store's own colour.
-export const STATUS_SIZE = { width: 1080, height: 1920 };
-export interface StatusPost {
-  shop: { name: string; logoUrl: string | null; accent: string | null; link: string };
-  product: { name: string; price: string; image: string | null } | null;
-}
-
-export async function statusCard(post: StatusPost | null) {
+// The Daily Post picture (lib/postCard draws it, here and in the app's preview).
+export async function statusCard(post: PostCardData | null) {
   if (!post) return fallbackCard();
-  const accent = ACCENTS[(post.shop.accent ?? "green") as StoreAccent] ?? ACCENTS.green;
-  const [photo, logo] = await Promise.all([imageData(post.product?.image), imageData(post.shop.logoUrl)]);
-  const title = post.product?.name ?? post.shop.name;
-  return new ImageResponse(
-    (
-      <div style={{ fontFamily: "Noto Sans", width: "100%", height: "100%", display: "flex", flexDirection: "column", background: accent.color, color: accent.ink, padding: 72 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
-          <Logo src={logo} name={post.shop.name} size={120} accent={accent.color} />
-          <div style={{ fontSize: 52, fontWeight: 700, lineHeight: 1.1, maxWidth: 760 }}>{post.shop.name}</div>
-        </div>
-        <div style={{ display: "flex", justifyContent: "center", marginTop: 72 }}>
-          {photo ? (
-            <Photo src={photo} width={936} height={936} />
-          ) : (
-            <div style={{ width: 936, height: 936, borderRadius: 28, background: "rgba(255,255,255,0.18)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 220, fontWeight: 700 }}>
-              {initials(title)}
-            </div>
-          )}
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", marginTop: 64, flex: 1 }}>
-          <div style={{ fontSize: title.length > 40 ? 64 : 84, fontWeight: 700, lineHeight: 1.08 }}>{title}</div>
-          {post.product && <div style={{ fontSize: 96, fontWeight: 700, marginTop: 24 }}>{post.product.price}</div>}
-        </div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "white", color: "#17150f", borderRadius: 40, padding: "36px 44px" }}>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 34, opacity: 0.7 }}>Order here</div>
-            <div style={{ fontSize: post.shop.link.length > 32 ? 38 : 46, fontWeight: 700 }}>{post.shop.link}</div>
-          </div>
-          <Brand color={ACCENTS.green.color} />
-        </div>
-      </div>
-    ),
-    { ...STATUS_SIZE, headers: HEADERS, fonts: await fonts() }
-  );
+  const [photo, logo] = await Promise.all([imageData(post.product?.image, 1200), imageData(post.shop.logoUrl)]);
+  return new ImageResponse(<PostCard post={post} photo={photo} logo={logo} font="Noto Sans" unit={(n) => n} />, { ...POST_SIZE, headers: HEADERS, fonts: await fonts() });
 }

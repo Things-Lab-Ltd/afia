@@ -26,6 +26,9 @@ export const metadata: Metadata = {
   publisher: PARENT,
   // Makes preview image links absolute (WhatsApp and others need full URLs).
   metadataBase: new URL(mainUrl("/")),
+  // Link previews: opengraph-image.png beside this file, unless a page has its own (stores, products).
+  openGraph: { type: "website", siteName: "Afia", locale: "en_NG" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

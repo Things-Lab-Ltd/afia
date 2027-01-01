@@ -958,15 +958,28 @@ export interface PostPlan {
   minuteOfDay: number;
   days: number[];
   captionTemplate: string;
+  // Colour for new posts; null: the store's own.
+  accent: StoreAccent | null;
+}
+// What a post's picture shows (see lib/postCard).
+export interface PostCardData {
+  shop: { name: string; logoUrl: string | null; accent: StoreAccent | null; link: string };
+  product: { name: string; price: string; image: string | null } | null;
 }
 export interface DailyPost {
   id: string;
   day: string;
   code: string;
   caption: string;
+  // Made by the schedule, not by hand.
+  auto: boolean;
   sharedAt: string | null;
+  createdAt: string;
   link: string;
   imageUrl: string;
+  picture: PostCardData;
+  // Only when one post is read: its colour is also the one for the next posts.
+  keepAccent?: boolean;
   product: { id: string; name: string; priceKobo: string | null; image: string | null } | null;
   visits: number;
   orders: number;

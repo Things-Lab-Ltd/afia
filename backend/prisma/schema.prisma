@@ -1716,6 +1716,8 @@ model PostPlan {
   // Days of the week, Monday = 0.
   days            Int[]    @default([0, 1, 2, 3, 4, 5, 6])
   captionTemplate String
+  // Colour for new posts (one of the store colours). Empty: the store's own colour.
+  accent          String?
   createdById     String?
   updatedAt       DateTime @updatedAt
   createdAt       DateTime @default(now())
@@ -1723,7 +1725,8 @@ model PostPlan {
   @@index([active, minuteOfDay])
 }
 
-// One day's post, made at the planned time. `code` tags the link so visits and orders are counted.
+// A post: made at the planned time (auto, at most one a day: partial unique index "DailyPost_auto_day")
+// or by the seller, as many as they like. `code` tags the link so visits and orders are counted.
 model DailyPost {
   id        String    @id @default(uuid())
   shopId    String
@@ -1733,11 +1736,15 @@ model DailyPost {
   product   Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
   caption   String
   code      String    @unique
+  accent    String?
+  auto      Boolean   @default(false)
   sharedAt  DateTime?
+  // Removed by the seller. Kept so its link still works for people who saw it, and so the planned
+  // post isn't made again that day.
+  deletedAt DateTime?
   createdAt DateTime  @default(now())
   invoices  Invoice[]
 
-  @@unique([shopId, day])
   @@index([shopId, day(sort: Desc)])
 }
 

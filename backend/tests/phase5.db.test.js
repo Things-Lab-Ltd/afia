@@ -92,7 +92,7 @@ test("phase 5: Daily Post makes one post, tracks visits and orders, counts the s
   const made = await prisma.dailyPost.findMany({ where: { shopId: shop.id } });
   assert.equal(made.length, 1);
   assert.equal(made[0].productId, soap.id, "sold-out products are skipped");
-  assert.match(made[0].caption, /^Zz Soap for ₦500(\.00)? at Zz Phase Five: http.*\?dp=/);
+  assert.match(made[0].caption, /^Zz Soap for ₦500(\.00)? at Zz Phase Five: http.*\/d\/[A-Za-z0-9]{8}$/);
   const note = await prisma.notification.findFirst({ where: { userId: owner.id, type: "post.ready" } });
   assert.ok(note);
 
@@ -119,6 +119,31 @@ test("phase 5: Daily Post makes one post, tracks visits and orders, counts the s
   assert.deepEqual([pic.status, pic.body.post.product.name], [200, "Zz Soap"]);
   assert.equal((await api("POST", `/shops/${shop.id}/posts/${made[0].id}/product`, {})).status, 400, "nothing else in stock");
   assert.equal((await api("PATCH", `/shops/${shop.id}/posts/${made[0].id}`, { caption: "New words" })).body.post.caption, "New words");
+  assert.match(pic.body.post.target, new RegExp(`/p/${soap.id}\\?dp=${made[0].code}$`), "the short link leads to the product, tagged");
+
+  // More posts the same day, each with its own product and colour.
+  const rice = await prisma.product.create({ data: { shopId: shop.id, name: "Zz Rice", priceKobo: 90_000, quantity: 2 } });
+  const path = `/shops/${shop.id}/posts`;
+  const second = await api("POST", path, { productId: rice.id });
+  assert.deepEqual([second.status, second.body.post.product.name, second.body.post.auto], [201, "Zz Rice", false]);
+  const blue = (await api("PATCH", `${path}/${second.body.post.id}`, { accent: "blue", keepAccent: true })).body.post;
+  assert.deepEqual([blue.picture.shop.accent, blue.keepAccent], ["blue", true]);
+  assert.notEqual(blue.imageUrl, second.body.post.imageUrl, "a new picture address, so the old one isn't reused");
+  assert.equal((await api("PATCH", `${path}/${second.body.post.id}`, { accent: "nope" })).status, 400);
+  assert.equal((await api("GET", `/shops/${shop.id}/post-plan`)).body.plan.accent, "blue");
+  assert.equal((await api("POST", path, {})).body.post.picture.shop.accent, "blue", "next posts keep the colour");
+  assert.equal((await api("PATCH", `${path}/${second.body.post.id}`, { keepAccent: false })).body.post.keepAccent, false);
+  assert.equal((await api("GET", `/shops/${shop.id}/post-plan`)).body.plan.accent, null);
+  assert.equal((await api("POST", path, { productId: crypto.randomUUID() })).status, 404);
+  assert.equal((await api("GET", path)).body.posts.length, 3);
+
+  // Removing the planned post: gone from the list, not made again today, its link still works.
+  assert.equal((await api("DELETE", `${path}/${made[0].id}`)).status, 204);
+  assert.equal((await api("DELETE", `${path}/${made[0].id}`)).status, 404);
+  assert.equal((await api("GET", `${path}/${made[0].id}`)).status, 404);
+  await posts.runPosts();
+  assert.equal((await api("GET", path)).body.posts.length, 2);
+  assert.equal((await pub("GET", `/public/posts/${made[0].code}`)).status, 200);
 });
 
 test("phase 5: owner report, loyalty stamps and rewards, birthdays", async (t) => {
