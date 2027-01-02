@@ -15,6 +15,7 @@ import type { AppNotification, BuyerOrder, Dispute, MarketRequest, SavedShopRow,
 import { REASON_LABEL, STATUS_LABEL, statusTone } from "@/components/trust/DisputeThread";
 import PushToggle from "@/components/seller/PushToggle";
 import LanguagePicker from "@/components/LanguagePicker";
+import ChangeName from "@/components/ChangeName";
 import { Button } from "@/components/ui/Button";
 import { Avatar, Badge, Card, EmptyState, ProductThumb, Skeleton } from "@/components/ui/Display";
 import { Field, Input } from "@/components/ui/Field";
@@ -123,6 +124,7 @@ export default function AccountView() {
           <Link href="/account/security" className="flex items-center gap-3 p-4 font-semibold hover:bg-stone-50">
             <ShieldCheck className="size-4.5 text-stone-500" /> <span className="flex-1">Login &amp; security</span> <ChevronRight className="size-4 text-stone-400" />
           </Link>
+          <ChangeName />
           <ContactPhone />
           <LanguagePicker className="p-4" />
           <button type="button" onClick={() => logout().then(() => router.replace("/"))} className="flex w-full items-center gap-3 p-4 text-left font-semibold text-red-700 hover:bg-red-50">

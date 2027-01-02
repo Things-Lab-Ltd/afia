@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { storeUrl } from "@/lib/config";
+import ChangeName from "@/components/ChangeName";
 import StoreLinkEditor from "@/components/seller/StoreLinkEditor";
 import { SwitchPersonButton } from "@/components/seller/ShopPhoneLock";
 import { localPhone, locationLine } from "@/lib/format";
@@ -151,6 +152,7 @@ export default function StorePage() {
             </p>
           </div>
         </div>
+        {!onShopPhone && <ChangeName brief />}
         {/* Wraps on narrow phones: the buttons drop under the label instead of widening the page. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-stone-100 text-stone-600">

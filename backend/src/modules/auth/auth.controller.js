@@ -88,6 +88,8 @@ const me = async (req, res) => {
 
 const updateMe = async (req, res) => {
   const { name, contactPhone } = req.body;
+  // A PIN on the shared shop phone must not rename someone's account.
+  if (req.device && name !== undefined) return res.status(403).json({ message: "Change your name from your own phone, not the shop phone." });
   const user = await prisma.user.update({ where: { id: req.user.id }, data: { name, contactPhone } });
   res.json({ user: publicUser(user) });
 };

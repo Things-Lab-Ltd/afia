@@ -111,9 +111,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
+  // Account changes (name, phone, email): also kept for the next time the app opens offline.
+  const updateUser = useCallback(
+    (u: User) => {
+      setUser(u);
+      if (!onShopPhone) rememberUser(u);
+    },
+    [onShopPhone]
+  );
+
   const value = useMemo(
-    () => ({ user, loading, shopPhone, onShopPhone, signIn, setUser, logout, unlock, lock, loadShopPhone }),
-    [user, loading, shopPhone, onShopPhone, signIn, logout, unlock, lock, loadShopPhone]
+    () => ({ user, loading, shopPhone, onShopPhone, signIn, setUser: updateUser, logout, unlock, lock, loadShopPhone }),
+    [user, loading, shopPhone, onShopPhone, signIn, updateUser, logout, unlock, lock, loadShopPhone]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -429,6 +429,11 @@ test("phase 3: buyer accounts — saved shops, wishlist, history, follower alert
   assert.equal(typed.body.user.contactPhone, PHONES.b);
   assert.equal((await apiC("GET", "/me/orders")).body.orders.length, 0, "a typed phone shows nothing");
   assert.equal((await apiC("PATCH", "/auth/me", { contactPhone: "123" })).status, 400);
+  // Anyone can change their own name; extra spaces are tidied and the phone number is left alone.
+  const renamed = await apiC("PATCH", "/auth/me", { name: "  Chidi   Ọkafọ " });
+  assert.equal(renamed.body.user.name, "Chidi Ọkafọ");
+  assert.equal(renamed.body.user.contactPhone, PHONES.b);
+  for (const name of ["", " a ", "12345", "x".repeat(81)]) assert.equal((await apiC("PATCH", "/auth/me", { name })).status, 400, name);
   // The buyer gets an email when they order, and when the shop moves the order on.
   const sent = [];
   const log = console.log;

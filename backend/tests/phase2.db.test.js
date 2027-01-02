@@ -670,6 +670,8 @@ test("phase 2: shared shop phone with PINs, staff board", async (t) => {
   assert.equal(sold.status, 201);
   assert.equal(sold.body.invoice.createdBy.id, staff.id, "the sale is credited to whoever unlocked");
 
+  // A PIN on the shop phone can't rename the account.
+  assert.equal((await request("PATCH", "/auth/me", { token: deviceToken, body: { name: "Someone Else" } })).status, 403);
   const ownerOnPhone = (await request("POST", "/device/unlock", { cookie, body: { userId: owner.id, pin: "9361" } })).body.accessToken;
   const shopsOnPhone = await request("GET", "/shops", { token: ownerOnPhone });
   assert.deepEqual(shopsOnPhone.body.shops.map((s) => s.id), [shop.id], "only this phone's shop");

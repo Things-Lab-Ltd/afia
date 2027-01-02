@@ -48,7 +48,10 @@ const addPhoneSchema = z.object({ phone: phoneField, code: codeField });
 // contactPhone: typed in, no code (SMS codes can't be sent yet). Empty clears it.
 const updateMeSchema = z
   .object({
-    name: z.string().trim().min(2, "Name is too short").max(80),
+    name: z
+      .string()
+      .transform((v) => v.replace(/\s+/g, " ").trim())
+      .pipe(z.string().min(2, "Enter your name, at least 2 letters").max(80, "Keep your name under 80 letters").regex(/\p{L}/u, "Enter your name in letters")),
     contactPhone: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), phoneField.nullable()),
   })
   .partial()
